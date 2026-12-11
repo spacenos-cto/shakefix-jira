@@ -1,0 +1,35 @@
+# MISSES: what did not work, what is simulated, what is unverified
+
+Published on purpose. Every number in this repository comes from `npm run proof` or `npm run smoke`; these are the limits around them.
+
+## What the data is
+
+1. **Sessions are simulated.** The 4,000 sessions follow the Astronomy Shop's own load generator (`src/load-generator/locustfile.py` at the pinned commit): same tasks, weights, products, quantities and waits, with seed 20261211. Two stated deviations: a browser user's cart persists within a session, and screens follow the real frontend code. No real customer was involved.
+2. **One injected bug.** `Math.floor` → `Math.ceil` in `CartItem.tsx` (one token). The 1,450 true victims are counted by replaying every cart view of every session with the original and the buggy expression, with no graph.
+3. **The replay step is specific to this bug.** It re-runs the price expression before and after the fix. For another bug you need another replay rule (or you stop at the graph's candidates: 1,573 here, 92.2% precision, 100% recall).
+4. **Baselines are from the original measured run** (log search, same-as-reporter, folder rule, no gate). The Forge app recomputes the ShakeFix numbers live; it shows the baseline numbers from that run.
+
+## Where the gate is wrong or unhelpful
+
+5. **Real-history backtest: 6 of 10 real human fixes are BLOCKED.** Most real fixes reach beyond the screen the user saw (shared providers, API routes, styles of other components). The gate is strict on purpose: it sends those to a person. It does not mean those fixes were bad.
+6. **The gate judges scope, not correctness.** P08 and P09 are ALLOWED (in scope) but do not fix the bug; their regression test fails, so they do not ship. The test is the correctness referee, not the graph.
+7. **One agent run each (8 Dec).** Agent alone → HOLD (no test, unrequested change); agent with the gate → ALLOW. A demonstration, not a statistic.
+8. **The code graph is built once per release** with the TypeScript compiler, outside Forge, and shipped as JSON. ShakeFix reads it; it does not build it from your repository yet.
+
+## Forge-specific (deployed and checked on a real site, 10 Dec)
+
+9. **Bundle size.** Relate's WASM engine ships inside the function as base64 (~9.5 MB) plus 3 MB of sessions. Forge accepted the deploy and runs it (verified 10 Dec). Cold start: scope 2.7 s first call, ~0.2 s warm.
+10. **Victim hunt time.** About 9 s locally and **19.3 s of graph work on Forge** (measured 10 Dec on spacenos-cto.atlassian.net), too long for one 25 s call. It runs in chunks of 1,000 sessions with saved progress. Forge's async queue was tried first: every push returned 400 Bad Request with no reason, so it was dropped.
+11. **`app.rovo` metadata.** Required for `rovo:mcp` apps from 5 Jan 2027. The field's schema was not published where we looked; `forge lint` will say.
+12. **Rovo agent verified on the site (10 Dec)**: it calls get-fix-scope and answers with the real table. **External MCP verified (10 Dec)**: Claude Code → get-fix-scope → fix → check-patch → ALLOW (evidence/mcp-run-10dec). That run produced no HOLD or BLOCK through MCP: the agent stayed in scope.
+13. **No Teamwork Graph integration.** "Who to call" reads owners from ShakeFix settings (path prefix → person), not from Teamwork Graph. The 3 support requests that "already wrote in" (KAN-3..5) are simulated and labelled so.
+15. **Bitbucket merge check: tested offline (16/16) and deployed, not yet installed on a workspace.** The shake travels with the branch as `.shakefix/<KEY>.json`. On Bitbucket's free plan a custom merge check may only warn; blocking a merge can need Premium (not verified).
+14. **Verified on a real site (10 Dec):** web trigger → KAN-1, fix scope, gate P01 → ALLOW, 1,450 silent victims (1,573 candidates, 123 dropped), notice task KAN-2, verdict comment, Rovo agent.
+
+16. **Not in the Runs on Atlassian program:** `forge eligibility` (2.9.0) flags only the web trigger (shake intake) as able to egress data. The panel says "No outbound calls, no LLM calls", not "Runs on Atlassian".
+
+## Will not do
+
+- No Forge LLM calls, no paid APIs.
+- No code writes, no merges: the gate only decides.
+- No customer messages: notices are drafted into a Jira task for a person.

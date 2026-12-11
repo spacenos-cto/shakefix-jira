@@ -1,0 +1,26 @@
+modules:
+  bitbucket:mergeCheck:
+    - key: shakefix-merge-check
+      name: ShakeFix scope gate
+      description: Fails the merge when a fix for a shaken Jira bug reaches beyond the
+        screen the user saw, edits a guard test, or has no new regression test.
+      function: check
+      triggers:
+        - on-code-pushed
+        - on-merge
+  function:
+    - key: check
+      handler: index.run
+
+permissions:
+  scopes:
+    - read:pullrequest:bitbucket
+    - read:repository:bitbucket
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 512
+    architecture: arm64
+    # `forge register` replaces this with your own app id.
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

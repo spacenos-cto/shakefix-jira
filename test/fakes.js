@@ -1,0 +1,83 @@
+// In-memory stand-ins for @forge/api, @forge/kvs, @forge/events and @forge/resolver, so `npm run smoke`
+// can drive the real handlers (src/index.js, src/hunter.js) end to end without an Atlassian site.
+export const world = {
+  projects: { SHOP: { key: "SHOP", issueTypes: [{ name: "Bug" }, { name: "Task" }] } },
+  issues: {},
+  props: {},
+  comments: {},
+  links: [],
+  kv: new Map(),
+  queue: [],
+  calls: [],
+  next: 1,
+};
+
+const json = (status, body) => ({ status, ok: status < 400, text: async () => (body == null ? "" : JSON.stringify(body)) });
+
+function handle(as, url, init = {}) {
+  world.calls.push({ as, method: init.method ?? "GET", url });
+  const method = init.method ?? "GET";
+  const body = init.body ? JSON.parse(init.body) : null;
+  let m;
+  if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\/properties\/([^/?]+)$/))) {
+    const k = `${m[1]}|${m[2]}`;
+    if (method === "PUT") { world.props[k] = body; return json(200, {}); }
+    return k in world.props ? json(200, { key: m[2], value: world.props[k] }) : json(404, { errorMessages: ["not found"] });
+  }
+  if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\/comment$/))) {
+    (world.comments[m[1]] ??= []).push(body.body);
+    return json(201, { id: String(world.next++) });
+  }
+  if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\?/))) {
+    const i = world.issues[m[1]];
+    return i ? json(200, i) : json(404, null);
+  }
+  if (url === "/rest/api/3/issue" && method === "POST") {
+    const p = body.fields.project.key;
+    const key = `${p}-${world.next++}`;
+    world.issues[key] = { key, fields: { ...body.fields, project: { key: p } } };
+    return json(201, { key, id: "1" });
+  }
+  if (url === "/rest/api/3/search/jql") {
+    const issues = Object.values(world.issues).filter(i => !(i.fields.labels ?? []).includes("shakefix-notice")).map(i => ({ key: i.key, fields: i.fields }));
+    return json(200, { issues });
+  }
+  if (url === "/rest/api/3/issueLink") { world.links.push(body); return json(201, null); }
+  if ((m = url.match(/^\/rest\/api\/3\/project\/([^/?]+)$/))) {
+    const p = world.projects[m[1]];
+    return p ? json(200, p) : json(404, null);
+  }
+  return json(404, { error: `fake Jira has no ${method} ${url}` });
+}
+
+// @forge/api
+const requester = as => ({ requestJira: async (r, init) => handle(as, r.value ?? String(r), init) });
+export const route = (strings, ...vals) => {
+  const value = strings.reduce((s, str, i) => s + str + (i < vals.length ? encodeURIComponent(vals[i]) : ""), "");
+  return { value, toString: () => value };
+};
+const api = { asUser: () => requester("user"), asApp: () => requester("app") };
+export default api;
+
+// @forge/kvs
+export const kvs = {
+  get: async k => (world.kv.has(k) ? structuredClone(world.kv.get(k)) : undefined),
+  set: async (k, v) => {
+    const size = JSON.stringify(v).length;
+    if (size > 240 * 1024) throw new Error(`fake KVS: value for ${k} is ${size} bytes (> 240 KiB)`);
+    world.kv.set(k, structuredClone(v));
+  },
+};
+
+// @forge/events
+export class Queue {
+  constructor({ key }) { this.key = key; }
+  async push(ev) { for (const e of [].concat(ev)) world.queue.push({ queue: this.key, ...e }); return { jobId: "job-1" }; }
+}
+
+// @forge/resolver
+export class Resolver {
+  constructor() { this.fns = {}; }
+  define(name, fn) { this.fns[name] = fn; }
+  getDefinitions() { return this.fns; }
+}

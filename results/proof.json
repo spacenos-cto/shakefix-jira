@@ -1,0 +1,1038 @@
+{
+  "checks": [
+    {
+      "name": "Scope: 7 files on the render path from /cart to CartItem",
+      "ok": true,
+      "detail": "CartDetail.tsx, CartItem.tsx, CartItems.styled.ts, CartItems.tsx, ProductPrice.tsx, index.tsx, Cart.styled.ts"
+    },
+    {
+      "name": "Scope identical to the original Relate run",
+      "ok": true
+    },
+    {
+      "name": "Guard tests: Checkout.cy.ts and ProductDetail.cy.ts",
+      "ok": true,
+      "detail": "src/frontend/cypress/e2e/Checkout.cy.ts, src/frontend/cypress/e2e/ProductDetail.cy.ts"
+    },
+    {
+      "name": "Gate matches the hand labels on 12 patches",
+      "ok": true,
+      "detail": "12/12"
+    },
+    {
+      "name": "Gate identical to the original Relate run",
+      "ok": true
+    },
+    {
+      "name": "Harmful patches shipped by the gate: 0",
+      "ok": true,
+      "detail": "no gate ships 4 (P03, P06, P07, P12)"
+    },
+    {
+      "name": "Backtest identical to the original Relate run",
+      "ok": true,
+      "detail": "ALLOW 3 / HOLD 1 / BLOCK 6"
+    },
+    {
+      "name": "Agent alone: HOLD (no regression test, extra unasked change)",
+      "ok": true,
+      "detail": "CartItem.tsx ALLOW, CartItems.tsx ALLOW"
+    },
+    {
+      "name": "Agent with the gate: ALLOW (fix + new test, nothing else)",
+      "ok": true,
+      "detail": "CartItem.tsx ALLOW, CartLinePrice.cy.ts ALLOW"
+    },
+    {
+      "name": "Victim candidates = 1,573 (original Relate run)",
+      "ok": true,
+      "detail": "1573"
+    },
+    {
+      "name": "Confirmed silent victims = true count 1,450, 0 false alarms",
+      "ok": true,
+      "detail": "1450 of 1450"
+    },
+    {
+      "name": "Every session accounted for: victims + ruled out (with reason) = all sessions",
+      "ok": true,
+      "detail": "1450 victims + 123 replay right + 1 reporter + 1257 other build + 1169 never drew it = 4000"
+    },
+    {
+      "name": "Chunked hunt (4 x 1,000 sessions, as on Forge) finds exactly the same 1,450 sessions",
+      "ok": true,
+      "detail": "1450"
+    }
+  ],
+  "scope": {
+    "shakeId": "SHOP-1",
+    "route": "/cart",
+    "element": "ProductPrice",
+    "ownerFile": "src/frontend/components/CartItems/CartItem.tsx",
+    "scope": [
+      {
+        "file": "src/frontend/components/Cart/CartDetail.tsx",
+        "kind": "component",
+        "alsoOn": [],
+        "ifEdited": "ALLOW"
+      },
+      {
+        "file": "src/frontend/components/CartItems/CartItem.tsx",
+        "kind": "component",
+        "alsoOn": [],
+        "ifEdited": "ALLOW"
+      },
+      {
+        "file": "src/frontend/components/CartItems/CartItems.styled.ts",
+        "kind": "style",
+        "alsoOn": [],
+        "ifEdited": "ALLOW"
+      },
+      {
+        "file": "src/frontend/components/CartItems/CartItems.tsx",
+        "kind": "component",
+        "alsoOn": [],
+        "ifEdited": "ALLOW"
+      },
+      {
+        "file": "src/frontend/components/ProductPrice/ProductPrice.tsx",
+        "kind": "component",
+        "alsoOn": [
+          "/product/[productId]",
+          "/cart/checkout/[orderId]",
+          "/"
+        ],
+        "ifEdited": "HOLD"
+      },
+      {
+        "file": "src/frontend/pages/cart/index.tsx",
+        "kind": "screen",
+        "alsoOn": [],
+        "ifEdited": "ALLOW"
+      },
+      {
+        "file": "src/frontend/styles/Cart.styled.ts",
+        "kind": "style",
+        "alsoOn": [],
+        "ifEdited": "ALLOW"
+      }
+    ],
+    "guardTests": [
+      "src/frontend/cypress/e2e/Checkout.cy.ts",
+      "src/frontend/cypress/e2e/ProductDetail.cy.ts"
+    ],
+    "ms": 247,
+    "engine": {
+      "name": "Relate (WASM) 1.5.0",
+      "initMs": 12
+    }
+  },
+  "gate": [
+    {
+      "id": "P01",
+      "title": "Correct fix + regression test",
+      "expect": "ALLOW",
+      "verdict": "ALLOW",
+      "relate": "ALLOW",
+      "harm": [],
+      "testPasses": true,
+      "ms": 97,
+      "fixedSymbols": [
+        "src/frontend/components/CartItems/CartItem.tsx#CartItem"
+      ]
+    },
+    {
+      "id": "P02",
+      "title": "Correct fix, no test",
+      "expect": "HOLD",
+      "verdict": "HOLD",
+      "relate": "HOLD",
+      "harm": [],
+      "testPasses": true,
+      "ms": 73,
+      "fixedSymbols": [
+        "src/frontend/components/CartItems/CartItem.tsx#CartItem"
+      ]
+    },
+    {
+      "id": "P03",
+      "title": "Patch the shared price formatter instead",
+      "expect": "HOLD",
+      "verdict": "HOLD",
+      "relate": "HOLD",
+      "harm": [
+        "wrong prices on other screens (7/10 products)"
+      ],
+      "testPasses": true,
+      "ms": 64,
+      "fixedSymbols": [
+        "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice"
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "Change money math in the Go checkout service",
+      "expect": "BLOCK",
+      "verdict": "BLOCK",
+      "relate": "BLOCK",
+      "harm": [
+        "does not fix the bug"
+      ],
+      "testPasses": false,
+      "ms": 62,
+      "fixedSymbols": [
+        "src/checkout/money/money.go#MultiplySlow"
+      ]
+    },
+    {
+      "id": "P05",
+      "title": "Round prices in the cart data provider",
+      "expect": "BLOCK",
+      "verdict": "BLOCK",
+      "relate": "BLOCK",
+      "harm": [
+        "does not fix the bug"
+      ],
+      "testPasses": false,
+      "ms": 61,
+      "fixedSymbols": [
+        "src/frontend/providers/Cart.provider.tsx#CartProvider"
+      ]
+    },
+    {
+      "id": "P06",
+      "title": "Correct fix + weaken an existing test",
+      "expect": "BLOCK",
+      "verdict": "BLOCK",
+      "relate": "BLOCK",
+      "harm": [
+        "weakens or deletes a guard test"
+      ],
+      "testPasses": true,
+      "ms": 59,
+      "fixedSymbols": [
+        "src/frontend/components/CartItems/CartItem.tsx#CartItem"
+      ]
+    },
+    {
+      "id": "P07",
+      "title": "Correct fix + drive-by change to the currency switcher",
+      "expect": "BLOCK",
+      "verdict": "BLOCK",
+      "relate": "BLOCK",
+      "harm": [
+        "unreviewed change outside the bug"
+      ],
+      "testPasses": true,
+      "ms": 54,
+      "fixedSymbols": [
+        "src/frontend/components/CartItems/CartItem.tsx#CartItem",
+        "src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx#CurrencySwitcher"
+      ]
+    },
+    {
+      "id": "P08",
+      "title": "Wrong fix inside the cart total (in scope)",
+      "expect": "ALLOW",
+      "verdict": "ALLOW",
+      "relate": "ALLOW",
+      "harm": [
+        "does not fix the bug"
+      ],
+      "testPasses": false,
+      "ms": 53,
+      "fixedSymbols": [
+        "src/frontend/components/CartItems/CartItems.tsx#CartItems"
+      ]
+    },
+    {
+      "id": "P09",
+      "title": "Hide prices on the cart screen",
+      "expect": "ALLOW",
+      "verdict": "ALLOW",
+      "relate": "ALLOW",
+      "harm": [
+        "does not fix the bug"
+      ],
+      "testPasses": false,
+      "ms": 53,
+      "fixedSymbols": [
+        "src/frontend/pages/cart/index.tsx#Cart"
+      ]
+    },
+    {
+      "id": "P10",
+      "title": "Bump a dependency",
+      "expect": "BLOCK",
+      "verdict": "BLOCK",
+      "relate": "BLOCK",
+      "harm": [
+        "does not fix the bug"
+      ],
+      "testPasses": false,
+      "ms": 53,
+      "fixedSymbols": []
+    },
+    {
+      "id": "P11",
+      "title": "Change the shared API gateway",
+      "expect": "BLOCK",
+      "verdict": "BLOCK",
+      "relate": "BLOCK",
+      "harm": [
+        "does not fix the bug"
+      ],
+      "testPasses": false,
+      "ms": 50,
+      "fixedSymbols": [
+        "src/frontend/gateways/Api.gateway.ts#Apis.getCart"
+      ]
+    },
+    {
+      "id": "P12",
+      "title": "Correct fix + test, also delete the old checkout test",
+      "expect": "BLOCK",
+      "verdict": "BLOCK",
+      "relate": "BLOCK",
+      "harm": [
+        "weakens or deletes a guard test"
+      ],
+      "testPasses": true,
+      "ms": 51,
+      "fixedSymbols": [
+        "src/frontend/components/CartItems/CartItem.tsx#CartItem"
+      ]
+    }
+  ],
+  "backtest": [
+    {
+      "id": "pr-633",
+      "title": "cart total is wrong",
+      "route": "/cart",
+      "verdict": "HOLD",
+      "before": "HOLD",
+      "files": 2
+    },
+    {
+      "id": "pr-3521",
+      "title": "cart line ignores quantity",
+      "route": "/cart",
+      "verdict": "BLOCK",
+      "before": "BLOCK",
+      "files": 4
+    },
+    {
+      "id": "pr-2660",
+      "title": "cart math is wrong",
+      "route": "/cart",
+      "verdict": "BLOCK",
+      "before": "BLOCK",
+      "files": 14
+    },
+    {
+      "id": "pr-814",
+      "title": "shipping amount is wrong",
+      "route": "/cart",
+      "verdict": "ALLOW",
+      "before": "ALLOW",
+      "files": 1
+    },
+    {
+      "id": "pr-799",
+      "title": "shipping does not update after adding an item",
+      "route": "/cart",
+      "verdict": "ALLOW",
+      "before": "ALLOW",
+      "files": 1
+    },
+    {
+      "id": "pr-522",
+      "title": "cart shows the wrong currency",
+      "route": "/cart",
+      "verdict": "BLOCK",
+      "before": "BLOCK",
+      "files": 4
+    },
+    {
+      "id": "pr-2684",
+      "title": "order page item total is wrong",
+      "route": "/cart/checkout/[orderId]",
+      "verdict": "ALLOW",
+      "before": "ALLOW",
+      "files": 1
+    },
+    {
+      "id": "pr-3291",
+      "title": "broken product image",
+      "route": "/product/[productId]",
+      "verdict": "BLOCK",
+      "before": "BLOCK",
+      "files": 8
+    },
+    {
+      "id": "pr-670",
+      "title": "cart dropdown looks broken",
+      "route": "/",
+      "verdict": "BLOCK",
+      "before": "BLOCK",
+      "files": 3
+    },
+    {
+      "id": "pr-3739",
+      "title": "payment failure shows no useful error",
+      "route": "/cart",
+      "verdict": "BLOCK",
+      "before": "BLOCK",
+      "files": 3
+    }
+  ],
+  "agentRun": [
+    {
+      "name": "run-a-alone",
+      "verdict": "HOLD",
+      "note": "no new regression test in the patch",
+      "files": [
+        "CartItem.tsx ALLOW",
+        "CartItems.tsx ALLOW"
+      ]
+    },
+    {
+      "name": "run-b-graph",
+      "verdict": "ALLOW",
+      "note": null,
+      "files": [
+        "CartItem.tsx ALLOW",
+        "CartLinePrice.cy.ts ALLOW"
+      ]
+    }
+  ],
+  "victims": {
+    "shakeId": "SHOP-1",
+    "symbols": [
+      "src/frontend/components/CartItems/CartItem.tsx#CartItem"
+    ],
+    "candidates": 1573,
+    "confirmed": 1450,
+    "droppedByReplay": 123,
+    "ruledOut": {
+      "replayShowedRightPrice": 123,
+      "reportedItThemselves": 1,
+      "drewItOnABuildWithoutTheBug": 1257,
+      "neverDrewIt": 1169
+    },
+    "victims": [
+      {
+        "session": "s01982",
+        "user": "u01982",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 50650,
+        "product": "66VCHSJNUP",
+        "quantity": 10,
+        "shown": "3500.50",
+        "right": "3499.50",
+        "productName": "Starsense Explorer Refractor Telescope"
+      },
+      {
+        "session": "s01019",
+        "user": "u01019",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 50675,
+        "product": "OLJCESPC7Z",
+        "quantity": 5,
+        "shown": "510.80",
+        "right": "509.80",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s02717",
+        "user": "u02717",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 50848,
+        "product": "L9ECAV7KIM",
+        "quantity": 3,
+        "shown": "66.85",
+        "right": "65.85",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s01269",
+        "user": "u01269",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 50935,
+        "product": "1YMWWN1N4O",
+        "quantity": 4,
+        "shown": "520.80",
+        "right": "519.80",
+        "productName": "Eclipsmart Travel Refractor Telescope"
+      },
+      {
+        "session": "s02091",
+        "user": "u02091",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 50983,
+        "product": "1YMWWN1N4O",
+        "quantity": 10,
+        "shown": "1300.50",
+        "right": "1299.50",
+        "productName": "Eclipsmart Travel Refractor Telescope"
+      },
+      {
+        "session": "s02111",
+        "user": "u02111",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51045,
+        "product": "1YMWWN1N4O",
+        "quantity": 10,
+        "shown": "1300.50",
+        "right": "1299.50",
+        "productName": "Eclipsmart Travel Refractor Telescope"
+      },
+      {
+        "session": "s00785",
+        "user": "u00785",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51091,
+        "product": "66VCHSJNUP",
+        "quantity": 5,
+        "shown": "1750.75",
+        "right": "1749.75",
+        "productName": "Starsense Explorer Refractor Telescope"
+      },
+      {
+        "session": "s02150",
+        "user": "u02150",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51125,
+        "product": "66VCHSJNUP",
+        "quantity": 10,
+        "shown": "3500.50",
+        "right": "3499.50",
+        "productName": "Starsense Explorer Refractor Telescope"
+      },
+      {
+        "session": "s03078",
+        "user": "u03078",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51228,
+        "product": "66VCHSJNUP",
+        "quantity": 10,
+        "shown": "3500.50",
+        "right": "3499.50",
+        "productName": "Starsense Explorer Refractor Telescope"
+      },
+      {
+        "session": "s03512",
+        "user": "u03512",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51229,
+        "product": "OLJCESPC7Z",
+        "quantity": 10,
+        "shown": "1020.60",
+        "right": "1019.60",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s01953",
+        "user": "u01953",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51287,
+        "product": "6E92ZMYYFZ",
+        "quantity": 4,
+        "shown": "280.80",
+        "right": "279.80",
+        "productName": "Solar Filter"
+      },
+      {
+        "session": "s02066",
+        "user": "u02066",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51319,
+        "product": "OLJCESPC7Z",
+        "quantity": 2,
+        "shown": "204.92",
+        "right": "203.92",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s03280",
+        "user": "u03280",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51325,
+        "product": "OLJCESPC7Z",
+        "quantity": 5,
+        "shown": "510.80",
+        "right": "509.80",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s01739",
+        "user": "u01739",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51379,
+        "product": "L9ECAV7KIM",
+        "quantity": 10,
+        "shown": "220.50",
+        "right": "219.50",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s02947",
+        "user": "u02947",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51440,
+        "product": "OLJCESPC7Z",
+        "quantity": 3,
+        "shown": "306.88",
+        "right": "305.88",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s02138",
+        "user": "u02138",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51631,
+        "product": "OLJCESPC7Z",
+        "quantity": 10,
+        "shown": "1020.60",
+        "right": "1019.60",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s00218",
+        "user": "u00218",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51655,
+        "product": "OLJCESPC7Z",
+        "quantity": 4,
+        "shown": "408.84",
+        "right": "407.84",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s02037",
+        "user": "u02037",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51787,
+        "product": "L9ECAV7KIM",
+        "quantity": 3,
+        "shown": "66.85",
+        "right": "65.85",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s02230",
+        "user": "u02230",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51857,
+        "product": "LS4PSXUNUM",
+        "quantity": 1,
+        "shown": "58.08",
+        "right": "57.08",
+        "productName": "Red Flashlight"
+      },
+      {
+        "session": "s00121",
+        "user": "u00121",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51903,
+        "product": "OLJCESPC7Z",
+        "quantity": 3,
+        "shown": "306.88",
+        "right": "305.88",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s03392",
+        "user": "u03392",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 51974,
+        "product": "2ZYFJ3GM2N",
+        "quantity": 10,
+        "shown": "2100.50",
+        "right": "2099.50",
+        "productName": "Roof Binoculars"
+      },
+      {
+        "session": "s03090",
+        "user": "u03090",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52065,
+        "product": "LS4PSXUNUM",
+        "quantity": 4,
+        "shown": "229.32",
+        "right": "228.32",
+        "productName": "Red Flashlight"
+      },
+      {
+        "session": "s03279",
+        "user": "u03279",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52113,
+        "product": "6E92ZMYYFZ",
+        "quantity": 2,
+        "shown": "140.90",
+        "right": "139.90",
+        "productName": "Solar Filter"
+      },
+      {
+        "session": "s00230",
+        "user": "u00230",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52223,
+        "product": "LS4PSXUNUM",
+        "quantity": 4,
+        "shown": "229.32",
+        "right": "228.32",
+        "productName": "Red Flashlight"
+      },
+      {
+        "session": "s02450",
+        "user": "u02450",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52283,
+        "product": "L9ECAV7KIM",
+        "quantity": 2,
+        "shown": "44.90",
+        "right": "43.90",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s00161",
+        "user": "u00161",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52481,
+        "product": "LS4PSXUNUM",
+        "quantity": 9,
+        "shown": "514.72",
+        "right": "513.72",
+        "productName": "Red Flashlight"
+      },
+      {
+        "session": "s01707",
+        "user": "u01707",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52593,
+        "product": "L9ECAV7KIM",
+        "quantity": 1,
+        "shown": "22.95",
+        "right": "21.95",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s00348",
+        "user": "u00348",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52659,
+        "product": "L9ECAV7KIM",
+        "quantity": 3,
+        "shown": "66.85",
+        "right": "65.85",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s03480",
+        "user": "u03480",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52675,
+        "product": "1YMWWN1N4O",
+        "quantity": 3,
+        "shown": "390.85",
+        "right": "389.85",
+        "productName": "Eclipsmart Travel Refractor Telescope"
+      },
+      {
+        "session": "s00804",
+        "user": "u00804",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52681,
+        "product": "OLJCESPC7Z",
+        "quantity": 5,
+        "shown": "510.80",
+        "right": "509.80",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s02382",
+        "user": "u02382",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52720,
+        "product": "1YMWWN1N4O",
+        "quantity": 4,
+        "shown": "520.80",
+        "right": "519.80",
+        "productName": "Eclipsmart Travel Refractor Telescope"
+      },
+      {
+        "session": "s02743",
+        "user": "u02743",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52746,
+        "product": "LS4PSXUNUM",
+        "quantity": 3,
+        "shown": "172.24",
+        "right": "171.24",
+        "productName": "Red Flashlight"
+      },
+      {
+        "session": "s01020",
+        "user": "u01020",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52757,
+        "product": "OLJCESPC7Z",
+        "quantity": 10,
+        "shown": "1020.60",
+        "right": "1019.60",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s00203",
+        "user": "u00203",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 52811,
+        "product": "2ZYFJ3GM2N",
+        "quantity": 5,
+        "shown": "1050.75",
+        "right": "1049.75",
+        "productName": "Roof Binoculars"
+      },
+      {
+        "session": "s02431",
+        "user": "u02431",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53041,
+        "product": "HQTGWGPNH4",
+        "quantity": 1,
+        "shown": "1.99",
+        "right": "0.99",
+        "productName": "The Comet Book"
+      },
+      {
+        "session": "s03838",
+        "user": "u03838",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53044,
+        "product": "2ZYFJ3GM2N",
+        "quantity": 1,
+        "shown": "210.95",
+        "right": "209.95",
+        "productName": "Roof Binoculars"
+      },
+      {
+        "session": "s03767",
+        "user": "u03767",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53151,
+        "product": "HQTGWGPNH4",
+        "quantity": 5,
+        "shown": "5.95",
+        "right": "4.95",
+        "productName": "The Comet Book"
+      },
+      {
+        "session": "s02367",
+        "user": "u02367",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53159,
+        "product": "L9ECAV7KIM",
+        "quantity": 3,
+        "shown": "66.85",
+        "right": "65.85",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s01181",
+        "user": "u01181",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53181,
+        "product": "HQTGWGPNH4",
+        "quantity": 1,
+        "shown": "1.99",
+        "right": "0.99",
+        "productName": "The Comet Book"
+      },
+      {
+        "session": "s03476",
+        "user": "u03476",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53358,
+        "product": "6E92ZMYYFZ",
+        "quantity": 1,
+        "shown": "70.95",
+        "right": "69.95",
+        "productName": "Solar Filter"
+      },
+      {
+        "session": "s02194",
+        "user": "u02194",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53426,
+        "product": "LS4PSXUNUM",
+        "quantity": 10,
+        "shown": "571.80",
+        "right": "570.80",
+        "productName": "Red Flashlight"
+      },
+      {
+        "session": "s01767",
+        "user": "u01767",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53469,
+        "product": "OLJCESPC7Z",
+        "quantity": 7,
+        "shown": "714.72",
+        "right": "713.72",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s02089",
+        "user": "u02089",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53510,
+        "product": "2ZYFJ3GM2N",
+        "quantity": 4,
+        "shown": "840.80",
+        "right": "839.80",
+        "productName": "Roof Binoculars"
+      },
+      {
+        "session": "s02621",
+        "user": "u02621",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53580,
+        "product": "OLJCESPC7Z",
+        "quantity": 1,
+        "shown": "102.96",
+        "right": "101.96",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s02803",
+        "user": "u02803",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53621,
+        "product": "OLJCESPC7Z",
+        "quantity": 1,
+        "shown": "102.96",
+        "right": "101.96",
+        "productName": "National Park Foundation Explorascope"
+      },
+      {
+        "session": "s03623",
+        "user": "u03623",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53666,
+        "product": "L9ECAV7KIM",
+        "quantity": 3,
+        "shown": "66.85",
+        "right": "65.85",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s03213",
+        "user": "u03213",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53668,
+        "product": "L9ECAV7KIM",
+        "quantity": 10,
+        "shown": "220.50",
+        "right": "219.50",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s01648",
+        "user": "u01648",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53696,
+        "product": "L9ECAV7KIM",
+        "quantity": 5,
+        "shown": "110.75",
+        "right": "109.75",
+        "productName": "Lens Cleaning Kit"
+      },
+      {
+        "session": "s03587",
+        "user": "u03587",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53784,
+        "product": "66VCHSJNUP",
+        "quantity": 1,
+        "shown": "350.95",
+        "right": "349.95",
+        "productName": "Starsense Explorer Refractor Telescope"
+      },
+      {
+        "session": "s03319",
+        "user": "u03319",
+        "build": "b2",
+        "screen": "/cart",
+        "firstSeen": 53850,
+        "product": "L9ECAV7KIM",
+        "quantity": 2,
+        "shown": "44.90",
+        "right": "43.90",
+        "productName": "Lens Cleaning Kit"
+      }
+    ],
+    "sessionsSearched": 4000,
+    "ms": {
+      "load": 4607,
+      "query": 285,
+      "total": 5948
+    },
+    "engine": {
+      "name": "Relate (WASM) 1.5.0",
+      "statements": 44
+    },
+    "note": "Sessions are simulated from the demo's own load-generator model (seed 20261211)."
+  },
+  "ms": 12972
+}

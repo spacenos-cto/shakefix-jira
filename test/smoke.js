@@ -1,0 +1,161 @@
+// End-to-end smoke test of the real Forge handlers against an in-memory Jira (test/fakes.js).
+// Walks the judge's path: shake arrives by web trigger -> panel shows scope -> gate sample patches and a
+// pasted diff -> victim hunt runs in chunks -> notice task -> Rovo/MCP actions.
+//   npm run smoke
+import assert from "node:assert/strict";
+import { world } from "./fakes.js";
+import * as app from "../src/index.js";
+import * as svc from "../src/shakefix/service.js";
+
+const R = app.resolverHandler;
+let n = 0;
+const ok = (name, fn) => Promise.resolve().then(fn).then(() => console.log(`PASS ${++n}. ${name}`));
+const asPanel = (key, payload = {}) => ({ payload, context: { extension: { issue: { key } } } });
+const drainHunt = async key => { let v, calls = 0; do { v = await R.huntVictims(asPanel(key)); calls++; } while (v.status === "running" && calls < 20); return { v, calls }; };
+
+let key;
+await ok("web trigger creates a Bug with the shake attached", async () => {
+  const res = await app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"] }, body: JSON.stringify(svc.demo.payload) });
+  assert.equal(res.statusCode, 201, res.body);
+  key = JSON.parse(res.body).issueKey;
+  assert.equal(world.issues[key].fields.issuetype.name, "Bug");
+  assert.ok(world.props[`${key}|shakefix-shake`]);
+});
+
+await ok("web trigger rejects a payload without a project or screen", async () => {
+  assert.equal((await app.shakeIntake({ method: "POST", queryParameters: {}, body: "{}" })).statusCode, 400);
+  assert.equal((await app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"] }, body: "{}" })).statusCode, 400);
+});
+
+await ok("panel on an issue with no shake offers the demo shake, and attaching works", async () => {
+  world.issues["SHOP-99"] = { key: "SHOP-99", fields: { project: { key: "SHOP" } } };
+  const s = await R.getState(asPanel("SHOP-99"));
+  assert.equal(s.shake, null);
+  await R.attachDemoShake(asPanel("SHOP-99"));
+  assert.ok((await R.getState(asPanel("SHOP-99"))).shake);
+});
+
+await ok("panel shows 7 in-scope files and 2 guard tests", async () => {
+  const s = await R.getState(asPanel(key));
+  assert.equal(s.scope.scope.length, 7);
+  assert.equal(s.scope.guardTests.length, 2);
+  assert.equal(s.victims.status, "none");
+});
+
+await ok("sample patch P07 (drive-by change) is BLOCKED and starts no hunt", async () => {
+  const g = await R.gatePatch(asPanel(key, { patchId: "P07" }));
+  assert.equal(g.verdict, "BLOCK");
+  assert.equal((await R.getVictims(asPanel(key))).status, "none");
+});
+
+await ok("sample patch P01 is ALLOWED and starts the silent-victim hunt", async () => {
+  const g = await R.gatePatch(asPanel(key, { patchId: "P01" }));
+  assert.equal(g.verdict, "ALLOW");
+  assert.deepEqual(g.fixedSymbols, ["src/frontend/components/CartItems/CartItem.tsx#CartItem"]);
+  const v = await R.getVictims(asPanel(key));
+  assert.equal(v.status, "running");
+  assert.equal(v.searched, 0);
+});
+
+await ok("the chunked hunt finds 1,450 silent victims and stores them under the KVS size limit", async () => {
+  const { v: last, calls } = await drainHunt(key);
+  assert.equal(last.status, "done");
+  console.log(`   ${calls} call(s) to finish`);
+  const v = await R.getVictims(asPanel(key));
+  assert.equal(v.status, "done");
+  assert.equal(v.confirmed, 1450);
+  assert.equal(v.candidates, 1573);
+  assert.equal(v.victims.length, 25);
+  console.log(`   stored ${JSON.stringify(world.kv.get(`victims:${key}`)).length} bytes; graph work ${v.ms.total} ms`);
+});
+
+await ok("re-gating the same fix does not re-run the hunt", async () => {
+  await R.gatePatch(asPanel(key, { patchId: "P01" }));
+  assert.equal((await R.getVictims(asPanel(key))).status, "done");
+});
+
+await ok("a pasted diff that edits a guard test is BLOCKED", async () => {
+  const diff = svc.samplePatch("P06").diff;
+  const g = await R.gatePatch(asPanel(key, { diff }));
+  assert.equal(g.verdict, "BLOCK");
+  assert.ok(g.files.some(f => f.why.startsWith("edits an existing test")));
+});
+
+await ok("verdict posts as a Jira comment", async () => {
+  await R.postVerdict(asPanel(key));
+  assert.equal(world.comments[key].length, 1);
+});
+
+await ok("notice task is created and linked to the bug", async () => {
+  await R.gatePatch(asPanel(key, { patchId: "P01" }));
+  const t = await R.createNoticeTask(asPanel(key));
+  assert.match(world.issues[t.key].fields.summary, /1,450 customers/);
+  assert.equal(world.links.at(-1).outwardIssue.key, t.key);
+});
+
+await ok("support requests that mention a victim are found; the notice task is not", async () => {
+  world.issues["SHOP-50"] = { key: "SHOP-50", fields: { summary: "[Simulated customer request] cart price", description: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "customer u02717 session s02717 says $66.85" }] }] }, project: { key: "SHOP" } } };
+  world.issues["SHOP-51"] = { key: "SHOP-51", fields: { summary: "unrelated", description: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "user u99999" }] }] }, project: { key: "SHOP" } } };
+  const w = await R.getWroteIn(asPanel(key));
+  assert.deepEqual(w.matches.map(m => m.key), ["SHOP-50"]);
+});
+
+await ok("record the evidence posts a comment that mentions the person who confirmed", async () => {
+  const before = world.comments[key].length;
+  await R.confirmAndRecord({ ...asPanel(key), context: { ...asPanel(key).context, accountId: "acc-123" } });
+  const c = world.comments[key][before];
+  assert.ok(JSON.stringify(c).includes('"mention"') && JSON.stringify(c).includes("acc-123"));
+  assert.ok(JSON.stringify(c).includes("1450"));
+});
+
+await ok("who to call: owners only editable from the admin page; longest prefix wins", async () => {
+  await assert.rejects(R.saveOwners({ payload: { owners: [{ prefix: "src/", accountId: "x" }] }, context: { moduleKey: "shakefix-panel" } }));
+  await R.saveOwners({ payload: { owners: [{ prefix: "src/frontend/", accountId: "a" }, { prefix: "src/frontend/components/ProductPrice/", accountId: "b" }] }, context: { moduleKey: "shakefix-settings" } });
+  const w = await R.getWhoToCall(asPanel(key));
+  assert.equal(w.files.find(f => f.file.endsWith("ProductPrice.tsx")).owner.accountId, "b");
+  assert.equal(w.files.find(f => f.file.endsWith("CartItem.tsx")).owner.accountId, "a");
+  assert.equal(w.screens.length, 3);
+});
+
+await ok("draft-customer-notice returns facts and the draft-only rule", async () => {
+  const r = await app.draftNoticeFacts({ issueKey: key });
+  assert.match(r.audience, /^1450 customers/);
+  assert.match(r.rules, /Never send/);
+});
+
+await ok("Rovo/MCP get_fix_scope", async () => {
+  const r = await app.getFixScope({ issueKey: key.toLowerCase(), context: {} });
+  assert.equal(r.allowedFiles.length, 7);
+  assert.ok(r.nextStep);
+});
+
+await ok("Rovo/MCP check_patch on a diff with no regression test says HOLD", async () => {
+  const r = await app.checkPatch({ issueKey: key, diff: svc.samplePatch("P02").diff });
+  assert.equal(r.verdict, "HOLD");
+  assert.match(r.whatToDo, /person/);
+});
+
+await ok("Rovo/MCP check_patch rejects text that is not a diff", async () => {
+  const r = await app.checkPatch({ issueKey: key, diff: "please just fix it" });
+  assert.match(r.error, /unified diff/);
+});
+
+await ok("Rovo/MCP find_silent_victims returns the stored count", async () => {
+  await R.gatePatch(asPanel(key, { patchId: "P01" }));
+  const r = await app.findSilentVictims({ issueKey: key });
+  assert.equal(r.silentVictims, 1450);
+  assert.equal(r.first10.length, 10);
+});
+
+await ok("Rovo/MCP refuses a bad issue key and an issue without a shake", async () => {
+  assert.match((await app.getFixScope({ issueKey: "DROP TABLE" })).error, /not a Jira issue key/);
+  world.issues["SHOP-77"] = { key: "SHOP-77", fields: { project: { key: "SHOP" } } };
+  assert.match((await app.getFixScope({ issueKey: "SHOP-77" })).error, /no shake attached/);
+});
+
+await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {
+  const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
+  assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/SHOP") || u === "/rest/api/3/issue" || u.includes("/properties/")));
+});
+
+console.log(`\n${n} smoke checks passed.`);

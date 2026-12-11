@@ -1,0 +1,147 @@
+modules:
+  jira:issuePanel:
+    - key: shakefix-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: ShakeFix
+      icon: resource:icons;shakefix.svg
+
+  jira:adminPage:
+    - key: shakefix-settings
+      resource: settings
+      resolver:
+        function: resolver
+      render: native
+      title: ShakeFix settings
+
+  rovo:agent:
+    - key: shakefix-agent
+      name: ShakeFix
+      description: Tells an AI fix what it may touch, gates the patch (ALLOW / HOLD /
+        BLOCK) and finds every customer who silently hit the bug. The graph
+        decides; the agent explains.
+      icon: resource:icons;shakefix.svg
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - What may a fix for this bug touch?
+        - Check this patch for this bug
+        - Who else hit this bug without reporting it?
+      actions:
+        - get-fix-scope
+        - check-patch
+        - find-silent-victims
+        - draft-customer-notice
+
+  action:
+    - key: get-fix-scope
+      name: Get fix scope
+      function: get-fix-scope-fn
+      actionVerb: GET
+      description: "For a Jira bug reported by a shake, returns the only files a fix may change and the guard tests it may not edit. Call this before writing a fix."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the bug, for example SHOP-1.
+    - key: check-patch
+      name: Check patch
+      function: check-patch-fn
+      actionVerb: GET
+      description: "Gates a proposed fix for a Jira bug from its unified diff. Returns ALLOW, HOLD (a person must approve) or BLOCK (do not ship) per file, with reasons. Call before opening a pull request."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the bug, for example SHOP-1.
+        diff:
+          title: Unified diff
+          type: string
+          required: true
+          description: The complete output of git diff for the proposed fix, including a
+            new regression test.
+    - key: find-silent-victims
+      name: Find silent victims
+      function: find-silent-victims-fn
+      actionVerb: GET
+      description: "Finds every other user session that saw the same bug and did not report it, confirmed by replaying the fix. Returns the count, the first rows and a draft notice."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the bug, for example SHOP-1.
+
+    - key: draft-customer-notice
+      name: Draft customer notice
+      function: draft-notice-fn
+      actionVerb: GET
+      description: "Returns the facts for a customer notice about a shaken Jira bug (who saw it, impact window, products). Use them to write a DRAFT for a person to review. Never send it."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the bug, for example SHOP-1.
+
+  rovo:mcp:
+    - key: shakefix-mcp
+      name: ShakeFix gate
+      tools:
+        - get-fix-scope
+        - check-patch
+        - find-silent-victims
+
+  webtrigger:
+    - key: shake-intake
+      function: intake-fn
+      response:
+        type: dynamic
+
+
+  function:
+    - key: resolver
+      handler: index.resolverHandler
+    - key: get-fix-scope-fn
+      handler: index.getFixScope
+    - key: check-patch-fn
+      handler: index.checkPatch
+    - key: find-silent-victims-fn
+      handler: index.findSilentVictims
+    - key: draft-notice-fn
+      handler: index.draftNoticeFacts
+    - key: intake-fn
+      handler: index.shakeIntake
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: settings
+    path: src/frontend/settings.jsx
+  - key: agent-prompt
+    path: resources/agent
+  - key: icons
+    path: resources/icons
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+
+app:
+  rovo:
+    tag: shakefix
+    description: Gates AI-written fixes for Jira bugs and finds every user who silently hit the bug.
+    keywords:
+      - bug fix gate
+      - silent victims
+      - jira
+  runtime:
+    name: nodejs24.x
+    memoryMB: 1024
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/42bbe25d-58a7-4834-8068-7ad06b15bbcb

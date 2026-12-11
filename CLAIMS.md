@@ -1,0 +1,20 @@
+# CLAIMS: one link per number
+
+Rerun everything: `npm install`, then `npm run proof` (writes PROOF.md + results/proof.json) and `npm run smoke`.
+
+| # | Claim | Where to check | How it is measured |
+|---|---|---|---|
+| 1 | 1,450 silent victims found, 0 missed, 0 false alarms | [PROOF.md §4](PROOF.md) · `results/proof.json` → `victims` | Graph candidates (1,573) confirmed by replaying the fix; true count from replaying every cart view with no graph |
+| 2 | Log search: 2,255 flagged, 805 false alarms | PROOF.md §4 (baseline row) | Original ShakeFix + Relate run: every session that called `GET /api/cart` while the bad build was live |
+| 3 | Same screen + product as the reporter: 25.5% recall | PROOF.md §4 (baseline row) | Original run |
+| 4 | Gate matches hand labels 12/12 | PROOF.md §2 · labels in the original `fixtures/candidates.mjs`, copied as `data-src/demo.json` → `patches[].expect` | Labels written before the gate ran |
+| 5 | No gate ships 4 harmful patches (P03, P06, P07, P12); ShakeFix ships 0 | PROOF.md §2 | "Ships" = ALLOW + regression test passes; harm measured by replaying the patched code |
+| 6 | Agent alone → HOLD, agent + gate → ALLOW | PROOF.md §3b · [evidence/agent-run-8dec](evidence/agent-run-8dec/AGENT_RUN.md) | Two real Claude coding-agent runs on the same ticket, 8 Dec 2026; diffs gated by this app's code |
+| 7 | 10 real human fixes: ALLOW 3 · HOLD 1 · BLOCK 6 | PROOF.md §3 | Files from the shop's real git history; screen labelled by hand from each commit subject |
+| 8 | Same answers as the original Relate run | PROOF.md checks "identical to the original Relate run" | Scope, 12 verdicts, backtest, 1,573 candidates |
+| 9 | The Forge handlers work end to end (intake → panel → gate → chunked hunt → notice task → Rovo/MCP tools) | `npm run smoke` (17 checks) · [test/smoke.js](test/smoke.js); also run on spacenos-cto.atlassian.net on 10 Dec (KAN-1, KAN-2) | Real handlers, in-memory Jira/KVS |
+| 10 | Panel and tools act with the caller's Jira permissions | smoke check 17 | Only the web trigger uses the app identity |
+| 11 | Victim list fits Forge storage (~135 KB) | smoke check 7 | Packed rows, fake KVS enforces 240 KiB |
+| 12 | Scope + gate in ~150–350 ms locally (0.2 s warm / 2.7 s cold on Forge); victim hunt 19.3 s of graph work on Forge, in chunks | PROOF.md (ms columns), the panel's victims tab | MISSES.md 9–10 |
+| 14 | A real coding agent asks Jira for permission through MCP and gets ALLOW | [evidence/mcp-run-10dec/MCP_RUN.md](evidence/mcp-run-10dec/MCP_RUN.md) · `agent-stream.jsonl` | Claude Code 2.1.278, headless, 10 Dec, KAN-1 on spacenos-cto |
+| 13 | Chunked hunt = full hunt | PROOF.md check "Chunked hunt" | 4 × 1,000 sessions → the same 1,450 sessions |

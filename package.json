@@ -1,0 +1,31 @@
+{
+  "name": "shakefix-jira",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShakeFix for Jira: one bug report, every silent victim found, and a scope gate for AI-written fixes. Forge app with a Jira issue panel, a Rovo agent and a rovo:mcp server. Engine: Relate (WASM).",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:data": "node scripts/build-data.mjs",
+    "proof": "node scripts/build-data.mjs && node scripts/proof.mjs",
+    "shake": "node scripts/send-shake.mjs",
+    "lint": "forge lint",
+    "smoke": "esbuild test/smoke.js --bundle --platform=node --format=esm --outfile=.cache/smoke.mjs --log-level=warning --alias:@forge/api=./test/fake-api.js --alias:@forge/kvs=./test/fake-kvs.js --alias:@forge/events=./test/fake-events.js --alias:@forge/resolver=./test/fake-resolver.js && node .cache/smoke.mjs"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/events": "^3.0.12",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "@relate/relate-wasm": "1.5.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}

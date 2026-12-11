@@ -1,0 +1,165 @@
+// ShakeFix service: the three questions a Jira bug can ask. Pure functions, no Forge imports, so the
+// Forge handlers (src/index.js), the Rovo/MCP actions and the offline proof (scripts/proof.mjs) all call
+// exactly this code. Every decision is a Cypher statement run by Relate (data/queries.js); AI never decides.
+import { createCore } from "./core.js";
+import { loadCodeGraph } from "./load.js";
+import { Graph, initMs } from "./graph.js";
+import QUERIES from "../data/queries.js";
+import DEMO from "../data/demo-data.js";
+
+const core = createCore({ newGraph: () => new Graph(), queriesText: QUERIES, codegraph: DEMO.codegraph });
+const Q = core.Q;
+
+export const demo = DEMO;
+export const samplePatches = () => DEMO.patches.map(({ id, title, expect }) => ({ id, title, expect }));
+export const samplePatch = id => DEMO.patches.find(p => p.id === id) ?? null;
+
+// A shake payload attached to an issue. issueKey becomes the shake id so every graph is per issue.
+export function demoShake(issueKey) {
+  return { ...DEMO.payload, shakeId: issueKey ?? DEMO.payload.shakeId };
+}
+
+function withShake(payload, fn) {
+  const t = Date.now();
+  const shake = core.openShake(payload);
+  try {
+    return { ...fn(shake), ms: Date.now() - t, engine: { name: "Relate (WASM) 1.5.0", initMs } };
+  } finally {
+    core.closeShake(shake);
+  }
+}
+
+// 1. Which files may an AI fix touch, and which tests guard the screen?
+export function fixScope(payload) {
+  return withShake(payload, shake => ({
+    shakeId: shake.shakeId,
+    route: payload.route,
+    element: payload.element,
+    ownerFile: shake.ownerFile,
+    scope: shake.scope.map(s => ({ file: s.file, kind: s.kind, alsoOn: s.alsoOn, ifEdited: s.alsoOn.length ? "HOLD" : "ALLOW" })),
+    guardTests: shake.guardTests,
+  }));
+}
+
+// 2. Gate a patch (unified diff): ALLOW / HOLD / BLOCK, one row per touched file or function.
+export function checkPatch(payload, diff) {
+  if (typeof diff !== "string" || !diff.includes("+++ ")) throw new Error("check_patch needs a unified diff (the output of git diff).");
+  return withShake(payload, shake => {
+    const r = core.checkPatch(shake, diff);
+    const fixedSymbols = [...new Set(r.touches.filter(t => t.symbol && !t.newFile).map(t => t.symbol))];
+    return {
+      shakeId: shake.shakeId,
+      verdict: r.verdict,
+      note: r.note,
+      files: r.files.map(f => ({ file: f.file, fn: f.fn, verdict: f.verdict, why: f.why, via: f.via ?? [] })),
+      fixedSymbols, // the functions this patch changes: what the silent-victim hunt follows
+    };
+  });
+}
+
+// Gate a change described only by its file list (used by the real-history backtest).
+export function checkFiles(payload, files) {
+  return withShake(payload, shake => {
+    const r = core.checkFiles(shake, files);
+    return { verdict: r.verdict, files: r.files.map(f => ({ file: f.file, verdict: f.verdict, why: f.why })) };
+  });
+}
+
+// Runtime layer for the victim hunt, sized to fit one Forge call (25 s). Same node and relationship types as
+// load.js#loadSessions, minus what the silent_victims / victim_lines statements never read: steps that showed
+// no product (silent_victims requires a SHOWED product) and the NEXT chain between steps.
+// The proof checks that the answers are identical (1,573 candidates, 1,450 confirmed).
+function loadRuntimeLean(g, sessions) {
+  for (const [label, prop] of [["Session", "id"], ["Step", "id"], ["Product", "id"], ["Build", "id"]]) {
+    g.run(`CREATE INDEX ${label.toLowerCase()}_${prop} IF NOT EXISTS FOR (n:${label}) ON (n.${prop})`);
+  }
+  g.run("UNWIND $rows AS x CREATE (:Product {id: x.id, name: x.name, units: x.units, nanos: x.nanos})", { rows: DEMO.catalog });
+  g.run("UNWIND $rows AS x CREATE (:Build {id: x.id, label: x.label, deployedAt: x.deployedAt})", { rows: DEMO.builds });
+  const chunk = 1000;
+  for (let i = 0; i < sessions.length; i += chunk) {
+    const part = sessions.slice(i, i + chunk).map(s => ({ ...s, steps: s.steps.filter(st => st.productId || st.lines?.length) }));
+    g.run(`UNWIND $rows AS x MATCH (b:Build {id: x.build}) CREATE (:Session {id: x.id, user: x.user})-[:RAN]->(b)`,
+      { rows: part.map(s => ({ id: s.id, user: s.user, build: s.build })) });
+    g.run(`UNWIND $rows AS x MATCH (s:Session {id: x.sid}), (sc:Screen {route: x.route})
+           CREATE (s)-[:STEP]->(:Step {id: x.id, i: x.i, t: x.t})-[:ON]->(sc)`,
+      { rows: part.flatMap(s => s.steps.map(st => ({ sid: s.id, id: `${s.id}:${st.i}`, i: st.i, route: st.route, t: st.t }))) });
+    g.run(`UNWIND $rows AS x MATCH (st:Step {id: x.step}), (p:Product {id: x.pid}) CREATE (st)-[:SHOWED {quantity: x.q}]->(p)`,
+      { rows: part.flatMap(s => s.steps.flatMap(st => [
+        ...(st.lines ?? []).map(([pid, q]) => ({ step: `${s.id}:${st.i}`, pid, q })),
+        ...(st.productId ? [{ step: `${s.id}:${st.i}`, pid: st.productId, q: 1 }] : []),
+      ])) });
+  }
+}
+
+// 3. Silent victims: every other session that rendered the faulty function while the bad build was live.
+// symbols: the functions the fix changes (from checkPatch.fixedSymbols). replay: confirm each candidate
+// by re-running the price expression before/after the fix on exactly what that session saw.
+export function silentVictims(payload, { symbols, sessions, replay = true }) {
+  if (!symbols?.length) throw new Error("No fixed function known yet: gate a patch that changes code first.");
+  const t0 = Date.now();
+  const g = new Graph();
+  try {
+    loadCodeGraph(g, DEMO.codegraph);
+    loadRuntimeLean(g, sessions);
+    g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'introduced'}]->(s)", { ids: symbols, b: DEMO.bugIntroducedIn });
+    g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'fixed'}]->(s)", { ids: symbols, b: DEMO.fixedIn });
+    const loadMs = Date.now() - t0;
+    const t1 = Date.now();
+    const cand = [];
+    for (const symbol of symbols) cand.push(...core.findSilentVictims(g, { symbol, shaker: payload.session }).candidates);
+    const queryMs = Date.now() - t1;
+    let confirmed = cand;
+    if (replay) {
+      const lines = g.run(Q.victim_lines, { sessions: cand.map(c => c.session), route: payload.route });
+      const show = (u, n) => (u + n / 1e9).toFixed(2);
+      const wrong = new Map();
+      for (const l of lines) {
+        const tn = l.nanos * l.quantity;
+        const good = show(l.units * l.quantity + Math.floor(tn / 1e9), tn % 1e9);
+        const bad = show(l.units * l.quantity + Math.ceil(tn / 1e9), tn % 1e9);
+        if (good !== bad && !wrong.has(l.session)) wrong.set(l.session, { product: l.product, quantity: l.quantity, shown: bad, right: good });
+      }
+      confirmed = cand.filter(c => wrong.has(c.session)).map(c => ({ ...c, ...wrong.get(c.session) }));
+    }
+    const names = Object.fromEntries(DEMO.catalog.map(p => [p.id, p.name]));
+    // Ruled out, and why: every searched session lands in exactly one bucket.
+    const exp = g.run(Q.exposure_by_window, { symbol: symbols[0] });
+    const drewIn = exp.find(r => r.inWindow === true)?.sessions ?? 0, drewOut = exp.find(r => r.inWindow === false)?.sessions ?? 0;
+    const reporter = sessions.some(s => s.id === payload.session) && drewIn > cand.length ? 1 : 0;
+    const ruledOut = {
+      replayShowedRightPrice: cand.length - confirmed.length,
+      reportedItThemselves: reporter,
+      drewItOnABuildWithoutTheBug: drewOut,
+      neverDrewIt: sessions.length - drewIn - drewOut,
+    };
+    return {
+      shakeId: payload.shakeId,
+      symbols,
+      candidates: cand.length,
+      confirmed: confirmed.length,
+      droppedByReplay: cand.length - confirmed.length,
+      ruledOut,
+      victims: confirmed.map(v => ({ ...v, productName: names[v.product] ?? v.product })),
+      sessionsSearched: sessions.length,
+      ms: { load: loadMs, query: queryMs, total: Date.now() - t0 },
+      engine: { name: "Relate (WASM) 1.5.0", statements: g.statements },
+      note: "Sessions are simulated from the demo's own load-generator model (seed 20261211).",
+    };
+  } finally {
+    g.close();
+  }
+}
+
+// The bad-build window in plain words: first build that carried the bug -> the build that fixed it.
+export function impactWindow() {
+  const b = Object.fromEntries(DEMO.builds.map(x => [x.id, x]));
+  const at = h => `day ${Math.floor(h / 24) + 1} ${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+  const intro = b[DEMO.bugIntroducedIn], fix = b[DEMO.fixedIn];
+  return { from: { build: intro.id, label: intro.label, at: at(intro.deployedAt) }, to: fix ? { build: fix.id, label: fix.label, at: at(fix.deployedAt) } : null };
+}
+
+// A notice a support team could send, in plain words (drafted, never sent by the app).
+export function noticeText(v) {
+  const day = Math.floor(v.firstSeen / 86400) + 1, hh = String(Math.floor((v.firstSeen % 86400) / 3600)).padStart(2, "0"), mm = String(Math.floor((v.firstSeen % 3600) / 60)).padStart(2, "0");
+  return `On day ${day} ${hh}:${mm} your cart showed ${v.productName} x${v.quantity} at $${v.shown}. The right price is $${v.right}, and checkout always charged the right amount. We've fixed the display.`;
+}

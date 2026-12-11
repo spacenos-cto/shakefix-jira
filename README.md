@@ -1,0 +1,107 @@
+# ShakeFix for Jira
+
+**One customer reports a bug. 1,450 others saw it and said nothing. ShakeFix finds all 1,450 (0 missed, 0 false alarms) and stops the AI-written fix from breaking three more screens.**
+
+A Forge app for Jira: an issue panel, a Rovo agent, and a `rovo:mcp` server that coding agents call before they push. Every verdict is a Cypher query on a code graph (Relate, running inside the Forge function). The AI proposes, the graph decides, a person approves anything on HOLD.
+
+Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP**
+
+```powershell
+npm install
+```
+
+```powershell
+npm run proof
+```
+
+(12 checks, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (17 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
+
+---
+
+## The problem (Potential Impact)
+
+Margaret, 78, opens her cart: the telescope line says **$350.95**. The product page said $349.95. She shakes her phone, types one line, and a Jira bug appears with the screen, the component she pointed at and the build.
+
+Two things go wrong next, on every team:
+
+1. **The fix.** An AI coding agent "fixes" it. Asked to make prices right "everywhere", it edits the shared price formatter, the regression test passes, and the product page, the home page and the order page now show wrong prices for 7 of 10 products. In our measured run, **4 of 12 plausible patches pass their test and would ship harm** with no gate.
+2. **The silence.** Margaret was one of **1,451** shoppers who saw a wrong cart line while the bad build was live. 1,450 never said a word. Today a team can tell only the one who complained. Log search flags everyone who touched the cart API: **805 false alarms**. Matching "same screen, same product as the reporter" misses **74%**.
+
+Who it is for: software teams shipping a customer-facing web or mobile app, whose bugs come in through Jira (or Jira Service Management) and are increasingly fixed by AI agents.
+
+## What it does (Design)
+
+Open any bug that carries a shake → **ShakeFix** panel, four tabs:
+
+| Tab | What you see |
+|---|---|
+| **Fix scope** | The 7 files on the render path from `/cart` to `CartItem`, which other screens draw each one (→ ALLOW or HOLD if edited), the 2 guard tests a fix may not touch, and **who to call**: the owner of each file and of each other screen (from ShakeFix settings). |
+| **Gate a patch** | Paste a `git diff` or pick one of 12 labelled sample patches → **ALLOW / HOLD / BLOCK**, per file and function, with the reason and the path that explains a BLOCK. One click posts it as a comment. |
+| **Silent victims** | Once a fix is gated, the hunt follows the fixed function through every screen that draws it to every session on the bad build, then replays the fix on exactly what each saw: **1,450 found**. The **impact window** (first bad build → fix) and a **ruled out, and why** table account for all 4,000 sessions. It finds support requests that already mention a victim ("3 of 1,450 already wrote in"), and offers **I checked this: record the evidence** (a comment naming the person who confirmed) and **Create a task to tell 1,450 customers**. |
+| **Proof** | The measured numbers, how to rerun them, and the "No outbound calls, no LLM calls" note. |
+| **Apps → ShakeFix settings** | Jira admin page: code owners by path prefix (for "who to call"). |
+
+Bugs arrive by **web trigger**: the app's "shake to report" SDK posts the shake JSON and a Bug is created with the shake attached (`npm run shake` stands in for the phone). Judges without a phone click **Attach the demo shake** on any issue.
+
+In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touch?", "Check this patch", "Who else hit this bug?", always repeating the verdict the action returned, never inventing one.
+
+## How it is built (Technological Implementation)
+
+| Forge module | Used for |
+|---|---|
+| `jira:issuePanel` (UI Kit, native render) | The four-tab panel (`src/frontend/index.jsx`) |
+| `function` + `@forge/resolver` | Panel backend (`src/index.js`) |
+| `action` ×3 | `get-fix-scope`, `check-patch`, `find-silent-victims` |
+| `rovo:agent` | The ShakeFix agent (prompt in `resources/agent/prompt.txt`): explains, never decides; drafts customer notices for a person to review (`draft-customer-notice`) |
+| `jira:adminPage` | ShakeFix settings: code owners |
+| **Second app: `bitbucket:mergeCheck`** ([bitbucket/](bitbucket/)) | The same gate on every Bitbucket pull request: ALLOW passes, HOLD/BLOCK fail with the reason and the code path (16 offline tests). Separate app because one Forge app cannot span a Jira site and a Bitbucket workspace. |
+| `rovo:mcp` | The same three actions as MCP tools for Claude Code, Cursor and other coding agents |
+| Resumable resolver calls + `@forge/kvs` | The silent-victim hunt runs in chunks of 1,000 sessions, each well inside Forge's 25 s call limit; progress is saved, and the panel, the agent and MCP can all resume it (measured on Forge: 19.3 s of graph work over a few calls) |
+| `webtrigger` | Shake intake: a phone report becomes a Jira bug |
+| `@forge/kvs` | Last gate and victim list per issue |
+| Jira REST (`asUser`) | Issue properties (the shake), comments, linked notice task; the panel and the tools act with the caller's permissions |
+
+**The engine.** [Relate](https://github.com/relatedb/relate) (embedded openCypher graph engine, Apache-2.0) is compiled to WebAssembly and shipped inside the function. Per issue, ShakeFix opens a throwaway graph of the app's code (screens → files → components → functions → tests, built once per release with the TypeScript compiler), runs the named Cypher statements in [`data-src/shakefix.cypher`](data-src/shakefix.cypher), and closes it. Scope + gate: ~150–350 ms. The victim hunt loads the session layer (4,000 sessions, 41,611 steps) and joins code to runtime in **one** Cypher statement.
+
+**Not a demo path.** Any unified diff can be gated, any issue can carry a shake, and the three tools work from Rovo chat, Rovo Studio agents or an external MCP client. `npm run proof` runs the exact service code the app runs.
+
+## What is new (Innovation)
+
+1. **Silent victims from a single report.** Bug tools count reports. ShakeFix uses the *fix* to find everyone the bug hurt: the function the patch changes → every screen that draws it → every session on the build that carried it → confirmed by replaying the fix. We found no other entry or tool that closes this loop inside Jira.
+2. **A scope gate keyed to what the user saw.** Not "which files are linked", but "which files are on the render path from the screen the user saw to the thing they pointed at". It lets an AI agent fix fast and still keeps it inside the lines.
+3. **Agents ask Jira for permission.** Through `rovo:mcp`, a coding agent calls `get-fix-scope` before editing and `check-patch` before finishing. Jira becomes the referee for AI-written code.
+
+## Proof (with misses)
+
+| Claim | Number | Source |
+|---|---|---|
+| Gate matches labels written before it ran | **12 / 12** | [PROOF.md §2](PROOF.md) |
+| Harmful patches shipped: no gate vs ShakeFix | **4 → 0** | PROOF.md §2 |
+| Silent victims found / true count | **1,450 / 1,450**, 0 false alarms | PROOF.md §4 |
+| Log search / same-as-reporter | 805 false alarms / 25.5% recall | PROOF.md §4 |
+| Same agent, same ticket: alone vs with gate | **HOLD** (no test, unasked change) vs **ALLOW** | PROOF.md §3b |
+| 10 real human fixes from the shop's history | ALLOW 3 · HOLD 1 · **BLOCK 6** (a miss: real fixes reach wide) | PROOF.md §3 |
+
+App under test: [OpenTelemetry Astronomy Shop](https://github.com/open-telemetry/opentelemetry-demo) 3.1.0 (Apache-2.0), one injected one-token bug. **Sessions are simulated** from the shop's own load-generator model. Everything that did not work is in [MISSES.md](MISSES.md); every claim has a link in [CLAIMS.md](CLAIMS.md).
+
+## Best app with Atlassian MCP
+
+The gate exists *for* AI coding agents, so the MCP server is the product's front door, not an add-on.
+
+1. `rovo:mcp` module `shakefix-mcp` exposes `get-fix-scope`, `check-patch`, `find-silent-victims` (same actions the Rovo agent uses).
+2. Open-source skill file for third-party agents: [`skills/shakefix/SKILL.md`](skills/shakefix/SKILL.md) ("ask scope first, gate before you finish, never edit a guard test, HOLD means stop").
+3. Connect: `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>` after the site admin turns on the tools (DEPLOY.md §3).
+4. **Verified with a real agent (10 Dec):** Claude Code, connected through Atlassian's OAuth consent, called `get-fix-scope` for KAN-1, fixed `CartItem.tsx`, wrote a new regression test, left the HOLD file alone, and got **ALLOW** from `check-patch` (16 turns, 62 s). Transcript and diff: [evidence/mcp-run-10dec](evidence/mcp-run-10dec/MCP_RUN.md).
+5. Tools act with the calling user's Jira permissions; bad issue keys and non-diff input are refused (smoke checks 14 and 16).
+
+## Install for judges
+
+Use the installation link on the Devpost page → install on your Jira site → create any project → open any issue → **ShakeFix** panel → **Attach the demo shake** → follow the tabs. For Rovo and MCP see [DEPLOY.md](DEPLOY.md) §3. About two minutes.
+
+## Where it came from
+
+ShakeFix started as an entry to GitLab's hackathon (Nov 2026), was taken to the Relate graph database, and was **rebuilt as a Forge app in December 2026** (new manifest, issue panel, Rovo agent, MCP server, chunked victim hunt, web trigger). The engine core and the measured data are reused; the Jira product is new.
+
+## Licence
+
+Apache-2.0. Relate WASM: Apache-2.0. OpenTelemetry demo code (read, not redistributed): Apache-2.0.
