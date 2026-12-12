@@ -71,6 +71,12 @@ export function fixScope(payload, codegraph = null) {
 }
 
 // 2. Gate a patch (unified diff): ALLOW / HOLD / BLOCK, one row per touched file or function.
+// Screens that draw any of these files on the team's own code map (Relate, blast_radius query).
+export function screensDrawing(codegraph, files) {
+  const rows = createCore({ newGraph: () => new Graph(), queriesText: QUERIES, codegraph }).screensDrawing(files);
+  return [...new Set(rows.flatMap(r => r.screens))];
+}
+
 export function checkPatch(payload, diff, codegraph = null) {
   if (typeof diff !== "string" || !diff.includes("+++ ")) throw new Error("check_patch needs a unified diff (the output of git diff).");
   return withShake(payload, (shake, c) => {

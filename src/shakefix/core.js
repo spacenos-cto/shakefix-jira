@@ -71,6 +71,15 @@ export function createCore({ newGraph, queriesText, codegraph }) {
 
   function closeShake(shake) { shake.graph.close?.(); shake.graph = null; return { closed: true }; }
 
+  // Which screens draw (or use) these files, directly or through the app shell: the blast_radius Cypher query.
+  function screensDrawing(files) {
+    const g = newGraph();
+    try {
+      loadCodeGraph(g, codegraph);
+      return g.run(Q.blast_radius, { files });
+    } finally { g.close?.(); }
+  }
+
   const describe = s => ({ shakeId: s.shakeId, ownerFile: s.ownerFile, scope: s.scope, guardTests: s.guardTests });
-  return { Q, openShake, checkPatch, checkFiles, findSilentVictims, closeShake, describe };
+  return { Q, openShake, checkPatch, checkFiles, findSilentVictims, closeShake, describe, screensDrawing };
 }

@@ -56,6 +56,62 @@ function Connect() {
   );
 }
 
+// The in-app shake widget: users report a bug from the screen they are on; it arrives as a Jira issue with the page,
+// the components under their finger and an optional screenshot, already mapped onto the code map.
+function Widget() {
+  const [c, setC] = useState(null);
+  const [error, setError] = useState(null);
+  const load = () => invoke("getConnect").then(setC).catch(e => setError(e.message));
+  useEffect(() => { load(); }, []);
+  const newKey = async () => { setError(null); try { await invoke("createReportKey"); await load(); } catch (e) { setError(e.message); } };
+  const snippet = `<script src="https://cdn.jsdelivr.net/gh/spacenos-cto/shakefix-jira@main/widget/shakefix.js"></script>
+<script>
+  ShakeFix.init({
+    url: "${c?.url ?? "<web trigger URL>"}",
+    project: "SHOP",            // your Jira project key (with an uploaded code map)
+    key: "${c?.reportKey ?? "<create a report key>"}",
+    build: "1.4.2"              // your app version, so ShakeFix knows which build the user saw
+  });
+</script>`;
+  return (
+    <Box xcss={card}>
+      <Stack space="space.200">
+        <Heading size="small">Shake widget: let users report bugs from your app</Heading>
+        <Text>Add two lines to your web app. Users shake the phone, press Ctrl+Shift+K or tap "Report a problem", tap what looks wrong and say what is wrong. A Jira issue appears with the page, the React components under their finger, the build, their words and an optional screenshot, already matched to your code map: open it and the fix scope is ready.</Text>
+        <Text weight="bold">Report key (it goes into your web page; replace it any time)</Text>
+        {c?.reportKey ? <Code>{c.reportKey}</Code> : <Text>Not set: until you create one, anyone who knows the web trigger URL can file reports.</Text>}
+        <ButtonGroup><Button onClick={newKey}>{c?.reportKey ? "Replace the report key" : "Create a report key"}</Button></ButtonGroup>
+        <CodeBlock language="html" text={snippet} />
+        <Text size="small">Nothing is sent until the user presses Send. The screenshot uses the browser's own screen-capture prompt. No cookies, no tracking, no other servers.</Text>
+        {error && <SectionMessage appearance="error" title="Something went wrong"><Text>{error}</Text></SectionMessage>}
+      </Stack>
+    </Box>
+  );
+}
+
+// Weekly release-risk report: one Jira issue a week in the chosen project (leads get Jira's own email notification).
+function Report() {
+  const [project, setProject] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => { invoke("getReportSettings").then(r => setProject(r.project)).catch(e => setError(e.message)); }, []);
+  const save = async () => { setError(null); setMsg(null); try { const r = await invoke("saveReportProject", { project }); setMsg(r.project ? `Weekly report goes to ${r.project}.` : "Weekly report turned off."); } catch (e) { setError(e.message); } };
+  const now = async () => { setError(null); setMsg(null); try { const r = await invoke("sendReportNow"); setMsg(r.key ? `Report created: ${r.key}` : r.skipped); } catch (e) { setError(e.message); } };
+  if (project === null) return null;
+  return (
+    <Box xcss={card}>
+      <Stack space="space.150">
+        <Heading size="small">Weekly release-risk report</Heading>
+        <Text>Every week ShakeFix files one Jira issue in this project: open reported bugs worst first, people who saw a bug and are not yet told, and AI fixes waiting on a person. Watch the project (or the issue) to get it by email.</Text>
+        <Textfield label="Project key" name="reportProject" defaultValue={project} onChange={e => setProject(e.target.value)} />
+        <ButtonGroup><Button appearance="primary" onClick={save}>Save</Button><Button onClick={now}>Send a report now</Button></ButtonGroup>
+        {msg && <SectionMessage appearance="success"><Text>{msg}</Text></SectionMessage>}
+        {error && <SectionMessage appearance={/ShakeFix Pro/.test(error) ? "discovery" : "error"} title={/ShakeFix Pro/.test(error) ? "ShakeFix Pro" : "Something went wrong"}><Text>{error}</Text></SectionMessage>}
+      </Stack>
+    </Box>
+  );
+}
+
 function Settings() {
   const [owners, setOwners] = useState(null);
   const [prefix, setPrefix] = useState("src/frontend/");
@@ -80,6 +136,8 @@ function Settings() {
         <Text>Every ShakeFix verdict is a Cypher query run by Relate inside the Forge function. The app calls no outside service and no language model. The Rovo agent only explains the verdicts.</Text>
       </SectionMessage>
       <Connect />
+      <Widget />
+      <Report />
       <Box xcss={card}>
         <Stack space="space.200">
           <Heading size="small">Who to call: code owners</Heading>

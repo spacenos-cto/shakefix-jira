@@ -78,6 +78,13 @@ export async function createIssue(fields, as = "user") {
   return jira(as, route`/rest/api/3/issue`, { method: "POST", body: JSON.stringify({ fields }) });
 }
 
+// Attach a file (the widget's screenshot) to an issue. Multipart, so no JSON content type; Jira needs no-check.
+export async function addAttachment(key, { bytes, type, name }, as = "app") {
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type }), name);
+  return jira(as, route`/rest/api/3/issue/${key}/attachments`, { method: "POST", headers: { "X-Atlassian-Token": "no-check" }, body: form });
+}
+
 export async function linkIssues(fromKey, toKey, as = "user") {
   return jira(as, route`/rest/api/3/issueLink`, {
     method: "POST",
@@ -112,6 +119,8 @@ export const store = {
   setVictims: (key, v) => kvs.set(`victims:${key}`, v),
   getOwners: async () => (await kvs.get("settings:owners")) ?? [],
   setOwners: rows => kvs.set("settings:owners", rows),
+  getSetting: k => kvs.get(`settings:${k}`),
+  setSetting: (k, v) => (v == null ? kvs.delete(`settings:${k}`) : kvs.set(`settings:${k}`, v)),
 };
 
 // Victims are packed as arrays to stay well under the storage value limit.

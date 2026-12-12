@@ -76,6 +76,13 @@ export function screensAndComponents(cg) {
 }
 
 // The upload key lives in Forge's encrypted secret storage and is compared in constant time at upload.
+// The report key goes into the team's web app with the shake widget, so it is not a secret: it stops strangers
+// who only know the web trigger URL from filing issues, and it can be replaced at any time in ShakeFix settings.
+export const reportKey = {
+  get: () => kvs.get("settings:reportKey"),
+  set: k => kvs.set("settings:reportKey", k),
+};
+
 export const uploadKey = {
   get: () => kvs.getSecret("settings:uploadKey"),
   set: k => kvs.setSecret("settings:uploadKey", k),

@@ -18,6 +18,7 @@ function Verdict({ v }) {
 
 function Problem({ error }) {
   if (!error) return null;
+  if (/ShakeFix Pro/.test(error)) return <SectionMessage appearance="discovery" title="ShakeFix Pro"><Text>{error}</Text></SectionMessage>;
   return <SectionMessage appearance="error" title="Something went wrong"><Text>{error}</Text></SectionMessage>;
 }
 
@@ -353,12 +354,7 @@ function VictimsTab({ state, onRefresh }) {
     try { setTask(await invoke("createNoticeTask")); await onRefresh(); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
-  if (state.shake?.codeMap) {
-    return (
-      <EmptyState header="Silent victims need your app's sessions"
-        description="Fix scope and the patch gate run on your code map today. Finding everyone who silently hit the bug also needs session data from your app (the shake snippet records screen, build and what was drawn). The demo bugs show the full hunt." />
-    );
-  }
+  if (state.shake?.codeMap) return <OwnVictims state={state} v={v} onRefresh={onRefresh} notice={notice} task={task} busy={busy} error={error} />;
   if (!v || v.status === "none") {
     return (
       <Stack space="space.150">
@@ -460,6 +456,62 @@ function VictimsTab({ state, onRefresh }) {
   );
 }
 
+// Silent victims on the team's own app: its uploaded sessions, the screens that draw the fixed code, the bad builds.
+function OwnVictims({ state, v, onRefresh, notice, task, busy, error }) {
+  const [info, setInfo] = useState(null);
+  const [fixBuild, setFixBuild] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [err, setErr] = useState(null);
+  useEffect(() => { invoke("getOwnSessions").then(setInfo).catch(e => setErr(e.message)); }, []);
+  const run = async () => {
+    setRunning(true); setErr(null);
+    try { await invoke("huntOwnVictims", { fixBuild }); await onRefresh(); } catch (e) { setErr(e.message); } finally { setRunning(false); }
+  };
+  if (!info) return <Problem error={err} />;
+  if (!info.uploaded) {
+    return (
+      <EmptyState header="Send your sessions to find who else saw it"
+        description="Export page views from your analytics (session, user id, time, URL, build) and run: node cli/sessions.mjs --file views.csv --builds builds.csv --project KEY. ShakeFix maps each URL to your code map's screens and keeps only ids, builds and screens. Fix scope and the gate already work without it." />
+    );
+  }
+  const done = v?.status === "done" && v.own;
+  return (
+    <Stack space="space.200">
+      <Box xcss={card}>
+        <Stack space="space.100">
+          <Text>{fmt(info.sessions)} sessions uploaded {new Date(info.uploadedAt).toISOString().slice(0, 10)}. The user reported this on build <Code>{info.reportedBuild}</Code>.</Text>
+          {info.laterBuilds.length > 0 && <Select placeholder="Which build has the fix? (not shipped yet)" options={info.laterBuilds.map(b => ({ label: b, value: b }))} onChange={o => setFixBuild(o?.value ?? null)} />}
+          <ButtonGroup><Button appearance="primary" onClick={run} isDisabled={running || !state.gate?.fixedSymbols?.length}>{running ? "Searching…" : done ? "Search again" : "Find who else saw it"}</Button></ButtonGroup>
+          {!state.gate?.fixedSymbols?.length && <Text size="small">Gate a fix first: the fix tells ShakeFix which code was broken.</Text>}
+        </Stack>
+      </Box>
+      <Problem error={err} />
+      {done && (
+        <Stack space="space.150">
+          <Heading size="large">{fmt(v.confirmed)} users opened the broken screen on a bad build</Heading>
+          <Text>{v.note}</Text>
+          <DynamicTable
+            head={{ cells: [{ key: "w", content: "Ruled out, and why" }, { key: "n", content: "Sessions" }] }}
+            rows={[["Opened a screen drawing the fixed code on a bad build", v.confirmed], ["Reported it themselves", v.ruledOut.reportedItThemselves], ["Opened it on a build without the bug", v.ruledOut.drewItOnABuildWithoutTheBug], ["Never opened a screen drawing the fixed code", v.ruledOut.neverDrewIt]]
+              .map(([w, n], i) => ({ key: `o${i}`, cells: [{ key: "w", content: w }, { key: "n", content: fmt(n) }] }))}
+          />
+          {v.sampleNotice && <SectionMessage appearance="information" title="Draft notice (never sent by the app)"><Text>{v.sampleNotice}</Text></SectionMessage>}
+          <DynamicTable
+            head={{ cells: ["Session", "User", "Build", "Screen", "First seen"].map(c => ({ key: c, content: c })) }}
+            rows={v.victims.map(r => ({ key: r.session, cells: [
+              { key: "s", content: r.session }, { key: "u", content: r.user }, { key: "b", content: r.build }, { key: "p", content: r.productName },
+              { key: "f", content: new Date(r.firstSeen).toISOString().slice(0, 16).replace("T", " ") },
+            ] }))}
+          />
+          <ButtonGroup><Button appearance="primary" onClick={notice} isDisabled={busy || !!task || !!v.noticeKey || !v.confirmed}>{task || v.noticeKey ? `Task ${task?.key ?? v.noticeKey} created` : `Create a task to tell ${fmt(v.confirmed)} users`}</Button></ButtonGroup>
+          <Problem error={error} />
+          <WinBack total={v.confirmed} />
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
 // Of the silent victims, who has not come back since the fix shipped, and who uninstalled: email them.
 function WinBack({ total }) {
   const [w, setW] = useState(null);
@@ -467,6 +519,7 @@ function WinBack({ total }) {
   const [key, setKey] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { invoke("getWinBack").then(setW).catch(e => setError(e.message)); }, [total]);
+  if (w?.status === "needs_activity") return <SectionMessage appearance="information" title="Win them back"><Text>Send who has been seen since the fix (node cli/activity.mjs) to list the users who never came back.</Text></SectionMessage>;
   if (!w || w.status !== "done") return <Problem error={error} />;
   const make = async () => {
     setBusy(true); setError(null);

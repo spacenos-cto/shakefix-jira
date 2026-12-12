@@ -14,17 +14,19 @@ import PHARMACY_SESSIONS from "./data/sessions-pharmacy.js";
 const sessionsFor = shake => (svc.bugOf(shake).pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS);
 import {
   issueKeyOrThrow, getIssue, getShake, setShake, addComment, createIssue, linkIssues, issueTypes,
-  store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText,
+  store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText, addAttachment,
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
 import { triage } from "./triage.js";
 import { buildMap } from "./map.js";
 import { winBack } from "./winback.js";
 import { saveActivity, loadActivity } from "./activity.js";
+import { saveSessions, loadSessions, getSessionsMeta, ownVictims } from "./sessions.js";
 import { SHAKE_PROP } from "./jira.js";
 import * as apiNs from "@forge/api";
 import { timingSafeEqual, randomBytes } from "node:crypto";
-import { saveCodeMap, loadCodeMap, getCodeMapMeta, listCodeMaps, screensAndComponents, uploadKey } from "./codemap.js";
+import { saveCodeMap, loadCodeMap, getCodeMapMeta, listCodeMaps, screensAndComponents, uploadKey, reportKey } from "./codemap.js";
+import { shakeFromWidget, screenshotFrom } from "./widget-intake.js";
 
 const webTrigger = () => apiNs.webTrigger ?? apiNs.default?.webTrigger;
 const projectOf = issueKey => String(issueKey).split("-")[0];
@@ -71,9 +73,9 @@ async function wroteIn(issueKey, rows) {
   return { searched: issues.length, matches };
 }
 // A notice task made earlier for this bug (linked, labelled shakefix-notice). Remembered once found.
-async function findNoticeTask(issueKey, v) {
+async function findNoticeTask(issueKey, v, as = "user") {
   try {
-    const [hit] = await searchIssues(`issue in linkedIssues(${issueKey}) AND labels = shakefix-notice ORDER BY created ASC`, ["summary"], 1);
+    const [hit] = await searchIssues(`issue in linkedIssues(${issueKey}) AND labels = shakefix-notice ORDER BY created ASC`, ["summary"], 1, as);
     if (hit) await store.setVictims(issueKey, { ...v, noticeKey: hit.key });
     return hit?.key ?? null;
   } catch {
@@ -144,9 +146,16 @@ async function runGate(issueKey, diff, { patchId = null, as = "user", by = "pane
   return saved;
 }
 
+// The draft notice: the demos have exact replay wording; a team's own bug gets a plain, careful draft.
+function noticeFor(row, v) {
+  if (!v.own) return svc.noticeText(row, v.shake);
+  const when = new Date(row.firstSeen).toISOString().slice(0, 16).replace("T", " ");
+  return `On ${when} UTC our app's ${row.productName} screen may have shown you something wrong (another user reported: "${String(v.shake.said).slice(0, 120)}"). ${v.fixBuild ? `It is fixed in version ${v.fixBuild}.` : "We are fixing it now."} If you acted on what you saw, please reply and we will help.`;
+}
+
 function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
   if (!v) return { status: "none" };
-  const SESSIONS = sessionsFor(v.shake);
+  const SESSIONS = v.own ? [] : sessionsFor(v.shake);
   if (v.status !== "done") return { status: v.status, symbols: v.symbols, error: v.error ?? null, startedAt: v.startedAt, searched: v.next ?? 0, total: SESSIONS.length, foundSoFar: v.rows?.length ?? 0 };
   return {
     status: "done",
@@ -155,13 +164,14 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     confirmed: v.confirmed,
     droppedByReplay: v.candidates - v.confirmed,
     ruledOut: v.ruledOut ?? null,
-    window: svc.impactWindow(v.shake),
+    window: v.own ? null : svc.impactWindow(v.shake),
+    own: !!v.own, screens: v.screens ?? null, badBuilds: v.badBuilds ?? null,
     sessionsSearched: v.sessionsSearched,
     ms: { total: v.ms },
     finishedAt: v.finishedAt,
     victims: v.rows.slice(offset, offset + limit).map(unpackVictim),
     total: v.rows.length,
-    sampleNotice: v.rows.length ? svc.noticeText(unpackVictim(v.rows[0]), v.shake) : null,
+    sampleNotice: v.rows.length ? noticeFor(unpackVictim(v.rows[0]), v) : null,
     noticeKey: v.noticeKey ?? null,
     note: v.note,
   };
@@ -238,14 +248,21 @@ resolver.define("attachManualShake", async req => {
 const adminOnly = req => { if (req.context?.moduleKey !== "shakefix-settings") throw new Error("Only in Apps → ShakeFix settings."); };
 resolver.define("getConnect", async req => {
   adminOnly(req);
-  const [url, key, maps] = await Promise.all([webTrigger().getUrl("shake-intake"), uploadKey.get(), listCodeMaps()]);
-  return { url, hasKey: !!key, maps };
+  const [url, key, maps, rk] = await Promise.all([webTrigger().getUrl("shake-intake"), uploadKey.get(), listCodeMaps(), reportKey.get()]);
+  return { url, hasKey: !!key, maps, reportKey: rk ?? null };
 });
 resolver.define("createUploadKey", async req => {
   adminOnly(req);
   const key = `sfk_${randomBytes(24).toString("hex")}`;
   await uploadKey.set(key);
   return { key }; // shown once; stored only in Forge secret storage
+});
+// The shake widget's report key (embedded in the team's web app; replaceable).
+resolver.define("createReportKey", async req => {
+  adminOnly(req);
+  const key = `sfr_${randomBytes(12).toString("hex")}`;
+  await reportKey.set(key);
+  return { key };
 });
 resolver.define("saveOwners", async req => {
   // Only the Jira admin page (shown to Jira admins) may change owners.
@@ -295,14 +312,28 @@ resolver.define("confirmAndRecord", async req => {
 
 // ---- Triage queue (project page) and dashboard gadget ----
 // Every issue in scope that carries a shake, ranked by a fixed rule (src/triage.js). Read as the user.
-async function triageFor(jql) {
-  const issues = await searchIssues(jql, ["summary", "status", "created"], 100, "user", [SHAKE_PROP]);
+async function triageFor(jql, as = "user") {
+  const issues = await searchIssues(jql, ["summary", "status", "created"], 100, as, [SHAKE_PROP]);
   return triage(issues, async key => {
     const [gate, victims] = await Promise.all([store.getGate(key), store.getVictims(key)]);
-    if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(key, victims);
+    if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(key, victims, as);
     return { gate, victims };
   });
 }
+// Free vs paid (Marketplace licensing). Free: fix scope, the gate, the blast radius map, Rovo/MCP tools, Bitbucket check.
+// Paid: silent victims, notices, win back, ShakeFix Triage, the dashboard gadget and the weekly report.
+// Forge only sends a license object for a paid production listing; installs without one (the judges' install link,
+// development, free listings) get every feature.
+export const PAID_FEATURE = "PAID_FEATURE";
+function requirePaid(req, feature) {
+  const lic = req?.context?.license;
+  if (lic && lic.active !== true) {
+    const e = new Error(`${feature} is part of ShakeFix Pro. A site admin can start a free trial in Atlassian Administration → Apps.`);
+    e.code = PAID_FEATURE;
+    throw e;
+  }
+}
+
 const projectKeyFrom = req => {
   const k = String(req.context?.extension?.project?.key ?? "").toUpperCase();
   if (!/^[A-Z][A-Z0-9_]+$/.test(k)) throw new Error("Open this page from a Jira project.");
@@ -310,12 +341,14 @@ const projectKeyFrom = req => {
 };
 
 resolver.define("getTriage", async req => {
+  requirePaid(req, "ShakeFix Triage");
   const project = projectKeyFrom(req);
   return { project, ...(await triageFor(`project = ${project} ORDER BY created DESC`)) };
 });
 
 // The dashboard gadget: the whole site, most recently updated bugs.
-resolver.define("getGadget", async () => {
+resolver.define("getGadget", async req => {
+  requirePaid(req, "The release-risk gadget");
   const t = await triageFor("updated >= -180d ORDER BY updated DESC");
   return { totals: t.totals, top: t.rows.filter(r => !r.done).slice(0, 5) };
 });
@@ -341,21 +374,28 @@ resolver.define("getMap", async req => {
 async function winBackFor(issueKey) {
   const v = await store.getVictims(issueKey);
   if (v?.status !== "done") return { status: "not_ready" };
+  const activity = await loadActivity(projectOf(issueKey));
+  if (v.own) {
+    if (!activity) return { status: "needs_activity" };
+    const wb = winBack(v.rows.map(unpackVictim), { activity });
+    return { status: "done", ...wb, email: `Subject: We fixed a problem you may have seen\n\nA display problem in our app has been fixed${v.fixBuild ? ` in version ${v.fixBuild}` : ""}. If it made you stop using the app, we would love you to try again, and we are happy to answer questions.`, audience: "users", fixedIn: v.fixBuild ?? "the fix", winBackKey: v.winBackKey ?? null };
+  }
   const bug = svc.bugOf(v.shake);
   const builds = (svc.demo.packs[bug.pack] ?? svc.demo.packs.shop).builds;
   const fixedAtH = builds.find(b => b.id === bug.fixedIn)?.deployedAt ?? Infinity;
   const rx = bug.pack === "pharmacy";
-  const activity = await loadActivity(projectOf(issueKey));
   const wb = winBack(v.rows.map(unpackVictim), { fixedAtH, rx, activity });
   return { status: "done", ...wb, audience: rx ? "patients" : "customers", fixedIn: bug.fixedIn, winBackKey: v.winBackKey ?? null };
 }
 
 resolver.define("getWinBack", async req => {
+  requirePaid(req, "Win them back");
   const r = await winBackFor(keyFrom(req));
   return r.status === "done" ? { ...r, rows: r.rows.slice(0, 25) } : r;
 });
 
 resolver.define("createWinBackTask", async req => {
+  requirePaid(req, "Win them back");
   const issueKey = keyFrom(req);
   const v = await store.getVictims(issueKey);
   if (v?.status !== "done") throw new Error("Find the silent victims first.");
@@ -382,6 +422,42 @@ resolver.define("createWinBackTask", async req => {
   await store.setVictims(issueKey, { ...v, winBackKey: created.key });
   return { key: created.key, existing: false };
 });
+
+// ---- Weekly release-risk report (scheduled; also "Send now" in settings) ----
+// One Jira issue a week in the project an admin chose, so leads get it through Jira's own email notifications.
+async function weeklyReport(as = "app") {
+  const project = await store.getSetting("reportProject");
+  if (!project) return { skipped: "no report project set" };
+  const t = await triageFor("updated >= -30d ORDER BY updated DESC", as);
+  const open = t.rows.filter(r => !r.done);
+  const types = await issueTypes(project, as);
+  const day = new Date().toISOString().slice(0, 10);
+  const created = await createIssue({
+    project: { key: project }, issuetype: { name: types.includes("Task") ? "Task" : types[0] },
+    summary: `ShakeFix release risk, week of ${day}: ${t.totals.untold.toLocaleString("en-US")} people not yet told, ${t.totals.waiting} fixes waiting on a person`,
+    labels: ["shakefix-report"],
+    description: adf.doc(
+      adf.p(adf.b(`${t.totals.open} open reported bugs`), ` · ${t.totals.critical} critical · ${t.totals.untold.toLocaleString("en-US")} people saw a bug and are not yet told · ${t.totals.waiting} AI fixes waiting on a person · ${t.totals.blocked} blocked.`),
+      adf.h(3, "Worst first (ShakeFix Triage)"),
+      adf.table(["#", "Bug", "Severity", "Fix gate", "Saw it, silent", "Next step"], open.slice(0, 20).map(r => [String(r.rank), `${r.key} ${r.summary}`.slice(0, 120), r.severity, r.verdict ?? "not checked", r.victims == null ? "–" : `${r.victims} ${r.audience}`, r.next.text])),
+      adf.p("Ranking: severity (wrong dose > wrong money > other), then people not yet told, then fixes waiting on a person. A fixed rule, not an AI. Open ShakeFix Triage in any project for the live queue and the blast radius map."),
+    ),
+  }, as);
+  return { key: created.key, totals: t.totals };
+}
+export async function weeklyReportTrigger() {
+  try { return await weeklyReport("app"); } catch (e) { console.error(`weekly report: ${e.message}`); return { error: e.message }; }
+}
+resolver.define("getReportSettings", async req => { adminOnly(req); return { project: (await store.getSetting("reportProject")) ?? "" }; });
+resolver.define("saveReportProject", async req => {
+  adminOnly(req);
+  const p = String(req.payload?.project ?? "").trim().toUpperCase();
+  if (p && !/^[A-Z][A-Z0-9_]+$/.test(p)) throw new Error("Enter a Jira project key, like KAN.");
+  if (p) await issueTypes(p); // the project must exist and be visible to you
+  await store.setSetting("reportProject", p || null);
+  return { project: p };
+});
+resolver.define("sendReportNow", async req => { adminOnly(req); requirePaid(req, "The weekly report"); return weeklyReport("user"); });
 
 // One click for a judge or a new team: create the 3 demo bugs in this project, each with its demo shake.
 resolver.define("loadDemoBugs", async req => {
@@ -423,7 +499,39 @@ resolver.define("getVictims", async req => {
   return victimsView(await store.getVictims(issueKey), { offset: Number(req.payload?.offset ?? 0) });
 });
 
+// ---- Silent victims on the team's own app (uploaded sessions) ----
+resolver.define("getOwnSessions", async req => {
+  const shake = await requireShake(keyFrom(req));
+  const meta = await getSessionsMeta(shake.project ?? projectOf(keyFrom(req)));
+  if (!meta) return { uploaded: false };
+  const order = meta.builds.map(b => b.id);
+  const later = order.slice(order.indexOf(shake.build) + 1);
+  return { uploaded: true, sessions: meta.sessions, uploadedAt: meta.uploadedAt, builds: meta.builds, reportedBuild: shake.build, laterBuilds: order.includes(shake.build) ? later : [] };
+});
+
+resolver.define("huntOwnVictims", async req => {
+  requirePaid(req, "Finding silent victims");
+  const issueKey = keyFrom(req);
+  const shake = await requireShake(issueKey);
+  if (!shake.codeMap) throw new Error("This bug uses a demo app: use the normal search.");
+  const gate = await store.getGate(issueKey);
+  if (!gate?.fixedSymbols?.length) throw new Error("Gate a patch that changes code first: the fix tells ShakeFix which function was broken.");
+  const data = await loadSessions(shake.project);
+  if (!data) throw new Error("No sessions uploaded for this project yet (node cli/sessions.mjs).");
+  const files = [...new Set(gate.fixedSymbols.map(s => s.split("#")[0]))];
+  const screens = svc.screensDrawing(await mapOf(shake), files);
+  const r = ownVictims(data, { screens, reportedBuild: shake.build, fixBuild: req.payload?.fixBuild || null, reporterSession: shake.session });
+  const rows = r.victims.map(v => packVictim({ session: v.session, user: v.user, build: v.build, firstSeen: v.firstSeen, product: v.screen, productName: v.screen, quantity: "", shown: "", right: "" }));
+  if (rows.length > MAX_ROWS * 10) throw new Error(`Too broad: ${rows.length} sessions. Narrow the fix to the screen the user saw.`);
+  const job = { status: "done", own: true, symbols: gate.fixedSymbols, shake, rows, candidates: rows.length, confirmed: rows.length, sessionsSearched: r.searched,
+    ruledOut: { ...r.ruledOut, replayShowedRightPrice: 0 }, screens, badBuilds: r.badBuilds, fixBuild: req.payload?.fixBuild || null, ms: 0, startedAt: Date.now(), finishedAt: Date.now(),
+    note: `Your sessions (uploaded ${new Date(data.meta.uploadedAt).toISOString().slice(0, 10)}). These people opened a screen that draws the fixed code (${screens.join(", ")}) on a bad build (${r.badBuilds.join(", ")}). There is no replay rule for your bug, so whether each one saw the wrong value is not checked.` };
+  await store.setVictims(issueKey, job);
+  return victimsView(job);
+});
+
 resolver.define("huntVictims", async req => {
+  requirePaid(req, "Finding silent victims");
   const issueKey = keyFrom(req);
   let v = await store.getVictims(issueKey);
   if (!v || v.status === "failed" || req.payload?.restart) {
@@ -448,6 +556,7 @@ resolver.define("postVerdict", async req => {
 });
 
 resolver.define("createNoticeTask", async req => {
+  requirePaid(req, "Telling the people affected");
   const issueKey = keyFrom(req);
   const v = await store.getVictims(issueKey);
   if (v?.status !== "done") throw new Error("Find the silent victims first.");
@@ -469,9 +578,11 @@ resolver.define("createNoticeTask", async req => {
       adf.p(`ShakeFix found `, adf.b(`${v.confirmed.toLocaleString("en-US")} sessions`), ` that saw the bug in ${issueKey} (${v.candidates} graph candidates, ${v.candidates - v.confirmed} dropped by replaying the fix).`),
       adf.p(support.matches.length ? `${support.matches.length} already wrote in (${support.matches.map(m => m.key).join(", ")}): answer those requests directly; this task covers the other ${(v.confirmed - support.matches.length).toLocaleString("en-US")}.` : "None of them has written in."),
       adf.h(3, "Draft notice (review before sending)"),
-      adf.p(svc.noticeText(rows[0], v.shake)),
+      adf.p(noticeFor(rows[0], v)),
       adf.h(3, `First ${Math.min(50, rows.length)} of ${rows.length}`),
-      rx
+      v.own
+        ? adf.table(["Session", "User", "Build", "Screen", "First seen"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, new Date(r.firstSeen).toISOString().slice(0, 16).replace("T", " ")]))
+        : rx
         ? adf.table(["Session", "Patient", "Build", "Medication", "Shown", "Prescribed"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, r.shown, r.right]))
         : adf.table(["Session", "User", "Build", "Product", "Qty", "Shown", "Right"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, r.quantity, `$${r.shown}`, `$${r.right}`])),
       adf.p("The full list is available from the ShakeFix panel or the find_silent_victims tool. Sessions in the demo are simulated."),
@@ -604,7 +715,7 @@ export async function shakeIntake(request) {
     const projectKey = String(request.queryParameters?.project?.[0] ?? "").toUpperCase();
     if (!/^[A-Z][A-Z0-9_]+$/.test(projectKey)) return reply(400, { error: "Add ?project=KEY to the URL" });
     const action = request.queryParameters?.action?.[0];
-    if (action === "codemap" || action === "activity") {
+    if (action === "codemap" || action === "activity" || action === "sessions") {
       // CI upload of the team's code map (cli/upload.mjs). Needs the key from ShakeFix settings.
       const given = String(request.headers?.["x-shakefix-key"]?.[0] ?? request.headers?.["X-ShakeFix-Key"]?.[0] ?? "");
       const want = String((await uploadKey.get()) ?? "");
@@ -612,6 +723,12 @@ export async function shakeIntake(request) {
       if (!ok) return reply(401, { error: "Wrong or missing X-ShakeFix-Key (create one in Apps → ShakeFix settings)" });
       await issueTypes(projectKey, "app"); // 404 if the project does not exist
       const body = JSON.parse(request.body || "{}");
+      if (action === "sessions") {
+        const map = await loadCodeMap(projectKey);
+        if (!map) return reply(409, { error: `Upload a code map for ${projectKey} first: page URLs are matched to its screens` });
+        const meta = await saveSessions(projectKey, body, map.codegraph);
+        return reply(201, { project: projectKey, sessions: meta.sessions, views: meta.views, unmatched: meta.unmatched, builds: meta.builds.length });
+      }
       if (action === "activity") {
         const meta = await saveActivity(projectKey, body);
         return reply(201, { project: projectKey, users: meta.users, since: meta.since });
@@ -619,7 +736,22 @@ export async function shakeIntake(request) {
       const meta = await saveCodeMap(projectKey, body);
       return reply(201, { project: projectKey, version: meta.version, screens: meta.screens, files: meta.files, tests: meta.tests });
     }
-    const shake = JSON.parse(request.body || "{}");
+    // Once a report key exists (ShakeFix settings → Shake widget), every report must carry it.
+    const wantReport = await reportKey.get();
+    if (wantReport) {
+      const given = String(request.headers?.["x-shakefix-report"]?.[0] ?? request.queryParameters?.k?.[0] ?? "");
+      if (given.length !== wantReport.length || !timingSafeEqual(Buffer.from(given), Buffer.from(wantReport))) return reply(401, { error: "Wrong or missing report key (ShakeFix settings → Shake widget)" });
+    }
+    const body = JSON.parse(request.body || "{}");
+    const screenshot = body.screenshot ? screenshotFrom(body.screenshot) : null;
+    delete body.screenshot;
+    let shake = body;
+    if (body.path && !body.route) {
+      // From the widget: map the real URL and component stack onto the project's uploaded code map.
+      const map = await loadCodeMap(projectKey);
+      if (!map) return reply(409, { error: `No code map for ${projectKey} yet: upload one first (ShakeFix settings → Connect your repo)` });
+      shake = shakeFromWidget(body, map.codegraph, projectKey);
+    }
     for (const k of ["route", "said"]) if (!shake[k]) return reply(400, { error: `shake payload needs "${k}"` });
     if (!shake.componentStack && !shake.ownerFile) return reply(400, { error: 'shake payload needs "componentStack" or "ownerFile"' });
     const types = await issueTypes(projectKey, "app");
@@ -629,13 +761,14 @@ export async function shakeIntake(request) {
       issuetype: { name: type },
       summary: String(shake.said).slice(0, 240),
       description: adf.doc(
-        adf.p(adf.b("Reported by shaking the phone."), ` Screen `, adf.code(shake.route), `, element `, adf.code(String(shake.element ?? "(not given)")), `, build `, adf.code(String(shake.build ?? "?")), `, session `, adf.code(String(shake.session ?? "?")), "."),
+        adf.p(adf.b(shake.source === "widget" ? "Reported in the app with the ShakeFix widget." : "Reported by shaking the phone."), ` Screen `, adf.code(shake.route), ...(shake.path && shake.path !== shake.route ? [` (page `, adf.code(shake.path), `)`] : []), `, element `, adf.code(String(shake.element ?? "(not given)")), `, build `, adf.code(String(shake.build ?? "?")), `, session `, adf.code(String(shake.session ?? "?")), "."),
         adf.p("“", String(shake.said), "”"),
         adf.p("Open the ShakeFix panel for the fix scope, the patch gate and the silent victims."),
       ),
     }, "app");
     await setShake(created.key, { ...shake, shakeId: created.key }, "app");
-    return reply(201, { issueKey: created.key });
+    if (screenshot) await addAttachment(created.key, screenshot, "app");
+    return reply(201, { issueKey: created.key, screenshot: !!screenshot });
   } catch (e) {
     return reply(e.status === 404 ? 404 : 500, { error: e.status === 404 ? `Project or issue not found: ${e.message}` : e.message });
   }

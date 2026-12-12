@@ -17,12 +17,17 @@ const json = (status, body) => ({ status, ok: status < 400, text: async () => (b
 function handle(as, url, init = {}) {
   world.calls.push({ as, method: init.method ?? "GET", url });
   const method = init.method ?? "GET";
-  const body = init.body ? JSON.parse(init.body) : null;
+  const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
   let m;
   if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\/properties\/([^/?]+)$/))) {
     const k = `${m[1]}|${m[2]}`;
     if (method === "PUT") { world.props[k] = body; return json(200, {}); }
     return k in world.props ? json(200, { key: m[2], value: world.props[k] }) : json(404, { errorMessages: ["not found"] });
+  }
+  if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\/attachments$/)) && method === "POST") {
+    const file = init.body?.get?.("file");
+    (world.attachments ??= []).push({ key: m[1], name: file?.name, type: file?.type, size: file?.size, noCheck: init.headers?.["X-Atlassian-Token"] });
+    return json(200, [{ id: "att1" }]);
   }
   if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\/comment$/))) {
     (world.comments[m[1]] ??= []).push(body.body);

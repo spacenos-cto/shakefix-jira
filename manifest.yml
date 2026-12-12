@@ -114,6 +114,11 @@ modules:
         - check-patch
         - find-silent-victims
 
+  scheduledTrigger:
+    - key: weekly-report
+      function: weekly-report-fn
+      interval: week
+
   webtrigger:
     - key: shake-intake
       function: intake-fn
@@ -134,6 +139,8 @@ modules:
       handler: index.draftNoticeFacts
     - key: intake-fn
       handler: index.shakeIntake
+    - key: weekly-report-fn
+      handler: index.weeklyReportTrigger
 
 resources:
   - key: main

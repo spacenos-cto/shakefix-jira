@@ -263,6 +263,65 @@ await ok("connect your repo: key from settings, CI upload, manual report, scope 
   assert.equal((await app.getFixScope({ issueKey: "SHOP-95" })).allowedFiles.length, s.scope.scope.length);
 });
 
+await ok("shake widget: report key required once set; real URL + component stack mapped onto the code map; screenshot attached", async () => {
+  const intake = (headers, body) => app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"] }, headers, body: JSON.stringify(body) });
+  const { key: rk } = await R.createReportKey({ context: { moduleKey: "shakefix-settings" } });
+  assert.match(rk, /^sfr_[0-9a-f]{24}$/);
+  const png = "data:image/png;base64," + Buffer.from("PNG fake").toString("base64");
+  const report = { path: "/product/66VCHSJNUP", componentStack: ["ProductPrice", "ProductDetail", "NotAComponent"], element: "product-price", said: "Price says $350.95 but it should be $349.95", build: "b2", session: "w123", screenshot: png };
+  assert.equal((await intake({}, report)).statusCode, 401, "no key, no issue");
+  assert.equal((await intake({ "x-shakefix-report": ["sfr_wrong"] }, report)).statusCode, 401);
+  const res = await intake({ "x-shakefix-report": [rk] }, report);
+  assert.equal(res.statusCode, 201, res.body);
+  const { issueKey, screenshot } = JSON.parse(res.body);
+  assert.ok(screenshot);
+  const shake = world.props[`${issueKey}|shakefix-shake`];
+  assert.equal(shake.route, "/product/[productId]", "real path mapped to the route pattern");
+  assert.deepEqual(shake.componentStack, ["ProductPrice", "ProductDetail"], "unknown names dropped");
+  assert.equal(shake.codeMap, true);
+  assert.ok(world.attachments.some(a => a.key === issueKey && a.type === "image/png" && a.noCheck === "no-check"));
+  const st = await R.getState(asPanel(issueKey));
+  assert.ok(st.scope.scope.length > 0, "the fix scope is ready on the new issue");
+  const bad = await intake({ "x-shakefix-report": [rk] }, { ...report, path: "/no/such/page" });
+  assert.equal(bad.statusCode, 500);
+  assert.match(JSON.parse(bad.body).error, /No screen/);
+});
+
+await ok("own sessions: upload page views + builds, map URLs to screens, find who opened the broken screen on a bad build", async () => {
+  const { key: upKey } = await R.createUploadKey({ context: { moduleKey: "shakefix-settings" } });
+  const send = body => app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"], action: ["sessions"] }, headers: { "x-shakefix-key": [upKey] }, body: JSON.stringify(body) });
+  world.props["SHOP-95|shakefix-shake"] = { ...world.props["SHOP-95|shakefix-shake"], build: "b2", session: "s9" };
+  assert.deepEqual((await R.getOwnSessions(asPanel("SHOP-95"))).uploaded, false);
+  assert.equal((await send({ views: [{ session: "s1", user: "a@b.com", at: "2026-12-13T15:00:00Z", path: "/cart", build: "b2" }] })).statusCode, 500, "emails refused");
+  const views = [
+    { session: "s1", user: "u1", at: "2026-12-13T15:00:00Z", path: "/cart", build: "b2" },
+    { session: "s1", user: "u1", at: "2026-12-13T15:01:00Z", path: "/product/ABC", build: "b2" },
+    { session: "s2", user: "u2", at: "2026-12-12T10:00:00Z", path: "/cart", build: "b1" },
+    { session: "s3", user: "u3", at: "2026-12-13T16:00:00Z", path: "/product/XYZ", build: "b2" },
+    { session: "s4", user: "u4", at: "2026-12-14T09:00:00Z", path: "/cart", build: "b3" },
+    { session: "s9", user: "u9", at: "2026-12-13T15:30:00Z", path: "/cart", build: "b2" },
+    { session: "s5", user: "u5", at: "2026-12-13T17:00:00Z", path: "/no/such/page", build: "b2" },
+  ];
+  const builds = [{ id: "b3", deployedAt: "2026-12-14T08:00:00Z" }, { id: "b1", deployedAt: "2026-12-10T00:00:00Z" }, { id: "b2", deployedAt: "2026-12-13T14:00:00Z" }];
+  const up = await send({ views, builds });
+  assert.equal(up.statusCode, 201, up.body);
+  assert.equal(JSON.parse(up.body).unmatched, 1);
+  const info = await R.getOwnSessions(asPanel("SHOP-95"));
+  assert.deepEqual(info.laterBuilds, ["b3"]);
+  const r = await R.huntOwnVictims(asPanel("SHOP-95", { fixBuild: "b3" }));
+  assert.equal(r.own, true);
+  assert.deepEqual(r.victims.map(x => x.session), ["s1"], "only s1: on a bad build and opened the cart");
+  assert.equal(r.ruledOut.reportedItThemselves, 1);
+  assert.equal(r.ruledOut.drewItOnABuildWithoutTheBug, 2, "s2 (b1) and s4 (b3, the fix)");
+  assert.equal(r.ruledOut.neverDrewIt, 1, "s3 only opened a product page");
+  assert.ok(r.screens.includes("/cart"));
+  assert.match(r.sampleNotice, /fixed in version b3/);
+  assert.doesNotMatch(r.sampleNotice, /charged/);
+  const t = await R.createNoticeTask(asPanel("SHOP-95"));
+  assert.ok(t.key);
+  assert.equal((await R.getWinBack(asPanel("SHOP-95"))).status, "needs_activity", "no simulated return data for a real app");
+});
+
 await ok("demo bug 3 (patient portal, second app): own code graph, R03 BLOCK, R02 HOLD, R01 ALLOW, 554 patients, safe notice", async () => {
   world.issues["MED-1"] = { key: "MED-1", fields: { project: { key: "MED" } } };
   world.projects.MED = { key: "MED", issueTypes: [{ name: "Bug" }, { name: "Task" }] };
@@ -363,9 +422,32 @@ await ok("win back: of the 554 patients, who has not come back since the fix, on
   assert.equal(real.source.users, 10);
 });
 
-await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {
+await ok("free vs Pro: an unlicensed paid install keeps scope/gate/map but gets a clear upgrade message on Pro features", async () => {
+  const unlicensed = { context: { extension: { project: { key: "TRI" } }, license: { active: false } } };
+  await assert.rejects(R.getTriage(unlicensed), /ShakeFix Pro/);
+  await assert.rejects(R.huntVictims({ ...asPanel("MED-1"), context: { ...asPanel("MED-1").context, license: { active: false } } }), /ShakeFix Pro/);
+  assert.ok((await R.getMap(unlicensed)).nodes.length > 0, "the map stays free");
+  assert.ok((await R.getState({ ...asPanel("MED-1"), context: { ...asPanel("MED-1").context, license: { active: false } } })).scope, "scope stays free");
+  assert.ok((await R.getTriage({ context: { extension: { project: { key: "TRI" } }, license: { active: true } } })).rows.length > 0, "a paid licence works");
+});
+
+await ok("weekly release-risk report: admin picks a project; the scheduled run and 'send now' file one issue with the queue", async () => {
+  const admin = (payload = {}) => ({ payload, context: { moduleKey: "shakefix-settings" } });
+  await assert.rejects(R.saveReportProject({ payload: { project: "TRI" }, context: { moduleKey: "shakefix-panel" } }), /Only in Apps/);
+  await assert.rejects(R.saveReportProject(admin({ project: "not a key" })), /project key/);
+  assert.equal((await app.weeklyReportTrigger()).skipped, "no report project set");
+  await R.saveReportProject(admin({ project: "TRI" }));
+  const r = await app.weeklyReportTrigger();
+  assert.ok(r.key, JSON.stringify(r));
+  const issue = world.issues[r.key];
+  assert.ok(issue.fields.labels.includes("shakefix-report"));
+  assert.match(issue.fields.summary, /not yet told/);
+  assert.ok((await R.sendReportNow(admin())).key);
+});
+
+await ok("panel and actions call Jira as the user; only intake and the scheduled report use the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
-  assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/") || u === "/rest/api/3/issue" || u.includes("/properties/")));
+  assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/") || u === "/rest/api/3/issue" || u.includes("/properties/") || u.endsWith("/attachments") || u === "/rest/api/3/search/jql"));
 });
 
 console.log(`\n${n} smoke checks passed.`);
