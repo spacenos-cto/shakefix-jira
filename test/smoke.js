@@ -283,7 +283,7 @@ await ok("demo bug 3 (patient portal, second app): own code graph, R03 BLOCK, R0
   assert.doesNotMatch(v.sampleNotice, /charged/);
 });
 
-await ok("triage page: load 3 demo bugs in one click, ranked worst first by a fixed rule; dashboard gadget totals", async () => {
+await ok("triage page: load 3 demo bugs in one click, ranked worst first by a fixed rule; dashboard gadget totals; blast radius map", async () => {
   world.projects.TRI = { key: "TRI", issueTypes: [{ name: "Bug" }, { name: "Task" }] };
   const asProject = (payload = {}) => ({ payload, context: { extension: { project: { key: "TRI" } } } });
   const empty = await R.getTriage(asProject());
@@ -312,6 +312,19 @@ await ok("triage page: load 3 demo bugs in one click, ranked worst first by a fi
   const g = await R.getGadget({ context: {} });
   assert.ok(g.totals.untold >= 1450 && g.top.length > 0);
   await assert.rejects(R.getTriage({ context: { extension: {} } }), /from a Jira project/);
+  // blast radius map: defaults to the top of the queue; draws the screen, the render path and the gate's edits
+  const top = await R.getMap(asProject());
+  assert.equal(top.issueKey, keyOf("pharmacy"));
+  assert.deepEqual(top.nodes.map(n => n.label).sort(), ["/health-record/medications", "DoseText.tsx", "Medications.tsx"]);
+  assert.ok(top.nodes.find(n => n.label === "DoseText.tsx").pointed);
+  await R.gatePatch(asPanel(keyOf("pharmacy"), { patchId: "R03" }));
+  const blocked = await R.getMap(asProject({ key: keyOf("pharmacy") }));
+  assert.equal(blocked.nodes.find(n => n.label === "Vaccines.tsx").state, "block");
+  const cart = await R.getMap(asProject({ key: keyOf("cart") }));
+  assert.equal(cart.nodes.find(n => n.label === "ProductPrice.tsx").state, "hold");
+  assert.equal(cart.nodes.filter(n => n.state === "other").length, 3, "ProductPrice is also drawn on 3 other screens");
+  assert.equal(cart.victims.confirmed, 1450);
+  await assert.rejects(R.getMap(asProject({ key: "OTHER-1" })), /not in TRI/);
 });
 
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {

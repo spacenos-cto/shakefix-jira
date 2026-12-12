@@ -107,7 +107,7 @@ A code owner list answers "whose file is this?". Teamwork Graph answers the ques
 
 ## How it meets the technology requirement
 
-It is a Forge app (manifest with 9 module types: issue panel, project page, dashboard gadget, admin page, action, rovo:agent, rovo:mcp, web trigger, function) that integrates with **Jira** (issue panel, triage project page, dashboard gadget, issue properties, comments, issue creation and links) and **Rovo** (agent, actions, `rovo:mcp`). ShakeFix existed before as a GitLab hackathon entry and a Relate graph-database entry. It was **rebuilt on Forge after 27 Oct 2026**: the Jira product, the Rovo agent, the MCP server, the chunked victim hunt and the web trigger are all new.
+It is a Forge app (manifest with 9 module types and a UI Kit Frame (the blast radius map): issue panel, project page, dashboard gadget, admin page, action, rovo:agent, rovo:mcp, web trigger, function) that integrates with **Jira** (issue panel, triage project page, dashboard gadget, issue properties, comments, issue creation and links) and **Rovo** (agent, actions, `rovo:mcp`). ShakeFix existed before as a GitLab hackathon entry and a Relate graph-database entry. It was **rebuilt on Forge after 27 Oct 2026**: the Jira product, the Rovo agent, the MCP server, the chunked victim hunt and the web trigger are all new.
 
 ## Testing instructions for judges
 
@@ -115,7 +115,7 @@ It is a Forge app (manifest with 9 module types: issue panel, project page, dash
 2. In any project's sidebar open **ShakeFix triage** → **Load the 3 demo bugs** (one click: the patient-portal dose bug and two shop bugs, each with its shake). The queue ranks them worst first.
 3. Open the top one (the medication list). On a new issue Jira shows app panels after one click: **View app actions** (the apps button next to the title) → **ShakeFix**. Then **Fix scope**: 2 files.
 4. **Gate a patch**: pick R03 (BLOCK), R02 (HOLD), R01 (ALLOW).
-5. **Silent victims**: about 30 s → 554 patients → **Create a task**. Back on **ShakeFix triage**, the row now shows the notice task. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
+5. **Silent victims**: about 30 s → 554 patients → **Create a task**. Back on **ShakeFix triage**, the row now shows the notice task. Click **Map** on the shop bug to see the blast radius map: the shared ProductPrice file (HOLD) and the 3 other screens it draws. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
 6. Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
 7. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>`.
 

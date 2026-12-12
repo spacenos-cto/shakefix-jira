@@ -144,6 +144,8 @@ resources:
     path: src/frontend/triage.jsx
   - key: gadget
     path: src/frontend/gadget.jsx
+  - key: map
+    path: static/map
   - key: agent-prompt
     path: resources/agent
   - key: icons

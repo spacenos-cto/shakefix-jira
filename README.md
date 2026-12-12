@@ -108,7 +108,9 @@ The gate exists *for* AI coding agents, so the MCP server is the product's front
 
 Use the installation link on the Devpost page → install on your Jira site → in any project open **ShakeFix triage** (project sidebar) → **Load the 3 demo bugs** → open the top one → **View app actions** (next to the title) → **ShakeFix** → follow the panel's tabs. Or open any issue and attach a demo shake from its panel.
 
-**Triage and dashboard, inside Jira.** The **ShakeFix triage** project page lists every reported bug worst first by a fixed rule (severity: wrong medication dose > wrong money > other; then people not yet told; then fixes waiting on a person), with open bugs, people not yet told, fixes waiting on a person and blocked fixes on top. The **ShakeFix: who still needs telling** dashboard gadget shows the same numbers on any Jira dashboard. Ranking rules are data in [src/triage.js](src/triage.js); smoke check 29. For Rovo and MCP see [DEPLOY.md](DEPLOY.md) §3. About two minutes.
+**Triage and dashboard, inside Jira.** The **ShakeFix triage** project page lists every reported bug worst first by a fixed rule (severity: wrong medication dose > wrong money > other; then people not yet told; then fixes waiting on a person), with open bugs, people not yet told, fixes waiting on a person and blocked fixes on top. The **ShakeFix: who still needs telling** dashboard gadget shows the same numbers on any Jira dashboard. Ranking rules are data in [src/triage.js](src/triage.js); smoke check 29.
+
+**Blast radius map.** Under the queue, a map draws the bug's part of the code graph: the screen the user saw, the render path a fix may edit (ALLOW), shared files that need a person (HOLD) with the other screens they draw, and any file the last fix edited off the path (BLOCK). Click **Map** on any row. It is a UI Kit `Frame` running a small SVG renderer ([src/map-ui/main.js](src/map-ui/main.js), built with `npm run build:map`); the boxes and lines come from [src/map.js](src/map.js), i.e. the same Relate answers as the panel. For Rovo and MCP see [DEPLOY.md](DEPLOY.md) §3. About two minutes.
 
 ## Where it came from
 

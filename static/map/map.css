@@ -1,0 +1,28 @@
+body { margin: 0; font-family: -apple-system, "Segoe UI", system-ui, Roboto, sans-serif; color: #172B4D; background: transparent; }
+.frame { border: 1px solid #DCDFE4; border-radius: 8px; padding: 12px 14px; background: #fff; }
+.title { font-weight: 653; font-size: 16px; margin-bottom: 4px; }
+.head { font-size: 13px; color: #44546F; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.head .key { font-weight: 653; color: #0C66E4; }
+.pill { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; }
+.pill.allow { background: #DCFFF1; color: #216E4E; } .pill.hold { background: #FFF7D6; color: #7F5F01; } .pill.block { background: #FFECEB; color: #AE2E24; }
+.map { overflow-x: auto; }
+svg .cap { font-size: 11px; fill: #626F86; text-transform: uppercase; letter-spacing: .06em; }
+svg .edge { fill: none; stroke: #8590A2; stroke-width: 1.6; }
+svg .edge.also { stroke: #E2B203; stroke-dasharray: 5 4; stroke-width: 2; }
+svg .node rect { stroke-width: 1.5; }
+svg .node .label { font-size: 13px; font-weight: 653; fill: #172B4D; }
+svg .node .sub { font-size: 11px; fill: #626F86; }
+svg .node.screen > rect { fill: #E9F2FF; stroke: #0C66E4; }
+svg .node.allow > rect { fill: #F3FFF9; stroke: #22A06B; }
+svg .node.hold > rect { fill: #FFFBEB; stroke: #E2B203; stroke-width: 2.5; }
+svg .node.other > rect { fill: #FFF7D6; stroke: #E2B203; stroke-dasharray: 5 4; }
+svg .node.block > rect { fill: #FFECEB; stroke: #C9372C; stroke-width: 2.5; }
+svg .node.edited .sub { fill: #172B4D; font-weight: 600; }
+svg .tag.screen { fill: #0C66E4; } svg .tag.allow { fill: #22A06B; } svg .tag.hold, svg .tag.other { fill: #B38600; }
+svg .tag.block { fill: #C9372C; } svg .tag.pointed { fill: #6E5DC6; }
+svg .tagtext { font-size: 10px; font-weight: 700; fill: #fff; letter-spacing: .04em; }
+.legend { font-size: 12px; color: #44546F; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: -8px; vertical-align: -2px; border: 1.5px solid; }
+.sw.allow { background: #F3FFF9; border-color: #22A06B; } .sw.hold { background: #FFFBEB; border-color: #E2B203; }
+.sw.other { background: #FFF7D6; border-color: #E2B203; border-style: dashed; } .sw.block { background: #FFECEB; border-color: #C9372C; }
+.foot { font-size: 12px; color: #626F86; margin-top: 6px; }

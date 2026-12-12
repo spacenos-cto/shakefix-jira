@@ -18,6 +18,7 @@ import {
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
 import { triage } from "./triage.js";
+import { buildMap } from "./map.js";
 import { SHAKE_PROP } from "./jira.js";
 import * as apiNs from "@forge/api";
 import { timingSafeEqual, randomBytes } from "node:crypto";
@@ -315,6 +316,23 @@ resolver.define("getTriage", async req => {
 resolver.define("getGadget", async () => {
   const t = await triageFor("updated >= -180d ORDER BY updated DESC");
   return { totals: t.totals, top: t.rows.filter(r => !r.done).slice(0, 5) };
+});
+
+// Blast radius map for one bug in this project (default: the top of the triage queue).
+resolver.define("getMap", async req => {
+  const project = projectKeyFrom(req);
+  let key = req.payload?.key ? issueKeyOrThrow(req.payload.key) : null;
+  if (key && projectOf(key) !== project) throw new Error(`${key} is not in ${project}.`);
+  if (!key) {
+    const t = await triageFor(`project = ${project} ORDER BY created DESC`);
+    key = t.rows.find(r => !r.done)?.key ?? t.rows[0]?.key;
+    if (!key) return { empty: true };
+  }
+  const shake = await requireShake(key);
+  const codegraph = (await mapOf(shake)) ?? (svc.demo.packs[svc.bugOf(shake).pack] ?? svc.demo.packs.shop).codegraph;
+  const [gate, victims] = await Promise.all([store.getGate(key), store.getVictims(key)]);
+  const rx = !shake.codeMap && svc.bugOf(shake).pack === "pharmacy";
+  return buildMap({ shake, scope: await scopeOf(shake), codegraph, gate, victims, audience: rx ? "patients" : "customers" });
 });
 
 // One click for a judge or a new team: create the 3 demo bugs in this project, each with its demo shake.

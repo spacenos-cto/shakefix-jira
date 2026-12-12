@@ -2,9 +2,9 @@
 // rule (severity, then people not yet told, then fixes waiting on a person), with the numbers a lead needs.
 import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState,
+  Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState, Frame,
 } from "@forge/react";
-import { invoke } from "@forge/bridge";
+import { invoke, events } from "@forge/bridge";
 
 const fmt = n => Number(n ?? 0).toLocaleString("en-US");
 const tile = xcss({ padding: "space.150", backgroundColor: "color.background.neutral", borderRadius: "border.radius", minWidth: "160px" });
@@ -26,6 +26,8 @@ function App() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState(null);
+  const [mapKey, setMapKey] = useState(null);
+  const showMap = key => { setMapKey(key); events.emit("SHAKEFIX_MAP", { key }); };
   const load = useCallback(() => invoke("getTriage").then(setT).catch(e => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
 
@@ -62,7 +64,7 @@ function App() {
       ) : (
         <DynamicTable
           caption="Triage queue"
-          head={{ cells: ["#", "Bug", "Severity", "App", "Fix gate", "Saw it, silent", "Next step"].map(c => ({ key: c, content: c })) }}
+          head={{ cells: ["#", "Bug", "Severity", "App", "Fix gate", "Saw it, silent", "Next step", "Map"].map(c => ({ key: c, content: c })) }}
           rows={rows.map(r => ({
             key: r.key,
             cells: [
@@ -73,10 +75,13 @@ function App() {
               { key: "g", content: r.verdict ? <Lozenge appearance={VERDICT[r.verdict]} isBold>{r.verdict}</Lozenge> : <Text size="small">not checked</Text> },
               { key: "v", content: r.victims == null ? <Text size="small">{r.victimStatus === "running" ? "searching…" : "–"}</Text> : <Text weight="bold">{fmt(r.victims)} {r.audience}</Text> },
               { key: "x", content: r.noticeKey ? <Link href={`/browse/${r.noticeKey}`}>{r.next.text}</Link> : <Lozenge appearance={NEXT[r.next.step] ?? "default"}>{r.next.text}</Lozenge> },
+              { key: "m", content: <Button appearance={(mapKey ?? rows[0]?.key) === r.key ? "primary" : "subtle"} onClick={() => showMap(r.key)}>Map</Button> },
             ],
           }))}
         />
       )}
+
+      {rows.length > 0 && <Frame resource="map" />}
 
       {made && <SectionMessage appearance="success" title={made.made.length ? `Created ${made.made.join(", ")}` : "The demo bugs are already here"}><Text>Open one. On a new issue, click the apps button next to the title (View app actions) → ShakeFix once; then follow the panel's tabs: scope, gate a fix, silent victims, who to call.</Text></SectionMessage>}
       {error && <SectionMessage appearance="error" title="Something went wrong"><Text>{error}</Text></SectionMessage>}
