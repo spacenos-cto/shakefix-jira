@@ -21,7 +21,8 @@ Before an AI fix merges, ShakeFix proves it only touches the broken screen, and 
 | 3 | **Gate a patch** → P07, then P03, then P01 | **BLOCK** (drive-by edit, with the code path) → **HOLD** (shared component, a person decides) → **ALLOW** |
 | 4 | **Silent victims** (about 30–60 s after P01) | **1,450** silent victims, 0 false alarms, and all 4,000 sessions accounted for |
 | 5 | **Create a task to tell 1,450 customers** | A linked Jira task with a draft notice (never sent) |
-| 6 | Open a second issue → **Attach demo bug: order confirmation** → Q03, Q02, Q01 | A different screen and different files: **BLOCK → HOLD → ALLOW**, then **290** silent victims, window "build b3 → now" (still live) |
+| 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (what you see depends on your site) |
+| 7 | Open a second issue → **Attach demo bug: order confirmation** → Q03, Q02, Q01 | A different screen and different files: **BLOCK → HOLD → ALLOW**, then **290** silent victims, window "build b3 → now" (still live) |
 
 Optional: Rovo chat → **ShakeFix** agent → "Who else hit KAN-1?". MCP and Bitbucket steps are under "Testing instructions" below.
 
