@@ -1,0 +1,9 @@
+{
+  "name": "shakefix-jira-connect",
+  "version": "1.0.0",
+  "description": "Scan a Next.js / React TypeScript app into a ShakeFix code map and upload it to ShakeFix for Jira.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": { "shakefix-connect": "upload.mjs" },
+  "dependencies": { "typescript": "5.9.3" }
+}

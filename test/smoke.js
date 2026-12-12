@@ -227,6 +227,39 @@ await ok("Teamwork Graph errors (HTTP 200 with errors) become notes, not a crash
   assert.deepEqual(ctx.people[0].teams, []);
 });
 
+await ok("connect your repo: key from settings, CI upload, manual report, scope + gate on the team's own map", async () => {
+  const admin = { context: { moduleKey: "shakefix-settings" } };
+  await assert.rejects(R.createUploadKey({ context: { moduleKey: "shakefix-panel" } }), /Only in Apps/);
+  const { key: upKey } = await R.createUploadKey(admin);
+  assert.match(upKey, /^sfk_[0-9a-f]{48}$/);
+  const upload = (k, body) => app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"], action: ["codemap"] }, headers: { "x-shakefix-key": [k] }, body: JSON.stringify(body) });
+  const body = { codegraph: svc.demo.codegraph, repo: "acme/shop", commit: "abc1234def", appRoot: "src/frontend" };
+  assert.equal((await upload("sfk_wrong", body)).statusCode, 401);
+  assert.equal((await upload(upKey, { codegraph: { nodes: {}, rels: {} } })).statusCode, 500);
+  const res = await upload(upKey, body);
+  assert.equal(res.statusCode, 201, res.body);
+  assert.equal(JSON.parse(res.body).screens.length, 4);
+  for (const [k, v] of world.kv) if (k.startsWith("codemap:SHOP:") && !k.endsWith(":meta")) assert.ok(JSON.stringify(v).length < 240 * 1024);
+  const c = await R.getConnect(admin);
+  assert.equal(c.maps[0].repo, "acme/shop");
+  assert.ok(c.hasKey && c.url.includes("shake-intake"));
+  world.issues["SHOP-95"] = { key: "SHOP-95", fields: { project: { key: "SHOP" } } };
+  const empty = await R.getState(asPanel("SHOP-95"));
+  const cart = empty.codeMap.screens.find(s => s.route === "/cart");
+  assert.ok(cart.components.includes("src/frontend/components/CartItems/CartItem.tsx"));
+  await assert.rejects(R.attachManualShake(asPanel("SHOP-95", { route: "/cart", file: "src/frontend/pages/index.tsx" })), /not drawn/);
+  await R.attachManualShake(asPanel("SHOP-95", { route: "/cart", file: "src/frontend/components/CartItems/CartItem.tsx", said: "cart line is a dollar too high" }));
+  const s = await R.getState(asPanel("SHOP-95"));
+  assert.equal(s.shake.codeMap, true);
+  assert.equal(s.codeMap.repo, "acme/shop");
+  assert.deepEqual(s.patches, []);
+  assert.ok(s.scope.scope.some(f => f.file.endsWith("CartItem.tsx")));
+  const g = await R.gatePatch(asPanel("SHOP-95", { diff: svc.samplePatch("P01").diff }));
+  assert.equal(g.verdict, "ALLOW");
+  assert.equal((await R.getVictims(asPanel("SHOP-95"))).status, "none", "no session data: no hunt");
+  assert.equal((await app.getFixScope({ issueKey: "SHOP-95" })).allowedFiles.length, s.scope.scope.length);
+});
+
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
   assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/SHOP") || u === "/rest/api/3/issue" || u.includes("/properties/")));

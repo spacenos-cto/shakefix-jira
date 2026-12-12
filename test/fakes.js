@@ -83,6 +83,9 @@ export const kvs = {
     if (size > 240 * 1024) throw new Error(`fake KVS: value for ${k} is ${size} bytes (> 240 KiB)`);
     world.kv.set(k, structuredClone(v));
   },
+  delete: async k => { world.kv.delete(k); },
+  getSecret: async k => (world.secrets ??= new Map()).get(k),
+  setSecret: async (k, v) => { (world.secrets ??= new Map()).set(k, v); },
 };
 
 // @forge/events

@@ -14,6 +14,20 @@ import {
   store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText,
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
+import * as apiNs from "@forge/api";
+import { timingSafeEqual, randomBytes } from "node:crypto";
+import { saveCodeMap, loadCodeMap, getCodeMapMeta, listCodeMaps, screensAndComponents, uploadKey } from "./codemap.js";
+
+const webTrigger = () => apiNs.webTrigger ?? apiNs.default?.webTrigger;
+const projectOf = issueKey => String(issueKey).split("-")[0];
+// A bug reported against a team's own code map uses that map; the demo bugs use the built-in demo shop.
+async function mapOf(shake) {
+  if (!shake?.codeMap) return null;
+  const m = await loadCodeMap(shake.project ?? projectOf(shake.shakeId));
+  if (!m) throw new Error(`No code map for project ${shake.project}. Upload one from CI (Apps → ShakeFix settings → Connect your repo).`);
+  return m.codegraph;
+}
+const scopeOf = async shake => svc.fixScope(shake, await mapOf(shake));
 
 const BASELINES = svc.demo.baselines;
 const SCREEN_ENTRY = Object.fromEntries(svc.demo.codegraph.rels.ENTRY.map(r => [r.from, r.to]));
@@ -108,12 +122,12 @@ async function requireShake(issueKey, as = "user") {
 
 async function runGate(issueKey, diff, { patchId = null, as = "user" } = {}) {
   const shake = await requireShake(issueKey, as);
-  const r = svc.checkPatch(shake, diff);
+  const r = svc.checkPatch(shake, diff, await mapOf(shake));
   const saved = { ...r, patchId, at: Date.now() };
   await store.setGate(issueKey, saved);
   // The fix tells us which function was broken: start the silent-victim hunt in the background.
   // Only an ALLOW starts it on its own; a HOLD waits for a person (the "Find silent victims" button).
-  if (r.verdict === "ALLOW" && r.fixedSymbols.length) {
+  if (r.verdict === "ALLOW" && r.fixedSymbols.length && !shake.codeMap) {
     const prev = await store.getVictims(issueKey);
     const same = prev?.status === "done" && JSON.stringify(prev.symbols) === JSON.stringify(r.fixedSymbols);
     if (!same) await startVictimHunt(issueKey, shake, r.fixedSymbols);
@@ -151,17 +165,23 @@ const keyFrom = req => issueKeyOrThrow(req.context?.extension?.issue?.key);
 resolver.define("getState", async req => {
   const issueKey = keyFrom(req);
   const shake = await getShake(issueKey);
-  if (!shake) return { issueKey, shake: null, bugs: svc.bugs() };
+  if (!shake) {
+    const project = projectOf(issueKey);
+    const map = await loadCodeMap(project).catch(() => null);
+    return { issueKey, shake: null, bugs: svc.bugs(),
+      codeMap: map ? { ...map.meta, screens: screensAndComponents(map.codegraph) } : null };
+  }
   const payload = { ...shake, shakeId: issueKey };
   const [gate, victims] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
   if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(issueKey, victims);
   return {
     issueKey,
     shake: payload,
-    scope: svc.fixScope(payload),
+    scope: await scopeOf(payload),
+    codeMap: payload.codeMap ? await getCodeMapMeta(payload.project) : null,
     gate: gate ?? null,
     victims: victimsView(victims),
-    patches: svc.samplePatches(payload),
+    patches: payload.codeMap ? [] : svc.samplePatches(payload),
     bug: svc.bugs().find(b => b.id === svc.bugOf(payload).id),
     baselines: BASELINES,
     allBugs: svc.bugs(),
@@ -173,7 +193,7 @@ resolver.define("getState", async req => {
 resolver.define("getWhoToCall", async req => {
   const issueKey = keyFrom(req);
   const shake = await requireShake(issueKey);
-  return whoToCall(await store.getOwners(), svc.fixScope(shake));
+  return whoToCall(await store.getOwners(), await scopeOf(shake));
 });
 
 // Teamwork Graph context for the people ShakeFix would call: their team, backups, current load, and the bug's
@@ -181,12 +201,42 @@ resolver.define("getWhoToCall", async req => {
 resolver.define("getTeamContext", async req => {
   const issueKey = keyFrom(req);
   const shake = await requireShake(issueKey);
-  const who = whoToCall(await store.getOwners(), svc.fixScope(shake));
+  const who = whoToCall(await store.getOwners(), await scopeOf(shake));
   const owners = [...new Map([...who.files, ...who.screens].filter(x => x.owner).map(x => [x.owner.accountId, { accountId: x.owner.accountId, name: x.owner.name }])).values()].slice(0, 4);
   return teamworkContext({ cloudId: req.context?.cloudId, issueId: req.context?.extension?.issue?.id, owners });
 });
 
 resolver.define("getOwners", async () => ({ owners: await store.getOwners() }));
+
+// A person reports a bug by hand against the project's own code map: the screen they saw and the component.
+resolver.define("attachManualShake", async req => {
+  const issueKey = keyFrom(req);
+  const project = projectOf(issueKey);
+  const map = await loadCodeMap(project);
+  if (!map) throw new Error(`No code map for ${project} yet.`);
+  const { route, file, said } = req.payload ?? {};
+  const screen = screensAndComponents(map.codegraph).find(s => s.route === route);
+  if (!screen) throw new Error(`Screen ${route} is not in the code map.`);
+  if (!screen.components.includes(file)) throw new Error(`${file} is not drawn on ${route}.`);
+  const text = String(said ?? "").trim().slice(0, 240) || `Bug on ${route}`;
+  await setShake(issueKey, { shakeId: issueKey, route, ownerFile: file, element: "(not given)", said: text, codeMap: true, project,
+    build: map.meta.commit ? map.meta.commit.slice(0, 7) : "?", session: "manual", repo: map.meta.repo });
+  return { ok: true };
+});
+
+// ---- Connect your repo (Jira admin page only) ----
+const adminOnly = req => { if (req.context?.moduleKey !== "shakefix-settings") throw new Error("Only in Apps → ShakeFix settings."); };
+resolver.define("getConnect", async req => {
+  adminOnly(req);
+  const [url, key, maps] = await Promise.all([webTrigger().getUrl("shake-intake"), uploadKey.get(), listCodeMaps()]);
+  return { url, hasKey: !!key, maps };
+});
+resolver.define("createUploadKey", async req => {
+  adminOnly(req);
+  const key = `sfk_${randomBytes(24).toString("hex")}`;
+  await uploadKey.set(key);
+  return { key }; // shown once; stored only in Forge secret storage
+});
 resolver.define("saveOwners", async req => {
   // Only the Jira admin page (shown to Jira admins) may change owners.
   if (req.context?.moduleKey !== "shakefix-settings") throw new Error("Owners can only be changed in Apps → ShakeFix settings.");
@@ -209,7 +259,7 @@ resolver.define("confirmAndRecord", async req => {
   const [gate, v] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
   if (!gate || v?.status !== "done") throw new Error("Gate a fix and finish the victim search first.");
   const shake = await requireShake(issueKey);
-  const scope = svc.fixScope(shake);
+  const scope = await scopeOf(shake);
   const w = svc.impactWindow(shake);
   const r = v.ruledOut ?? {};
   const support = await wroteIn(issueKey, v.rows);
@@ -321,7 +371,7 @@ export async function getFixScope(payload) {
   try {
     const issueKey = keyFromAction(payload);
     const shake = await requireShake(issueKey);
-    const s = svc.fixScope(shake);
+    const s = await scopeOf(shake);
     return {
       issueKey,
       bugReport: shake.said,
@@ -423,6 +473,17 @@ export async function shakeIntake(request) {
     if ((request.method ?? "POST").toUpperCase() !== "POST") return reply(405, { error: "POST a shake payload" });
     const projectKey = String(request.queryParameters?.project?.[0] ?? "").toUpperCase();
     if (!/^[A-Z][A-Z0-9_]+$/.test(projectKey)) return reply(400, { error: "Add ?project=KEY to the URL" });
+    if (request.queryParameters?.action?.[0] === "codemap") {
+      // CI upload of the team's code map (cli/upload.mjs). Needs the key from ShakeFix settings.
+      const given = String(request.headers?.["x-shakefix-key"]?.[0] ?? request.headers?.["X-ShakeFix-Key"]?.[0] ?? "");
+      const want = String((await uploadKey.get()) ?? "");
+      const ok = want && given.length === want.length && timingSafeEqual(Buffer.from(given), Buffer.from(want));
+      if (!ok) return reply(401, { error: "Wrong or missing X-ShakeFix-Key (create one in Apps → ShakeFix settings)" });
+      await issueTypes(projectKey, "app"); // 404 if the project does not exist
+      const body = JSON.parse(request.body || "{}");
+      const meta = await saveCodeMap(projectKey, body);
+      return reply(201, { project: projectKey, version: meta.version, screens: meta.screens, files: meta.files, tests: meta.tests });
+    }
     const shake = JSON.parse(request.body || "{}");
     for (const k of ["route", "said"]) if (!shake[k]) return reply(400, { error: `shake payload needs "${k}"` });
     if (!shake.componentStack && !shake.ownerFile) return reply(400, { error: 'shake payload needs "componentStack" or "ownerFile"' });

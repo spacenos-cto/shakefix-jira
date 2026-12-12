@@ -38,18 +38,22 @@ const RULES = {
   dropCents: l => { const tn = l.nanos * l.quantity, units = l.units * l.quantity + Math.floor(tn / 1e9); return { bad: money(units, 0), good: money(units, tn % 1e9) }; },
 };
 
-function withShake(payload, fn) {
+// A team's own code map (uploaded from CI) gets its own core; the demo shop uses the built-in one.
+const coreFor = codegraph => (codegraph ? createCore({ newGraph: () => new Graph(), queriesText: QUERIES, codegraph }) : core);
+
+function withShake(payload, fn, codegraph = null) {
   const t = Date.now();
-  const shake = core.openShake(payload);
+  const c = coreFor(codegraph);
+  const shake = c.openShake(payload);
   try {
-    return { ...fn(shake), ms: Date.now() - t, engine: { name: "Relate (WASM) 1.5.0", initMs } };
+    return { ...fn(shake, c), ms: Date.now() - t, engine: { name: "Relate (WASM) 1.5.0", initMs } };
   } finally {
-    core.closeShake(shake);
+    c.closeShake(shake);
   }
 }
 
 // 1. Which files may an AI fix touch, and which tests guard the screen?
-export function fixScope(payload) {
+export function fixScope(payload, codegraph = null) {
   return withShake(payload, shake => ({
     shakeId: shake.shakeId,
     route: payload.route,
@@ -57,14 +61,14 @@ export function fixScope(payload) {
     ownerFile: shake.ownerFile,
     scope: shake.scope.map(s => ({ file: s.file, kind: s.kind, alsoOn: s.alsoOn, ifEdited: s.alsoOn.length ? "HOLD" : "ALLOW" })),
     guardTests: shake.guardTests,
-  }));
+  }), codegraph);
 }
 
 // 2. Gate a patch (unified diff): ALLOW / HOLD / BLOCK, one row per touched file or function.
-export function checkPatch(payload, diff) {
+export function checkPatch(payload, diff, codegraph = null) {
   if (typeof diff !== "string" || !diff.includes("+++ ")) throw new Error("check_patch needs a unified diff (the output of git diff).");
-  return withShake(payload, shake => {
-    const r = core.checkPatch(shake, diff);
+  return withShake(payload, (shake, c) => {
+    const r = c.checkPatch(shake, diff);
     const fixedSymbols = [...new Set(r.touches.filter(t => t.symbol && !t.newFile).map(t => t.symbol))];
     return {
       shakeId: shake.shakeId,
@@ -73,7 +77,7 @@ export function checkPatch(payload, diff) {
       files: r.files.map(f => ({ file: f.file, fn: f.fn, verdict: f.verdict, why: f.why, via: f.via ?? [] })),
       fixedSymbols, // the functions this patch changes: what the silent-victim hunt follows
     };
-  });
+  }, codegraph);
 }
 
 // Gate a change described only by its file list (used by the real-history backtest).

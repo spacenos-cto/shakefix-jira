@@ -1,0 +1,30 @@
+name: ShakeFix for Jira — upload code map
+description: Scan your Next.js / React TypeScript app into a ShakeFix code map and upload it to ShakeFix for Jira, so fix scope and the patch gate work on your own code.
+author: spacenos-cto
+branding: { icon: shield, color: orange }
+inputs:
+  url:
+    description: The ShakeFix web trigger URL (Jira → Apps → ShakeFix settings → Connect your repo).
+    required: true
+  key:
+    description: The upload key from the same page. Store it as a repository secret.
+    required: true
+  project:
+    description: Jira project key the code map belongs to (e.g. SHOP).
+    required: true
+  app:
+    description: App folder inside the repo, if auto-detection picks the wrong one.
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 22 }
+    - shell: bash
+      run: npm install --omit=dev --no-audit --no-fund --prefix "${{ github.action_path }}"
+    - shell: bash
+      env:
+        SHAKEFIX_URL: ${{ inputs.url }}
+        SHAKEFIX_KEY: ${{ inputs.key }}
+        SHAKEFIX_PROJECT: ${{ inputs.project }}
+      run: node "${{ github.action_path }}/upload.mjs" --repo "${{ github.workspace }}" ${{ inputs.app && format('--app {0}', inputs.app) || '' }}

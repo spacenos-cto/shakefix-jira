@@ -23,7 +23,34 @@ function Problem({ error }) {
 // ---------- no shake yet ----------
 const PROMISE = "Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.";
 
-function Attach({ bugs, onDone }) {
+// Report a bug against the project's own code map (uploaded from CI): the screen the user saw and the component.
+function ManualReport({ map, onDone }) {
+  const [route, setRoute] = useState(null);
+  const [file, setFile] = useState(null);
+  const [said, setSaid] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const screen = map.screens.find(s => s.route === route);
+  const submit = async () => {
+    setBusy(true); setError(null);
+    try { await invoke("attachManualShake", { route, file, said }); onDone(); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <Box xcss={card}>
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="center"><Text weight="bold">Report a bug in your app</Text><Lozenge appearance="inprogress">{map.repo || map.project}</Lozenge><Code>{(map.commit || "").slice(0, 7)}</Code></Inline>
+        <Text>Your code map has {map.screens.length} screens and {map.files} files. Pick the screen where the user saw the bug and the component they pointed at.</Text>
+        <Select placeholder="Screen…" options={map.screens.map(s => ({ label: s.route, value: s.route }))} onChange={o => { setRoute(o?.value ?? null); setFile(null); }} />
+        {screen && <Select placeholder="Component on that screen…" options={screen.components.map(f => ({ label: short(f), value: f }))} onChange={o => setFile(o?.value ?? null)} />}
+        <TextArea placeholder="What the user saw (their words)" value={said} onChange={e => setSaid(e.target.value)} />
+        <ButtonGroup><Button appearance="primary" onClick={submit} isDisabled={busy || !route || !file}>{busy ? "Attaching…" : "Attach this report"}</Button></ButtonGroup>
+        <Problem error={error} />
+      </Stack>
+    </Box>
+  );
+}
+
+function Attach({ bugs, map, onDone }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const attach = async bug => {
@@ -36,6 +63,8 @@ function Attach({ bugs, onDone }) {
         header="No shake on this issue"
         description={`${PROMISE} A shake report carries the screen, the component the user pointed at and the build; real ones arrive through the app's web trigger. To try it now, attach one of two demo bugs from the OpenTelemetry Astronomy Shop.`}
       />
+      {map && <ManualReport map={map} onDone={onDone} />}
+      {map && <Text weight="bold">Or try a demo bug</Text>}
       {(bugs ?? []).map(b => (
         <Box key={b.id} xcss={card}>
           <Stack space="space.075">
@@ -220,7 +249,7 @@ function GateTab({ patches, gate, onGated }) {
   return (
     <Stack space="space.200">
       <Text>Paste the diff an AI coding agent (or a person) wrote for this bug, or pick one of the {patches.length} labelled sample patches for this bug. The verdict comes from the graph, not from an AI.</Text>
-      <Select options={options} placeholder="Pick a sample patch…" isClearable onChange={o => { setPatchId(o?.value ?? null); }} />
+      {options.length > 0 && <Select options={options} placeholder="Pick a sample patch…" isClearable onChange={o => { setPatchId(o?.value ?? null); }} />}
       <TextArea placeholder="…or paste a unified diff (git diff)" value={diff} onChange={e => { setDiff(e.target.value); setPatchId(null); }} isDisabled={!!patchId} />
       <ButtonGroup>
         <Button appearance="primary" onClick={run} isDisabled={busy || (!patchId && !diff.trim())}>{busy ? "Checking…" : "Check this patch"}</Button>
@@ -286,6 +315,12 @@ function VictimsTab({ state, onRefresh }) {
     try { setTask(await invoke("createNoticeTask")); await onRefresh(); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
+  if (state.shake?.codeMap) {
+    return (
+      <EmptyState header="Silent victims need your app's sessions"
+        description="Fix scope and the patch gate run on your code map today. Finding everyone who silently hit the bug also needs session data from your app (the shake snippet records screen, build and what was drawn). The demo bugs show the full hunt." />
+    );
+  }
   if (!v || v.status === "none") {
     return (
       <Stack space="space.150">
@@ -437,7 +472,7 @@ function App() {
 
   if (error && !state) return <Problem error={error} />;
   if (!state) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Opening the graph…</Text></Inline>;
-  if (!state.shake) return <Attach bugs={state.bugs} onDone={load} />;
+  if (!state.shake) return <Attach bugs={state.bugs} map={state.codeMap} onDone={load} />;
 
   const v = state.victims;
   return (
