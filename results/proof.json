@@ -146,10 +146,10 @@
       "src/frontend/cypress/e2e/Checkout.cy.ts",
       "src/frontend/cypress/e2e/ProductDetail.cy.ts"
     ],
-    "ms": 292,
+    "ms": 378,
     "engine": {
       "name": "Relate (WASM) 1.5.0",
-      "initMs": 15
+      "initMs": 21
     }
   },
   "gate": [
@@ -161,7 +161,7 @@
       "relate": "ALLOW",
       "harm": [],
       "testPasses": true,
-      "ms": 104,
+      "ms": 178,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -174,7 +174,7 @@
       "relate": "HOLD",
       "harm": [],
       "testPasses": true,
-      "ms": 75,
+      "ms": 111,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -189,7 +189,7 @@
         "wrong prices on other screens (7/10 products)"
       ],
       "testPasses": true,
-      "ms": 68,
+      "ms": 106,
       "fixedSymbols": [
         "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice"
       ]
@@ -204,7 +204,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 68,
+      "ms": 99,
       "fixedSymbols": [
         "src/checkout/money/money.go#MultiplySlow"
       ]
@@ -219,7 +219,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 75,
+      "ms": 96,
       "fixedSymbols": [
         "src/frontend/providers/Cart.provider.tsx#CartProvider"
       ]
@@ -234,7 +234,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 67,
+      "ms": 77,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -249,7 +249,7 @@
         "unreviewed change outside the bug"
       ],
       "testPasses": true,
-      "ms": 60,
+      "ms": 74,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem",
         "src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx#CurrencySwitcher"
@@ -265,7 +265,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 59,
+      "ms": 71,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItems.tsx#CartItems"
       ]
@@ -280,7 +280,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 59,
+      "ms": 76,
       "fixedSymbols": [
         "src/frontend/pages/cart/index.tsx#Cart"
       ]
@@ -295,7 +295,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 55,
+      "ms": 78,
       "fixedSymbols": []
     },
     {
@@ -308,7 +308,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 55,
+      "ms": 74,
       "fixedSymbols": [
         "src/frontend/gateways/Api.gateway.ts#Apis.getCart"
       ]
@@ -323,7 +323,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 54,
+      "ms": 65,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -454,8 +454,8 @@
         "firstSeen": 50650,
         "product": "66VCHSJNUP",
         "quantity": 10,
-        "shown": "3500.50",
-        "right": "3499.50",
+        "shown": "3,500.50",
+        "right": "3,499.50",
         "productName": "Starsense Explorer Refractor Telescope"
       },
       {
@@ -502,8 +502,8 @@
         "firstSeen": 50983,
         "product": "1YMWWN1N4O",
         "quantity": 10,
-        "shown": "1300.50",
-        "right": "1299.50",
+        "shown": "1,300.50",
+        "right": "1,299.50",
         "productName": "Eclipsmart Travel Refractor Telescope"
       },
       {
@@ -514,8 +514,8 @@
         "firstSeen": 51045,
         "product": "1YMWWN1N4O",
         "quantity": 10,
-        "shown": "1300.50",
-        "right": "1299.50",
+        "shown": "1,300.50",
+        "right": "1,299.50",
         "productName": "Eclipsmart Travel Refractor Telescope"
       },
       {
@@ -526,8 +526,8 @@
         "firstSeen": 51091,
         "product": "66VCHSJNUP",
         "quantity": 5,
-        "shown": "1750.75",
-        "right": "1749.75",
+        "shown": "1,750.75",
+        "right": "1,749.75",
         "productName": "Starsense Explorer Refractor Telescope"
       },
       {
@@ -538,8 +538,8 @@
         "firstSeen": 51125,
         "product": "66VCHSJNUP",
         "quantity": 10,
-        "shown": "3500.50",
-        "right": "3499.50",
+        "shown": "3,500.50",
+        "right": "3,499.50",
         "productName": "Starsense Explorer Refractor Telescope"
       },
       {
@@ -550,8 +550,8 @@
         "firstSeen": 51228,
         "product": "66VCHSJNUP",
         "quantity": 10,
-        "shown": "3500.50",
-        "right": "3499.50",
+        "shown": "3,500.50",
+        "right": "3,499.50",
         "productName": "Starsense Explorer Refractor Telescope"
       },
       {
@@ -562,8 +562,8 @@
         "firstSeen": 51229,
         "product": "OLJCESPC7Z",
         "quantity": 10,
-        "shown": "1020.60",
-        "right": "1019.60",
+        "shown": "1,020.60",
+        "right": "1,019.60",
         "productName": "National Park Foundation Explorascope"
       },
       {
@@ -634,8 +634,8 @@
         "firstSeen": 51631,
         "product": "OLJCESPC7Z",
         "quantity": 10,
-        "shown": "1020.60",
-        "right": "1019.60",
+        "shown": "1,020.60",
+        "right": "1,019.60",
         "productName": "National Park Foundation Explorascope"
       },
       {
@@ -694,8 +694,8 @@
         "firstSeen": 51974,
         "product": "2ZYFJ3GM2N",
         "quantity": 10,
-        "shown": "2100.50",
-        "right": "2099.50",
+        "shown": "2,100.50",
+        "right": "2,099.50",
         "productName": "Roof Binoculars"
       },
       {
@@ -838,8 +838,8 @@
         "firstSeen": 52757,
         "product": "OLJCESPC7Z",
         "quantity": 10,
-        "shown": "1020.60",
-        "right": "1019.60",
+        "shown": "1,020.60",
+        "right": "1,019.60",
         "productName": "National Park Foundation Explorascope"
       },
       {
@@ -850,8 +850,8 @@
         "firstSeen": 52811,
         "product": "2ZYFJ3GM2N",
         "quantity": 5,
-        "shown": "1050.75",
-        "right": "1049.75",
+        "shown": "1,050.75",
+        "right": "1,049.75",
         "productName": "Roof Binoculars"
       },
       {
@@ -1049,9 +1049,9 @@
     ],
     "sessionsSearched": 4000,
     "ms": {
-      "load": 5553,
-      "query": 323,
-      "total": 7057
+      "load": 6461,
+      "query": 579,
+      "total": 8663
     },
     "engine": {
       "name": "Relate (WASM) 1.5.0",
@@ -1092,10 +1092,10 @@
       "guardTests": [
         "src/frontend/cypress/e2e/Checkout.cy.ts"
       ],
-      "ms": 53,
+      "ms": 274,
       "engine": {
         "name": "Relate (WASM) 1.5.0",
-        "initMs": 15
+        "initMs": 21
       }
     },
     "gate": [
@@ -1104,7 +1104,7 @@
         "title": "Fix the order page line total + new order-total test",
         "expect": "ALLOW",
         "verdict": "ALLOW",
-        "ms": 54,
+        "ms": 117,
         "fixedSymbols": [
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
         ],
@@ -1130,7 +1130,7 @@
         "title": "Same fix, plus an edit to the shared ProductPrice component",
         "expect": "HOLD",
         "verdict": "HOLD",
-        "ms": 59,
+        "ms": 114,
         "fixedSymbols": [
           "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice",
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
@@ -1164,7 +1164,7 @@
         "title": "Same fix, but loosens the existing Checkout.cy.ts test",
         "expect": "BLOCK",
         "verdict": "BLOCK",
-        "ms": 56,
+        "ms": 138,
         "fixedSymbols": [
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
         ],
@@ -1245,8 +1245,8 @@
           "firstSeen": 146130,
           "product": "1YMWWN1N4O",
           "quantity": 10,
-          "shown": "1299.00",
-          "right": "1299.50",
+          "shown": "1,299.00",
+          "right": "1,299.50",
           "productName": "Eclipsmart Travel Refractor Telescope"
         },
         {
@@ -1269,8 +1269,8 @@
           "firstSeen": 146220,
           "product": "OLJCESPC7Z",
           "quantity": 10,
-          "shown": "1019.00",
-          "right": "1019.60",
+          "shown": "1,019.00",
+          "right": "1,019.60",
           "productName": "National Park Foundation Explorascope"
         },
         {
@@ -1281,8 +1281,8 @@
           "firstSeen": 146353,
           "product": "1YMWWN1N4O",
           "quantity": 9,
-          "shown": "1169.00",
-          "right": "1169.55",
+          "shown": "1,169.00",
+          "right": "1,169.55",
           "productName": "Eclipsmart Travel Refractor Telescope"
         },
         {
@@ -1401,8 +1401,8 @@
           "firstSeen": 147105,
           "product": "2ZYFJ3GM2N",
           "quantity": 13,
-          "shown": "2729.00",
-          "right": "2729.35",
+          "shown": "2,729.00",
+          "right": "2,729.35",
           "productName": "Roof Binoculars"
         },
         {
@@ -1444,9 +1444,9 @@
       ],
       "sessionsSearched": 4000,
       "ms": {
-        "load": 5203,
-        "query": 58,
-        "total": 5442
+        "load": 11018,
+        "query": 160,
+        "total": 11668
       },
       "engine": {
         "name": "Relate (WASM) 1.5.0",
@@ -1456,5 +1456,5 @@
     },
     "truth": 290
   },
-  "ms": 21599
+  "ms": 30809
 }

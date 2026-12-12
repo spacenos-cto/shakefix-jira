@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, DynamicTable, Heading, HorizontalBarChart, Inline, Lozenge, SectionMessage, Select,
+  Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Select,
   Spinner, Stack, ProgressBar, User, Tab, TabList, TabPanel, Tabs, Text, TextArea, Code, Link, xcss, EmptyState,
   Tag, TagGroup, ProgressTracker,
 } from "@forge/react";
@@ -313,13 +313,6 @@ function VictimsTab({ state, onRefresh }) {
 
   const B = state.baselines;
   const screen = state.bug?.id === "checkout" ? "the order total" : "the cart line";
-  const chart = [
-    { method: "Reports only (today)", found: 0, kind: "right" },
-    { method: "Same as the reporter", found: B.sameAsReporter.truePositives, kind: "right" },
-    { method: "Log search", found: B.logSearch.truePositives, kind: "right" },
-    { method: "Log search", found: B.logSearch.falseAlarms, kind: "false alarms" },
-    { method: "ShakeFix", found: v.confirmed, kind: "right" },
-  ];
   return (
     <Stack space="space.200">
       <Box xcss={card}>
@@ -352,7 +345,21 @@ function VictimsTab({ state, onRefresh }) {
       )}
       {state.bug?.id === "cart" ? (
         <Stack space="space.100">
-          <HorizontalBarChart data={chart} xAccessor="found" yAccessor="method" colorAccessor="kind" title={`Who would you tell? (true count ${fmt(state.truthCount)})`} />
+          <Heading size="xsmall">{`Who would you tell? True count ${fmt(state.truthCount)}`}</Heading>
+          <DynamicTable
+            head={{ cells: [{ key: "m", content: "Method" }, { key: "f", content: "Saw the bug, found" }, { key: "x", content: "False alarms" }, { key: "s", content: "Missed" }] }}
+            rows={[
+              ["Reports only (today)", 0, 0, state.truthCount],
+              ["Same screen and product as the reporter", B.sameAsReporter.truePositives, B.sameAsReporter.falseAlarms, B.sameAsReporter.missed],
+              ["Log search (no graph)", B.logSearch.truePositives, B.logSearch.falseAlarms, B.logSearch.missed],
+              ["ShakeFix (graph + replay)", v.confirmed, 0, Math.max(0, state.truthCount - v.confirmed)],
+            ].map(([m, f, x, ms], i) => ({ key: `c${i}`, cells: [
+              { key: "m", content: i === 3 ? <Text weight="bold">{m}</Text> : <Text>{m}</Text> },
+              { key: "f", content: <Text weight={i === 3 ? "bold" : "regular"}>{fmt(f)}</Text> },
+              { key: "x", content: x ? <Lozenge appearance="removed">{fmt(x)}</Lozenge> : <Text>0</Text> },
+              { key: "s", content: ms ? <Lozenge appearance="moved">{fmt(ms)}</Lozenge> : <Text>0</Text> },
+            ] }))}
+          />
           <Text size="small" color="color.text.subtlest">Baselines from the measured proof run on the same {fmt(v.sessionsSearched)} sessions: log search finds everyone plus {fmt(B.logSearch.falseAlarms)} false alarms; matching the reporter misses {fmt(B.sameAsReporter.missed)}.</Text>
         </Stack>
       ) : (

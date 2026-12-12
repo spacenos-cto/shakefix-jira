@@ -69,6 +69,27 @@ await ok("the chunked hunt finds 1,450 silent victims and stores them under the 
   console.log(`   stored ${JSON.stringify(world.kv.get(`victims:${key}`)).length} bytes; graph work ${v.ms.total} ms`);
 });
 
+await ok("a HOLD does not start a hunt on its own; the ALLOW after it hunts the right function", async () => {
+  world.issues["SHOP-97"] = { key: "SHOP-97", fields: { project: { key: "SHOP" } } };
+  await R.attachDemoShake(asPanel("SHOP-97"));
+  assert.equal((await R.gatePatch(asPanel("SHOP-97", { patchId: "P03" }))).verdict, "HOLD");
+  assert.equal((await R.getVictims(asPanel("SHOP-97"))).status, "none");
+  await R.gatePatch(asPanel("SHOP-97", { patchId: "P01" }));
+  const v = await R.getVictims(asPanel("SHOP-97"));
+  assert.deepEqual(v.symbols, ["src/frontend/components/CartItems/CartItem.tsx#CartItem"]);
+});
+
+await ok("a hunt on a component drawn everywhere stops with a clear message instead of overflowing storage", async () => {
+  world.issues["SHOP-96"] = { key: "SHOP-96", fields: { project: { key: "SHOP" } } };
+  await R.attachDemoShake(asPanel("SHOP-96"));
+  await R.gatePatch(asPanel("SHOP-96", { patchId: "P03" }));
+  await R.huntVictims(asPanel("SHOP-96", { restart: true })); // a person asks for it on the HOLD fix
+  const { v } = await drainHunt("SHOP-96");
+  assert.equal(v.status, "failed");
+  assert.match(v.error, /Too broad/);
+  assert.ok(JSON.stringify(world.kv.get("victims:SHOP-96")).length < 240 * 1024);
+});
+
 await ok("re-gating the same fix does not re-run the hunt", async () => {
   await R.gatePatch(asPanel(key, { patchId: "P01" }));
   assert.equal((await R.getVictims(asPanel(key))).status, "done");

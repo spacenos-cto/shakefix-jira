@@ -29,7 +29,8 @@ export function demoShake(issueKey, bugId = "cart") {
 }
 
 // Replay rules: what the screen showed with the bug vs with the fix, for one line (price x quantity).
-const money = (u, n) => (u + n / 1e9).toFixed(2);
+// Plain thousands separators (the Forge runtime's locale data may be minimal): 3500.5 -> "3,500.50".
+const money = (u, n) => (u + n / 1e9).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const RULES = {
   // bug 1: CartItem rounds the carried nanos UP (Math.ceil) instead of down
   ceil: l => { const tn = l.nanos * l.quantity; return { bad: money(l.units * l.quantity + Math.ceil(tn / 1e9), tn % 1e9), good: money(l.units * l.quantity + Math.floor(tn / 1e9), tn % 1e9) }; },

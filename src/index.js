@@ -60,6 +60,7 @@ async function findNoticeTask(issueKey, v) {
 }
 
 const VICTIM_PAGE = 25;
+const MAX_ROWS = 3000; // a hunt larger than this does not fit one Forge storage key and means the fix is too broad
 const CHUNK = 1000; // sessions per step
 const BUDGET_MS = 14000; // stop starting new chunks after this, to stay well inside a 25 s call
 
@@ -76,10 +77,15 @@ async function advanceHunt(issueKey, budgetMs = BUDGET_MS) {
       job.ruledOut ??= {};
       for (const [k, n] of Object.entries(r.ruledOut)) job.ruledOut[k] = (job.ruledOut[k] ?? 0) + n;
       job.rows.push(...r.victims.map(packVictim));
+      if (job.rows.length > MAX_ROWS) {
+        Object.assign(job, { status: "failed", rows: [], finishedAt: Date.now(),
+          error: `Too broad: following ${job.symbols.map(x => x.split("#").pop()).join(", ")} reaches more than ${MAX_ROWS.toLocaleString("en-US")} sessions, because it is drawn on many screens. Narrow the fix to the screen the user saw (see Fix scope), then search again.` });
+        break;
+      }
       job.ms += r.ms.total;
       job.next += part.length;
     }
-    if (job.next >= SESSIONS.length) {
+    if (job.status === "running" && job.next >= SESSIONS.length) {
       job.rows.sort((a, b) => a[3] - b[3]); // by first seen
       Object.assign(job, { status: "done", confirmed: job.rows.length, sessionsSearched: SESSIONS.length, finishedAt: Date.now(),
         note: "Sessions are simulated from the demo's own load-generator model (seed 20261211)." });
@@ -106,7 +112,8 @@ async function runGate(issueKey, diff, { patchId = null, as = "user" } = {}) {
   const saved = { ...r, patchId, at: Date.now() };
   await store.setGate(issueKey, saved);
   // The fix tells us which function was broken: start the silent-victim hunt in the background.
-  if (r.verdict !== "BLOCK" && r.fixedSymbols.length) {
+  // Only an ALLOW starts it on its own; a HOLD waits for a person (the "Find silent victims" button).
+  if (r.verdict === "ALLOW" && r.fixedSymbols.length) {
     const prev = await store.getVictims(issueKey);
     const same = prev?.status === "done" && JSON.stringify(prev.symbols) === JSON.stringify(r.fixedSymbols);
     if (!same) await startVictimHunt(issueKey, shake, r.fixedSymbols);
