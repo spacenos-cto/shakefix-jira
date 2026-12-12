@@ -31,3 +31,5 @@ Record on the developer site after DEPLOY.md §3. Screen recording + your voice 
 - [ ] Bonus prize moment (scene 5) clearly captioned "Best app with Atlassian MCP"
 - [ ] No third-party logos or music without permission
 - [ ] YouTube: Public
+
+**Optional 10 s insert (after scene 6):** open KAN-6, the second demo bug (order confirmation drops the cents). Show: a different screen, 3 different files, Q03 BLOCK → Q01 ALLOW, **290** silent victims, window "b3 → now". Line: "Same engine, a different screen, a bug that is still live: 290 more customers."

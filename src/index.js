@@ -112,13 +112,13 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     confirmed: v.confirmed,
     droppedByReplay: v.candidates - v.confirmed,
     ruledOut: v.ruledOut ?? null,
-    window: svc.impactWindow(),
+    window: svc.impactWindow(v.shake),
     sessionsSearched: v.sessionsSearched,
     ms: { total: v.ms },
     finishedAt: v.finishedAt,
     victims: v.rows.slice(offset, offset + limit).map(unpackVictim),
     total: v.rows.length,
-    sampleNotice: v.rows.length ? svc.noticeText(unpackVictim(v.rows[0])) : null,
+    sampleNotice: v.rows.length ? svc.noticeText(unpackVictim(v.rows[0]), v.shake) : null,
     note: v.note,
   };
 }
@@ -131,7 +131,7 @@ const keyFrom = req => issueKeyOrThrow(req.context?.extension?.issue?.key);
 resolver.define("getState", async req => {
   const issueKey = keyFrom(req);
   const shake = await getShake(issueKey);
-  if (!shake) return { issueKey, shake: null, patches: svc.samplePatches() };
+  if (!shake) return { issueKey, shake: null, bugs: svc.bugs() };
   const payload = { ...shake, shakeId: issueKey };
   const [gate, victims] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
   return {
@@ -140,9 +140,11 @@ resolver.define("getState", async req => {
     scope: svc.fixScope(payload),
     gate: gate ?? null,
     victims: victimsView(victims),
-    patches: svc.samplePatches(),
+    patches: svc.samplePatches(payload),
+    bug: svc.bugs().find(b => b.id === svc.bugOf(payload).id),
     baselines: BASELINES,
-    truthCount: svc.demo.truthCount,
+    allBugs: svc.bugs(),
+    truthCount: svc.bugOf(payload).truthCount,
     app: svc.demo.app,
   };
 });
@@ -177,7 +179,7 @@ resolver.define("confirmAndRecord", async req => {
   if (!gate || v?.status !== "done") throw new Error("Gate a fix and finish the victim search first.");
   const shake = await requireShake(issueKey);
   const scope = svc.fixScope(shake);
-  const w = svc.impactWindow();
+  const w = svc.impactWindow(shake);
   const r = v.ruledOut ?? {};
   const support = await wroteIn(issueKey, v.rows);
   await addComment(issueKey, adf.doc(
@@ -202,7 +204,7 @@ resolver.define("confirmAndRecord", async req => {
 
 resolver.define("attachDemoShake", async req => {
   const issueKey = keyFrom(req);
-  await setShake(issueKey, svc.demoShake(issueKey));
+  await setShake(issueKey, svc.demoShake(issueKey, req.payload?.bug ?? "cart"));
   return { ok: true };
 });
 
@@ -262,7 +264,7 @@ resolver.define("createNoticeTask", async req => {
       adf.p(`ShakeFix found `, adf.b(`${v.confirmed.toLocaleString("en-US")} sessions`), ` that saw the bug in ${issueKey} (${v.candidates} graph candidates, ${v.candidates - v.confirmed} dropped by replaying the fix).`),
       adf.p(support.matches.length ? `${support.matches.length} already wrote in (${support.matches.map(m => m.key).join(", ")}): answer those requests directly; this task covers the other ${(v.confirmed - support.matches.length).toLocaleString("en-US")}.` : "None of them has written in."),
       adf.h(3, "Draft notice (review before sending)"),
-      adf.p(svc.noticeText(rows[0])),
+      adf.p(svc.noticeText(rows[0], v.shake)),
       adf.h(3, `First ${Math.min(50, rows.length)} of ${rows.length}`),
       adf.table(["Session", "User", "Build", "Product", "Qty", "Shown", "Right"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, r.quantity, `$${r.shown}`, `$${r.right}`])),
       adf.p("The full list is available from the ShakeFix panel or the find_silent_victims tool. Sessions in the demo are simulated."),
@@ -357,17 +359,20 @@ export async function draftNoticeFacts(payload) {
     const v = await store.getVictims(issueKey);
     if (v?.status !== "done") return { issueKey, status: "not_ready", message: "Run the silent-victim search first (find-silent-victims)." };
     const rows = v.rows.map(unpackVictim);
+    const bug = svc.bugOf(v.shake);
     const byProduct = {};
     for (const r of rows) byProduct[r.productName] = (byProduct[r.productName] ?? 0) + 1;
     const support = await wroteIn(issueKey, v.rows);
     return {
       issueKey,
-      audience: `${v.confirmed} customers who saw the wrong cart line price and did not write in (${support.matches.length} already wrote in: ${support.matches.map(m => m.key).join(", ") || "none"})`,
-      whatHappened: "The cart showed each line $1.00 more than the real price for prices with cents. Checkout always charged the right amount.",
-      impactWindow: svc.impactWindow(),
+      audience: `${v.confirmed} customers who saw the wrong ${bug.screenWords} price and did not write in (${support.matches.length} already wrote in: ${support.matches.map(m => m.key).join(", ") || "none"})`,
+      whatHappened: bug.id === "cart"
+        ? "The cart showed each line $1.00 more than the real price for prices with cents. Checkout always charged the right amount."
+        : "The order confirmation showed each line total without its cents (e.g. $21.00 instead of $21.95). The card was always charged the right amount.",
+      impactWindow: svc.impactWindow(v.shake),
       productsAffected: byProduct,
-      exampleNotice: svc.noticeText(rows[0]),
-      rules: "Write a short, plain apology draft for a person to review. Say checkout charged the right amount. No discounts or promises. Mark it DRAFT. Never send it.",
+      exampleNotice: svc.noticeText(rows[0], v.shake),
+      rules: "Write a short, plain apology draft for a person to review. Say the customer was charged the right amount. No discounts or promises. Mark it DRAFT. Never send it.",
       note: v.note,
     };
   } catch (e) {

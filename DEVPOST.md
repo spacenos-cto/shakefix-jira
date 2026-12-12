@@ -8,7 +8,24 @@
 
 ## Tagline (≤ 200 chars)
 
-One bug report in Jira, 1,450 silent victims found (0 missed). Plus a scope gate that stops AI-written fixes from breaking other screens, for Rovo and any MCP coding agent.
+Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.
+
+## Judges: start here (2 minutes)
+
+**Install:** the installation link above (production, Jira only). No API keys, no outside services, no LLM calls.
+
+| Step | Do this | You should see |
+|---|---|---|
+| 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: cart** | "Cart line … says $350.95; it should be $349.95" |
+| 2 | **Fix scope** tab | 7 files a fix may touch, 2 guard tests it may not |
+| 3 | **Gate a patch** → P07, then P03, then P01 | **BLOCK** (drive-by edit, with the code path) → **HOLD** (shared component, a person decides) → **ALLOW** |
+| 4 | **Silent victims** (about 30–60 s after P01) | **1,450** silent victims, 0 false alarms, and all 4,000 sessions accounted for |
+| 5 | **Create a task to tell 1,450 customers** | A linked Jira task with a draft notice (never sent) |
+| 6 | Open a second issue → **Attach demo bug: order confirmation** → Q03, Q02, Q01 | A different screen and different files: **BLOCK → HOLD → ALLOW**, then **290** silent victims, window "build b3 → now" (still live) |
+
+Optional: Rovo chat → **ShakeFix** agent → "Who else hit KAN-1?". MCP and Bitbucket steps are under "Testing instructions" below.
+
+Two bugs, 15 hand-labelled patches, two true counts computed without the graph: `npm run proof` checks every number above (no login).
 
 ## Inspiration
 
@@ -82,7 +99,7 @@ It is a Forge app (manifest with 6 module types: issue panel, action, rovo:agent
 ## Testing instructions for judges
 
 1. Install from the installation link on your Jira site.
-2. Open any issue in any project → **ShakeFix** panel → **Attach the demo shake**.
+2. Open any issue in any project → **ShakeFix** panel → **Attach demo bug: cart** (or **order confirmation** for the second bug: Q01–Q03, 290 victims).
 3. **Fix scope** tab: 7 files and 2 guard tests.
 4. **Gate a patch**: pick P07 (BLOCK), P03 (HOLD), P01 (ALLOW).
 5. **Silent victims**: wait about 30–60 s → 1,450 → **Create a task**.

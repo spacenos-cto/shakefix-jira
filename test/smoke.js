@@ -153,6 +153,25 @@ await ok("Rovo/MCP refuses a bad issue key and an issue without a shake", async 
   assert.match((await app.getFixScope({ issueKey: "SHOP-77" })).error, /no shake attached/);
 });
 
+await ok("demo bug 2 (order confirmation): own scope, own patches, 290 victims, window open to now", async () => {
+  world.issues["SHOP-98"] = { key: "SHOP-98", fields: { project: { key: "SHOP" } } };
+  const empty = await R.getState(asPanel("SHOP-98"));
+  assert.deepEqual(empty.bugs.map(b => b.id), ["cart", "checkout"]);
+  await R.attachDemoShake(asPanel("SHOP-98", { bug: "checkout" }));
+  const s = await R.getState(asPanel("SHOP-98"));
+  assert.equal(s.shake.route, "/cart/checkout/[orderId]");
+  assert.deepEqual(s.patches.map(p => p.id), ["Q01", "Q02", "Q03"]);
+  assert.ok(s.scope.scope.some(f => f.file.includes("checkout/[orderId]")));
+  assert.equal((await R.gatePatch(asPanel("SHOP-98", { patchId: "Q03" }))).verdict, "BLOCK");
+  assert.equal((await R.gatePatch(asPanel("SHOP-98", { patchId: "Q02" }))).verdict, "HOLD");
+  assert.equal((await R.gatePatch(asPanel("SHOP-98", { patchId: "Q01" }))).verdict, "ALLOW");
+  await drainHunt("SHOP-98");
+  const v = await R.getVictims(asPanel("SHOP-98"));
+  assert.equal(v.confirmed, 290);
+  assert.equal(v.window.to, null);
+  assert.match(v.sampleNotice, /order confirmation/);
+});
+
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
   assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/SHOP") || u === "/rest/api/3/issue" || u.includes("/properties/")));

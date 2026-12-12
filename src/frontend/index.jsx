@@ -20,20 +20,30 @@ function Problem({ error }) {
 }
 
 // ---------- no shake yet ----------
-function Attach({ onDone }) {
-  const [busy, setBusy] = useState(false);
+const PROMISE = "Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.";
+
+function Attach({ bugs, onDone }) {
+  const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
-  const attach = async () => {
-    setBusy(true); setError(null);
-    try { await invoke("attachDemoShake"); onDone(); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  const attach = async bug => {
+    setBusy(bug); setError(null);
+    try { await invoke("attachDemoShake", { bug }); onDone(); } catch (e) { setError(e.message); } finally { setBusy(null); }
   };
   return (
     <Stack space="space.150">
       <EmptyState
         header="No shake on this issue"
-        description="ShakeFix works on bugs reported by shaking the phone: the report carries the screen, the component the user pointed at and the build. New shakes arrive through the app's web trigger. To try it now, attach the demo shake: a cart line on the OpenTelemetry Astronomy Shop shows $350.95 instead of $349.95."
+        description={`${PROMISE} A shake report carries the screen, the component the user pointed at and the build; real ones arrive through the app's web trigger. To try it now, attach one of two demo bugs from the OpenTelemetry Astronomy Shop.`}
       />
-      <Button appearance="primary" onClick={attach} isDisabled={busy}>{busy ? "Attaching…" : "Attach the demo shake"}</Button>
+      {(bugs ?? []).map(b => (
+        <Box key={b.id} xcss={card}>
+          <Stack space="space.075">
+            <Text weight="bold">{b.title}</Text>
+            <Text>“{b.said}” · screen {b.route} · {b.fixedIn ? `fixed in build ${b.fixedIn}` : "still live"}</Text>
+            <Button appearance={b.id === "cart" ? "primary" : "default"} onClick={() => attach(b.id)} isDisabled={!!busy}>{busy === b.id ? "Attaching…" : `Attach demo bug: ${b.id === "cart" ? "cart" : "order confirmation"}`}</Button>
+          </Stack>
+        </Box>
+      ))}
       <Problem error={error} />
     </Stack>
   );
@@ -112,7 +122,7 @@ function GateTab({ patches, gate, onGated }) {
 
   return (
     <Stack space="space.200">
-      <Text>Paste the diff an AI coding agent (or a person) wrote for this bug, or pick one of the 12 labelled sample patches. The verdict comes from the graph, not from an AI.</Text>
+      <Text>Paste the diff an AI coding agent (or a person) wrote for this bug, or pick one of the {patches.length} labelled sample patches for this bug. The verdict comes from the graph, not from an AI.</Text>
       <Select options={options} placeholder="Pick a sample patch…" isClearable onChange={o => { setPatchId(o?.value ?? null); }} />
       <TextArea placeholder="…or paste a unified diff (git diff)" value={diff} onChange={e => { setDiff(e.target.value); setPatchId(null); }} isDisabled={!!patchId} />
       <ButtonGroup>
@@ -205,6 +215,7 @@ function VictimsTab({ state, onRefresh }) {
   }
 
   const B = state.baselines;
+  const screen = state.bug?.id === "checkout" ? "the order total" : "the cart line";
   const chart = [
     { method: "Reports only (today)", found: 0, kind: "right" },
     { method: "Same as the reporter", found: B.sameAsReporter.truePositives, kind: "right" },
@@ -233,17 +244,23 @@ function VictimsTab({ state, onRefresh }) {
               head={{ cells: [{ key: "w", content: "Why" }, { key: "n", content: "Sessions" }] }}
               rows={[
                 ["Saw the wrong price (silent victims)", v.confirmed],
-                ["Drew the cart line, but replaying the fix shows the right price (prices without cents)", v.ruledOut.replayShowedRightPrice],
+                [`Drew ${screen}, but replaying the fix shows the right price (no cents to lose)`, v.ruledOut.replayShowedRightPrice],
                 ["Reported it themselves (the shake)", v.ruledOut.reportedItThemselves],
-                ["Drew the cart line on a build without the bug", v.ruledOut.drewItOnABuildWithoutTheBug],
-                ["Never drew the cart line with items", v.ruledOut.neverDrewIt],
+                [`Drew ${screen} on a build without the bug`, v.ruledOut.drewItOnABuildWithoutTheBug],
+                [`Never drew ${screen} with items`, v.ruledOut.neverDrewIt],
               ].map(([w, n], i) => ({ key: `r${i}`, cells: [{ key: "w", content: w }, { key: "n", content: fmt(n) }] }))}
             />
           </Stack>
         </Box>
       )}
-      <HorizontalBarChart data={chart} xAccessor="found" yAccessor="method" colorAccessor="kind" title="Who would you tell? (true count 1,450)" />
-      <Text size="small" color="color.text.subtlest">Baselines from the measured proof run on the same {fmt(v.sessionsSearched)} sessions: log search finds everyone plus {fmt(B.logSearch.falseAlarms)} false alarms; matching the reporter misses {fmt(B.sameAsReporter.missed)}.</Text>
+      {state.bug?.id === "cart" ? (
+        <Stack space="space.100">
+          <HorizontalBarChart data={chart} xAccessor="found" yAccessor="method" colorAccessor="kind" title={`Who would you tell? (true count ${fmt(state.truthCount)})`} />
+          <Text size="small" color="color.text.subtlest">Baselines from the measured proof run on the same {fmt(v.sessionsSearched)} sessions: log search finds everyone plus {fmt(B.logSearch.falseAlarms)} false alarms; matching the reporter misses {fmt(B.sameAsReporter.missed)}.</Text>
+        </Stack>
+      ) : (
+        <Text size="small" color="color.text.subtlest">True count {fmt(state.truthCount)}, counted without the graph by recomputing every order page on the bad build (npm run proof).</Text>
+      )}
       <WroteIn total={v.confirmed} />
       {v.sampleNotice && <SectionMessage appearance="information" title="Draft notice (never sent by the app)"><Text>{v.sampleNotice}</Text></SectionMessage>}
       <DynamicTable
@@ -287,13 +304,13 @@ function ProofTab({ state }) {
       <SectionMessage appearance="information" title="No outbound calls, no LLM calls">
         <Text>Every verdict is a Cypher query run by Relate inside the Forge function. No outside service, no language model; the Rovo agent only explains.</Text>
       </SectionMessage>
-      <Text>Measured on a real open-source shop ({state.app.repo} {state.app.tag}, Apache-2.0) with one injected bug. Run it yourself: <Code>npm run proof</Code> (no login, ~15 s).</Text>
+      <Text>Measured on a real open-source shop ({state.app.repo} {state.app.tag}, Apache-2.0) with two injected bugs on two screens. Run it yourself: <Code>npm run proof</Code> (no login, ~15 s).</Text>
       <DynamicTable
         head={{ cells: [{ key: "c", content: "Claim" }, { key: "n", content: "Number" }] }}
         rows={[
-          ["Gate matches hand labels written before it ran", "12 / 12 patches"],
+          ["Gate matches hand labels written before it ran", "15 / 15 patches (12 cart, 3 order page)"],
           ["Harmful patches that pass their test and would ship without a gate", "4 (P03, P06, P07, P12) → 0 with ShakeFix"],
-          ["Silent victims found / true count", `${fmt(state.truthCount)} / ${fmt(state.truthCount)}, 0 false alarms`],
+          ...(state.allBugs ?? []).map(b => [`Silent victims found / true count: ${b.title.toLowerCase()}`, `${fmt(b.truthCount)} / ${fmt(b.truthCount)}, 0 false alarms`]),
           ["Log search (no graph)", `${fmt(B.logSearch.found)} flagged, ${fmt(B.logSearch.falseAlarms)} false alarms`],
           ["Same screen + product as the reporter", `${B.sameAsReporter.recall}% recall`],
           ["10 real human fixes from the shop's history", "ALLOW 3 · HOLD 1 · BLOCK 6 (published as a miss)"],
@@ -316,11 +333,12 @@ function App() {
 
   if (error && !state) return <Problem error={error} />;
   if (!state) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Opening the graph…</Text></Inline>;
-  if (!state.shake) return <Attach onDone={load} />;
+  if (!state.shake) return <Attach bugs={state.bugs} onDone={load} />;
 
   const s = state.shake;
   return (
     <Stack space="space.200">
+      <Text size="small" color="color.text.subtlest">{PROMISE}</Text>
       <Box xcss={card}>
         <Stack space="space.075">
           <Text>“{s.said}”</Text>

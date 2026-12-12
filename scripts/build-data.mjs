@@ -39,6 +39,21 @@ const demoData = {
     gate: relate.gate.rows.map(r => ({ id: r.id, expected: r.expected, graph: r.graph, harm: r.harm, testPasses: r.regressionTestPasses, whatsWrong: r.harm })),
   },
 };
+// Two demo bugs on two screens. Bug 1 (cart) is the original ShakeFix + Relate run; bug 2 (order confirmation)
+// was added for Codegeist so the gate and the hunt are shown on more than one path (data-src/bug2.json).
+const bug2 = JSON.parse(fs.readFileSync(src("bug2.json"), "utf8"));
+demoData.bugs = {
+  cart: {
+    id: "cart", title: "Cart line total rounds up to the next dollar", payload: { ...demo.payload, demoBug: "cart" },
+    introducedIn: "b2", fixedIn: "b3", rule: "ceil", screenWords: "cart", truthCount: demo.truthCount,
+    patchIds: demo.patches.map(p => p.id),
+  },
+  checkout: {
+    id: bug2.id, title: bug2.title, payload: bug2.payload, introducedIn: bug2.introducedIn, fixedIn: bug2.fixedIn,
+    rule: bug2.rule, screenWords: bug2.screenWords, truthCount: bug2.truthCount, patchIds: bug2.patches.map(p => p.id),
+  },
+};
+demoData.patches.push(...bug2.patches.map(p => ({ id: p.id, title: p.title, expect: p.expect, diff: p.diff })));
 fs.mkdirSync(out(""), { recursive: true });
 fs.writeFileSync(out("demo-data.js"), header + "export default " + JSON.stringify(demoData) + ";\n");
 

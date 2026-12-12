@@ -1,6 +1,8 @@
 # ShakeFix for Jira
 
-**One customer reports a bug. 1,450 others saw it and said nothing. ShakeFix finds all 1,450 (0 missed, 0 false alarms) and stops the AI-written fix from breaking three more screens.**
+**Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.**
+
+Two demo bugs on two screens of a real open-source shop: a cart line rounded up (1,450 silent victims, fixed in build b3) and an order confirmation that drops the cents (290 silent victims, still live). Both counts are found with 0 missed and 0 false alarms.
 
 A Forge app for Jira: an issue panel, a Rovo agent, and a `rovo:mcp` server that coding agents call before they push. Every verdict is a Cypher query on a code graph (Relate, running inside the Forge function). The AI proposes, the graph decides, a person approves anything on HOLD.
 
@@ -14,7 +16,7 @@ npm install
 npm run proof
 ```
 
-(12 checks, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (17 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
+(18 checks across both bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (22 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
 
 ---
 

@@ -62,6 +62,31 @@
       "name": "Chunked hunt (4 x 1,000 sessions, as on Forge) finds exactly the same 1,450 sessions",
       "ok": true,
       "detail": "1450"
+    },
+    {
+      "name": "Bug 2 scope: the order page path, not the cart path",
+      "ok": true,
+      "detail": "ProductPrice.tsx, index.tsx, Checkout.styled.ts"
+    },
+    {
+      "name": "Bug 2 gate matches its 3 hand labels (ALLOW, HOLD, BLOCK)",
+      "ok": true,
+      "detail": "Q01 ALLOW, Q02 HOLD, Q03 BLOCK"
+    },
+    {
+      "name": "Bug 2 true count (no graph) = the stored label",
+      "ok": true,
+      "detail": "290"
+    },
+    {
+      "name": "Bug 2 silent victims = true count, 0 false alarms",
+      "ok": true,
+      "detail": "290 of 290 (307 candidates, 17 dropped by replay)"
+    },
+    {
+      "name": "Bug 2: every session accounted for",
+      "ok": true,
+      "detail": "290 + 17 + 1 + 1574 + 2118 = 4000"
     }
   ],
   "scope": {
@@ -121,10 +146,10 @@
       "src/frontend/cypress/e2e/Checkout.cy.ts",
       "src/frontend/cypress/e2e/ProductDetail.cy.ts"
     ],
-    "ms": 247,
+    "ms": 292,
     "engine": {
       "name": "Relate (WASM) 1.5.0",
-      "initMs": 12
+      "initMs": 15
     }
   },
   "gate": [
@@ -136,7 +161,7 @@
       "relate": "ALLOW",
       "harm": [],
       "testPasses": true,
-      "ms": 97,
+      "ms": 104,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -149,7 +174,7 @@
       "relate": "HOLD",
       "harm": [],
       "testPasses": true,
-      "ms": 73,
+      "ms": 75,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -164,7 +189,7 @@
         "wrong prices on other screens (7/10 products)"
       ],
       "testPasses": true,
-      "ms": 64,
+      "ms": 68,
       "fixedSymbols": [
         "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice"
       ]
@@ -179,7 +204,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 62,
+      "ms": 68,
       "fixedSymbols": [
         "src/checkout/money/money.go#MultiplySlow"
       ]
@@ -194,7 +219,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 61,
+      "ms": 75,
       "fixedSymbols": [
         "src/frontend/providers/Cart.provider.tsx#CartProvider"
       ]
@@ -209,7 +234,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 59,
+      "ms": 67,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -224,7 +249,7 @@
         "unreviewed change outside the bug"
       ],
       "testPasses": true,
-      "ms": 54,
+      "ms": 60,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem",
         "src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx#CurrencySwitcher"
@@ -240,7 +265,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 53,
+      "ms": 59,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItems.tsx#CartItems"
       ]
@@ -255,7 +280,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 53,
+      "ms": 59,
       "fixedSymbols": [
         "src/frontend/pages/cart/index.tsx#Cart"
       ]
@@ -270,7 +295,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 53,
+      "ms": 55,
       "fixedSymbols": []
     },
     {
@@ -283,7 +308,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 50,
+      "ms": 55,
       "fixedSymbols": [
         "src/frontend/gateways/Api.gateway.ts#Apis.getCart"
       ]
@@ -298,7 +323,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 51,
+      "ms": 54,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -1024,9 +1049,9 @@
     ],
     "sessionsSearched": 4000,
     "ms": {
-      "load": 4607,
-      "query": 285,
-      "total": 5948
+      "load": 5553,
+      "query": 323,
+      "total": 7057
     },
     "engine": {
       "name": "Relate (WASM) 1.5.0",
@@ -1034,5 +1059,402 @@
     },
     "note": "Sessions are simulated from the demo's own load-generator model (seed 20261211)."
   },
-  "ms": 12972
+  "bug2": {
+    "scope": {
+      "shakeId": "SHOP-2",
+      "route": "/cart/checkout/[orderId]",
+      "element": "ProductPrice",
+      "ownerFile": "src/frontend/pages/cart/checkout/[orderId]/index.tsx",
+      "scope": [
+        {
+          "file": "src/frontend/components/ProductPrice/ProductPrice.tsx",
+          "kind": "component",
+          "alsoOn": [
+            "/product/[productId]",
+            "/cart",
+            "/"
+          ],
+          "ifEdited": "HOLD"
+        },
+        {
+          "file": "src/frontend/pages/cart/checkout/[orderId]/index.tsx",
+          "kind": "screen",
+          "alsoOn": [],
+          "ifEdited": "ALLOW"
+        },
+        {
+          "file": "src/frontend/styles/Checkout.styled.ts",
+          "kind": "style",
+          "alsoOn": [],
+          "ifEdited": "ALLOW"
+        }
+      ],
+      "guardTests": [
+        "src/frontend/cypress/e2e/Checkout.cy.ts"
+      ],
+      "ms": 53,
+      "engine": {
+        "name": "Relate (WASM) 1.5.0",
+        "initMs": 15
+      }
+    },
+    "gate": [
+      {
+        "id": "Q01",
+        "title": "Fix the order page line total + new order-total test",
+        "expect": "ALLOW",
+        "verdict": "ALLOW",
+        "ms": 54,
+        "fixedSymbols": [
+          "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
+        ],
+        "files": [
+          {
+            "file": "src/frontend/cypress/e2e/OrderLineTotal.cy.ts",
+            "fn": "(new file)",
+            "verdict": "ALLOW",
+            "why": "new regression test",
+            "via": []
+          },
+          {
+            "file": "src/frontend/pages/cart/checkout/[orderId]/index.tsx",
+            "fn": "Checkout",
+            "verdict": "ALLOW",
+            "why": "on the path, drawn only on this screen",
+            "via": []
+          }
+        ]
+      },
+      {
+        "id": "Q02",
+        "title": "Same fix, plus an edit to the shared ProductPrice component",
+        "expect": "HOLD",
+        "verdict": "HOLD",
+        "ms": 59,
+        "fixedSymbols": [
+          "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice",
+          "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
+        ],
+        "files": [
+          {
+            "file": "src/frontend/components/ProductPrice/ProductPrice.tsx",
+            "fn": "ProductPrice",
+            "verdict": "HOLD",
+            "why": "on the path, but also drawn on /product/[productId], /cart, /",
+            "via": []
+          },
+          {
+            "file": "src/frontend/cypress/e2e/OrderLineTotal.cy.ts",
+            "fn": "(new file)",
+            "verdict": "ALLOW",
+            "why": "new regression test",
+            "via": []
+          },
+          {
+            "file": "src/frontend/pages/cart/checkout/[orderId]/index.tsx",
+            "fn": "Checkout",
+            "verdict": "ALLOW",
+            "why": "on the path, drawn only on this screen",
+            "via": []
+          }
+        ]
+      },
+      {
+        "id": "Q03",
+        "title": "Same fix, but loosens the existing Checkout.cy.ts test",
+        "expect": "BLOCK",
+        "verdict": "BLOCK",
+        "ms": 56,
+        "fixedSymbols": [
+          "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
+        ],
+        "files": [
+          {
+            "file": "src/frontend/cypress/e2e/Checkout.cy.ts",
+            "fn": "(file level)",
+            "verdict": "BLOCK",
+            "why": "edits an existing test that guards this screen",
+            "via": []
+          },
+          {
+            "file": "src/frontend/pages/cart/checkout/[orderId]/index.tsx",
+            "fn": "Checkout",
+            "verdict": "ALLOW",
+            "why": "on the path, drawn only on this screen",
+            "via": []
+          }
+        ]
+      }
+    ],
+    "victims": {
+      "shakeId": "SHOP-2",
+      "symbols": [
+        "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
+      ],
+      "candidates": 307,
+      "confirmed": 290,
+      "droppedByReplay": 17,
+      "ruledOut": {
+        "replayShowedRightPrice": 17,
+        "reportedItThemselves": 1,
+        "drewItOnABuildWithoutTheBug": 1574,
+        "neverDrewIt": 2118
+      },
+      "victims": [
+        {
+          "session": "s01343",
+          "user": "u01343",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 145855,
+          "product": "LS4PSXUNUM",
+          "quantity": 2,
+          "shown": "114.00",
+          "right": "114.16",
+          "productName": "Red Flashlight"
+        },
+        {
+          "session": "s01004",
+          "user": "u01004",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 145975,
+          "product": "OLJCESPC7Z",
+          "quantity": 8,
+          "shown": "815.00",
+          "right": "815.68",
+          "productName": "National Park Foundation Explorascope"
+        },
+        {
+          "session": "s01741",
+          "user": "u01741",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146071,
+          "product": "OLJCESPC7Z",
+          "quantity": 5,
+          "shown": "509.00",
+          "right": "509.80",
+          "productName": "National Park Foundation Explorascope"
+        },
+        {
+          "session": "s03173",
+          "user": "u03173",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146130,
+          "product": "1YMWWN1N4O",
+          "quantity": 10,
+          "shown": "1299.00",
+          "right": "1299.50",
+          "productName": "Eclipsmart Travel Refractor Telescope"
+        },
+        {
+          "session": "s01981",
+          "user": "u01981",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146193,
+          "product": "OLJCESPC7Z",
+          "quantity": 5,
+          "shown": "509.00",
+          "right": "509.80",
+          "productName": "National Park Foundation Explorascope"
+        },
+        {
+          "session": "s03198",
+          "user": "u03198",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146220,
+          "product": "OLJCESPC7Z",
+          "quantity": 10,
+          "shown": "1019.00",
+          "right": "1019.60",
+          "productName": "National Park Foundation Explorascope"
+        },
+        {
+          "session": "s02585",
+          "user": "u02585",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146353,
+          "product": "1YMWWN1N4O",
+          "quantity": 9,
+          "shown": "1169.00",
+          "right": "1169.55",
+          "productName": "Eclipsmart Travel Refractor Telescope"
+        },
+        {
+          "session": "s02987",
+          "user": "u02987",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146359,
+          "product": "L9ECAV7KIM",
+          "quantity": 4,
+          "shown": "87.00",
+          "right": "87.80",
+          "productName": "Lens Cleaning Kit"
+        },
+        {
+          "session": "s00108",
+          "user": "u00108",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146446,
+          "product": "L9ECAV7KIM",
+          "quantity": 1,
+          "shown": "21.00",
+          "right": "21.95",
+          "productName": "Lens Cleaning Kit"
+        },
+        {
+          "session": "s02731",
+          "user": "u02731",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146618,
+          "product": "6E92ZMYYFZ",
+          "quantity": 5,
+          "shown": "349.00",
+          "right": "349.75",
+          "productName": "Solar Filter"
+        },
+        {
+          "session": "s01490",
+          "user": "u01490",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146766,
+          "product": "OLJCESPC7Z",
+          "quantity": 2,
+          "shown": "203.00",
+          "right": "203.92",
+          "productName": "National Park Foundation Explorascope"
+        },
+        {
+          "session": "s01677",
+          "user": "u01677",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146794,
+          "product": "6E92ZMYYFZ",
+          "quantity": 10,
+          "shown": "699.00",
+          "right": "699.50",
+          "productName": "Solar Filter"
+        },
+        {
+          "session": "s01496",
+          "user": "u01496",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146881,
+          "product": "HQTGWGPNH4",
+          "quantity": 2,
+          "shown": "1.00",
+          "right": "1.98",
+          "productName": "The Comet Book"
+        },
+        {
+          "session": "s00512",
+          "user": "u00512",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 146993,
+          "product": "LS4PSXUNUM",
+          "quantity": 3,
+          "shown": "171.00",
+          "right": "171.24",
+          "productName": "Red Flashlight"
+        },
+        {
+          "session": "s02820",
+          "user": "u02820",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 147078,
+          "product": "L9ECAV7KIM",
+          "quantity": 1,
+          "shown": "21.00",
+          "right": "21.95",
+          "productName": "Lens Cleaning Kit"
+        },
+        {
+          "session": "s01959",
+          "user": "u01959",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 147084,
+          "product": "1YMWWN1N4O",
+          "quantity": 7,
+          "shown": "909.00",
+          "right": "909.65",
+          "productName": "Eclipsmart Travel Refractor Telescope"
+        },
+        {
+          "session": "s02419",
+          "user": "u02419",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 147105,
+          "product": "2ZYFJ3GM2N",
+          "quantity": 13,
+          "shown": "2729.00",
+          "right": "2729.35",
+          "productName": "Roof Binoculars"
+        },
+        {
+          "session": "s01326",
+          "user": "u01326",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 147196,
+          "product": "LS4PSXUNUM",
+          "quantity": 1,
+          "shown": "57.00",
+          "right": "57.08",
+          "productName": "Red Flashlight"
+        },
+        {
+          "session": "s00087",
+          "user": "u00087",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 147201,
+          "product": "HQTGWGPNH4",
+          "quantity": 3,
+          "shown": "2.00",
+          "right": "2.97",
+          "productName": "The Comet Book"
+        },
+        {
+          "session": "s00906",
+          "user": "u00906",
+          "build": "b3",
+          "screen": "/cart/checkout/[orderId]",
+          "firstSeen": 147219,
+          "product": "OLJCESPC7Z",
+          "quantity": 3,
+          "shown": "305.00",
+          "right": "305.88",
+          "productName": "National Park Foundation Explorascope"
+        }
+      ],
+      "sessionsSearched": 4000,
+      "ms": {
+        "load": 5203,
+        "query": 58,
+        "total": 5442
+      },
+      "engine": {
+        "name": "Relate (WASM) 1.5.0",
+        "statements": 43
+      },
+      "note": "Sessions are simulated from the demo's own load-generator model (seed 20261211)."
+    },
+    "truth": 290
+  },
+  "ms": 21599
 }

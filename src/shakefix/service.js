@@ -11,13 +11,31 @@ const core = createCore({ newGraph: () => new Graph(), queriesText: QUERIES, cod
 const Q = core.Q;
 
 export const demo = DEMO;
-export const samplePatches = () => DEMO.patches.map(({ id, title, expect }) => ({ id, title, expect }));
+
+// Two demo bugs on two screens. A shake names its bug in payload.demoBug; shakes without one are the cart bug.
+export const bugs = () => Object.values(DEMO.bugs).map(({ id, title, payload, introducedIn, fixedIn, truthCount }) => ({ id, title, route: payload.route, said: payload.said, introducedIn, fixedIn, truthCount }));
+export const bugOf = payload => DEMO.bugs[payload?.demoBug] ?? DEMO.bugs.cart;
+export const samplePatches = payload => {
+  const ids = new Set(bugOf(payload).patchIds);
+  return DEMO.patches.filter(p => ids.has(p.id)).map(({ id, title, expect }) => ({ id, title, expect }));
+};
 export const samplePatch = id => DEMO.patches.find(p => p.id === id) ?? null;
 
 // A shake payload attached to an issue. issueKey becomes the shake id so every graph is per issue.
-export function demoShake(issueKey) {
-  return { ...DEMO.payload, shakeId: issueKey ?? DEMO.payload.shakeId };
+export function demoShake(issueKey, bugId = "cart") {
+  const bug = DEMO.bugs[bugId];
+  if (!bug) throw new Error(`No demo bug "${bugId}". Pick one of: ${Object.keys(DEMO.bugs).join(", ")}.`);
+  return { ...bug.payload, shakeId: issueKey ?? bug.payload.shakeId };
 }
+
+// Replay rules: what the screen showed with the bug vs with the fix, for one line (price x quantity).
+const money = (u, n) => (u + n / 1e9).toFixed(2);
+const RULES = {
+  // bug 1: CartItem rounds the carried nanos UP (Math.ceil) instead of down
+  ceil: l => { const tn = l.nanos * l.quantity; return { bad: money(l.units * l.quantity + Math.ceil(tn / 1e9), tn % 1e9), good: money(l.units * l.quantity + Math.floor(tn / 1e9), tn % 1e9) }; },
+  // bug 2: CheckoutItem passes the line cost with nanos forced to 0
+  dropCents: l => { const tn = l.nanos * l.quantity, units = l.units * l.quantity + Math.floor(tn / 1e9); return { bad: money(units, 0), good: money(units, tn % 1e9) }; },
+};
 
 function withShake(payload, fn) {
   const t = Date.now();
@@ -96,13 +114,14 @@ function loadRuntimeLean(g, sessions) {
 // by re-running the price expression before/after the fix on exactly what that session saw.
 export function silentVictims(payload, { symbols, sessions, replay = true }) {
   if (!symbols?.length) throw new Error("No fixed function known yet: gate a patch that changes code first.");
+  const bug = bugOf(payload);
   const t0 = Date.now();
   const g = new Graph();
   try {
     loadCodeGraph(g, DEMO.codegraph);
     loadRuntimeLean(g, sessions);
-    g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'introduced'}]->(s)", { ids: symbols, b: DEMO.bugIntroducedIn });
-    g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'fixed'}]->(s)", { ids: symbols, b: DEMO.fixedIn });
+    g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'introduced'}]->(s)", { ids: symbols, b: bug.introducedIn });
+    if (bug.fixedIn) g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'fixed'}]->(s)", { ids: symbols, b: bug.fixedIn });
     const loadMs = Date.now() - t0;
     const t1 = Date.now();
     const cand = [];
@@ -111,12 +130,10 @@ export function silentVictims(payload, { symbols, sessions, replay = true }) {
     let confirmed = cand;
     if (replay) {
       const lines = g.run(Q.victim_lines, { sessions: cand.map(c => c.session), route: payload.route });
-      const show = (u, n) => (u + n / 1e9).toFixed(2);
+      const rule = RULES[bug.rule];
       const wrong = new Map();
       for (const l of lines) {
-        const tn = l.nanos * l.quantity;
-        const good = show(l.units * l.quantity + Math.floor(tn / 1e9), tn % 1e9);
-        const bad = show(l.units * l.quantity + Math.ceil(tn / 1e9), tn % 1e9);
+        const { good, bad } = rule(l);
         if (good !== bad && !wrong.has(l.session)) wrong.set(l.session, { product: l.product, quantity: l.quantity, shown: bad, right: good });
       }
       confirmed = cand.filter(c => wrong.has(c.session)).map(c => ({ ...c, ...wrong.get(c.session) }));
@@ -150,16 +167,18 @@ export function silentVictims(payload, { symbols, sessions, replay = true }) {
   }
 }
 
-// The bad-build window in plain words: first build that carried the bug -> the build that fixed it.
-export function impactWindow() {
+// The bad-build window in plain words: first build that carried the bug -> the build that fixed it (or "now").
+export function impactWindow(payload) {
+  const bug = bugOf(payload);
   const b = Object.fromEntries(DEMO.builds.map(x => [x.id, x]));
   const at = h => `day ${Math.floor(h / 24) + 1} ${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
-  const intro = b[DEMO.bugIntroducedIn], fix = b[DEMO.fixedIn];
+  const intro = b[bug.introducedIn], fix = bug.fixedIn ? b[bug.fixedIn] : null;
   return { from: { build: intro.id, label: intro.label, at: at(intro.deployedAt) }, to: fix ? { build: fix.id, label: fix.label, at: at(fix.deployedAt) } : null };
 }
 
 // A notice a support team could send, in plain words (drafted, never sent by the app).
-export function noticeText(v) {
+export function noticeText(v, payload) {
+  const where = bugOf(payload).screenWords;
   const day = Math.floor(v.firstSeen / 86400) + 1, hh = String(Math.floor((v.firstSeen % 86400) / 3600)).padStart(2, "0"), mm = String(Math.floor((v.firstSeen % 3600) / 60)).padStart(2, "0");
-  return `On day ${day} ${hh}:${mm} your cart showed ${v.productName} x${v.quantity} at $${v.shown}. The right price is $${v.right}, and checkout always charged the right amount. We've fixed the display.`;
+  return `On day ${day} ${hh}:${mm} your ${where} showed ${v.productName} x${v.quantity} at $${v.shown}. The right price is $${v.right}, and you were always charged the right amount. ${bugOf(payload).fixedIn ? "We've fixed the display." : "We're fixing the display now."}`;
 }

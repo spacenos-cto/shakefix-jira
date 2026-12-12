@@ -33,3 +33,4 @@ Published on purpose. Every number in this repository comes from `npm run proof`
 - No Forge LLM calls, no paid APIs.
 - No code writes, no merges: the gate only decides.
 - No customer messages: notices are drafted into a Jira task for a person.
+17. **Bug 2 first produced an empty fix scope (12 Dec), and the graph was right.** We first injected bug 2 into `CheckoutItem.tsx`, but in Astronomy Shop 3.1.0 no screen renders that component: the order page draws its own lines. ShakeFix found no render path, so every fix was BLOCKed. We moved the bug to the order page itself (`pages/cart/checkout/[orderId]/index.tsx`). Lesson: a bug planted in dead code has no victims, and the graph says so.

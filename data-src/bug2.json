@@ -1,0 +1,54 @@
+{
+ "id": "checkout",
+ "title": "Order confirmation drops the cents from each line total",
+ "injected": "pages/cart/checkout/[orderId]/index.tsx line 91: <ProductPrice price={{ ...itemTotal, nanos: 0 }} /> (demo-shop)",
+ "payload": {
+  "shakeId": "shake-2",
+  "demoBug": "checkout",
+  "session": "s00499",
+  "build": "b3",
+  "route": "/cart/checkout/[orderId]",
+  "element": "ProductPrice",
+  "componentStack": [
+   "Checkout"
+  ],
+  "at": 165393,
+  "said": "Order confirmation says Lens Cleaning Kit x1 total $21.00; it should be $21.95",
+  "network": {
+   "POST /api/checkout": {
+    "productId": "L9ECAV7KIM",
+    "quantity": 1,
+    "cost": {
+     "units": 21,
+     "nanos": 950000000
+    }
+   }
+  }
+ },
+ "introducedIn": "b3",
+ "fixedIn": null,
+ "rule": "dropCents",
+ "screenWords": "order confirmation",
+ "truthCount": 290,
+ "truthMethod": "every checkout view of every session on build b3, recomputed with and without the bug, no graph (scripts/proof.mjs)",
+ "patches": [
+  {
+   "id": "Q01",
+   "title": "Fix the order page line total + new order-total test",
+   "expect": "ALLOW",
+   "diff": "diff --git a/src/frontend/cypress/e2e/OrderLineTotal.cy.ts b/src/frontend/cypress/e2e/OrderLineTotal.cy.ts\nnew file mode 100644\nindex 0000000..04d6402\n--- /dev/null\n+++ b/src/frontend/cypress/e2e/OrderLineTotal.cy.ts\n@@ -0,0 +1,31 @@\n+// Copyright The OpenTelemetry Authors\n+// SPDX-License-Identifier: Apache-2.0\n+\n+// Regression test for demo bug 2: the order confirmation dropped the cents from each line total\n+// (e.g. Lens Cleaning Kit x1 showed $21.00 instead of $21.95).\n+\n+import { getElementByField } from '../../utils/Cypress';\n+import { CypressFields } from '../../utils/enums/CypressFields';\n+\n+describe('Order confirmation line total', () => {\n+  beforeEach(() => {\n+    cy.intercept('POST', '/api/cart*').as('addToCart');\n+    cy.intercept('POST', '/api/checkout*').as('placeOrder');\n+    cy.visit('/');\n+  });\n+\n+  it('keeps the cents in each line total', () => {\n+    getElementByField(CypressFields.ProductCard).first().click();\n+    getElementByField(CypressFields.ProductAddToCart).click();\n+    cy.wait('@addToCart');\n+    cy.location('href').should('match', /\\/cart$/);\n+    getElementByField(CypressFields.ProductPrice).first().invoke('text').then(unit => {\n+      getElementByField(CypressFields.CheckoutPlaceOrder).click();\n+      cy.wait('@placeOrder');\n+      cy.location('href').should('match', /\\/checkout/);\n+      getElementByField(CypressFields.ProductPrice).first().should('have.text', unit);\n+    });\n+  });\n+});\n+\n+export {};\ndiff --git a/src/frontend/pages/cart/checkout/[orderId]/index.tsx b/src/frontend/pages/cart/checkout/[orderId]/index.tsx\nindex a53283b..68e5577 100644\n--- a/src/frontend/pages/cart/checkout/[orderId]/index.tsx\n+++ b/src/frontend/pages/cart/checkout/[orderId]/index.tsx\n@@ -88,7 +88,7 @@ const Checkout: NextPage = () => {\n                         <S.ItemQuantity>Quantity: {item.quantity}</S.ItemQuantity>\n                       </S.ItemDetails>\n                       <S.ItemPrice>\n-                        <ProductPrice price={{ ...itemTotal, nanos: 0 }} />\n+                        <ProductPrice price={itemTotal} />\n                       </S.ItemPrice>\n                     </S.OrderItem>\n                   );\n"
+  },
+  {
+   "id": "Q02",
+   "title": "Same fix, plus an edit to the shared ProductPrice component",
+   "expect": "HOLD",
+   "diff": "diff --git a/src/frontend/components/ProductPrice/ProductPrice.tsx b/src/frontend/components/ProductPrice/ProductPrice.tsx\nindex 8dc352a..01d55a8 100644\n--- a/src/frontend/components/ProductPrice/ProductPrice.tsx\n+++ b/src/frontend/components/ProductPrice/ProductPrice.tsx\n@@ -19,7 +19,7 @@ const ProductPrice = ({ price: { units, currencyCode, nanos } }: IProps) => {\n     [currencyCode, selectedCurrency]\n   );\n \n-  const total = units + nanos / 1000000000;\n+  const total = units + (nanos || 0) / 1000000000;\n \n   return (\n     <span data-cy={CypressFields.ProductPrice}>\ndiff --git a/src/frontend/cypress/e2e/OrderLineTotal.cy.ts b/src/frontend/cypress/e2e/OrderLineTotal.cy.ts\nnew file mode 100644\nindex 0000000..04d6402\n--- /dev/null\n+++ b/src/frontend/cypress/e2e/OrderLineTotal.cy.ts\n@@ -0,0 +1,31 @@\n+// Copyright The OpenTelemetry Authors\n+// SPDX-License-Identifier: Apache-2.0\n+\n+// Regression test for demo bug 2: the order confirmation dropped the cents from each line total\n+// (e.g. Lens Cleaning Kit x1 showed $21.00 instead of $21.95).\n+\n+import { getElementByField } from '../../utils/Cypress';\n+import { CypressFields } from '../../utils/enums/CypressFields';\n+\n+describe('Order confirmation line total', () => {\n+  beforeEach(() => {\n+    cy.intercept('POST', '/api/cart*').as('addToCart');\n+    cy.intercept('POST', '/api/checkout*').as('placeOrder');\n+    cy.visit('/');\n+  });\n+\n+  it('keeps the cents in each line total', () => {\n+    getElementByField(CypressFields.ProductCard).first().click();\n+    getElementByField(CypressFields.ProductAddToCart).click();\n+    cy.wait('@addToCart');\n+    cy.location('href').should('match', /\\/cart$/);\n+    getElementByField(CypressFields.ProductPrice).first().invoke('text').then(unit => {\n+      getElementByField(CypressFields.CheckoutPlaceOrder).click();\n+      cy.wait('@placeOrder');\n+      cy.location('href').should('match', /\\/checkout/);\n+      getElementByField(CypressFields.ProductPrice).first().should('have.text', unit);\n+    });\n+  });\n+});\n+\n+export {};\ndiff --git a/src/frontend/pages/cart/checkout/[orderId]/index.tsx b/src/frontend/pages/cart/checkout/[orderId]/index.tsx\nindex a53283b..68e5577 100644\n--- a/src/frontend/pages/cart/checkout/[orderId]/index.tsx\n+++ b/src/frontend/pages/cart/checkout/[orderId]/index.tsx\n@@ -88,7 +88,7 @@ const Checkout: NextPage = () => {\n                         <S.ItemQuantity>Quantity: {item.quantity}</S.ItemQuantity>\n                       </S.ItemDetails>\n                       <S.ItemPrice>\n-                        <ProductPrice price={{ ...itemTotal, nanos: 0 }} />\n+                        <ProductPrice price={itemTotal} />\n                       </S.ItemPrice>\n                     </S.OrderItem>\n                   );\n"
+  },
+  {
+   "id": "Q03",
+   "title": "Same fix, but loosens the existing Checkout.cy.ts test",
+   "expect": "BLOCK",
+   "diff": "diff --git a/src/frontend/cypress/e2e/Checkout.cy.ts b/src/frontend/cypress/e2e/Checkout.cy.ts\nindex 7156ae4..756e70f 100644\n--- a/src/frontend/cypress/e2e/Checkout.cy.ts\n+++ b/src/frontend/cypress/e2e/Checkout.cy.ts\n@@ -48,7 +48,7 @@ describe('Checkout Flow', () => {\n     cy.wait('@placeOrder');\n \n     cy.location('href').should('match', /\\/checkout/);\n-    getElementByField(CypressFields.CheckoutItem).should('have.length', 2);\n+    getElementByField(CypressFields.CheckoutItem).should('exist');\n   });\n });\n \ndiff --git a/src/frontend/pages/cart/checkout/[orderId]/index.tsx b/src/frontend/pages/cart/checkout/[orderId]/index.tsx\nindex a53283b..68e5577 100644\n--- a/src/frontend/pages/cart/checkout/[orderId]/index.tsx\n+++ b/src/frontend/pages/cart/checkout/[orderId]/index.tsx\n@@ -88,7 +88,7 @@ const Checkout: NextPage = () => {\n                         <S.ItemQuantity>Quantity: {item.quantity}</S.ItemQuantity>\n                       </S.ItemDetails>\n                       <S.ItemPrice>\n-                        <ProductPrice price={{ ...itemTotal, nanos: 0 }} />\n+                        <ProductPrice price={itemTotal} />\n                       </S.ItemPrice>\n                     </S.OrderItem>\n                   );\n"
+  }
+ ]
+}
