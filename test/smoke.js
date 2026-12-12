@@ -93,6 +93,14 @@ await ok("notice task is created and linked to the bug", async () => {
   assert.equal(world.links.at(-1).outwardIssue.key, t.key);
 });
 
+await ok("asking for the notice task twice returns the same task, never a duplicate", async () => {
+  const before = Object.keys(world.issues).length;
+  const again = await R.createNoticeTask(asPanel(key));
+  assert.equal(again.existing, true);
+  assert.equal(Object.keys(world.issues).length, before);
+  assert.equal((await R.getState(asPanel(key))).victims.noticeKey, again.key);
+});
+
 await ok("support requests that mention a victim are found; the notice task is not", async () => {
   world.issues["SHOP-50"] = { key: "SHOP-50", fields: { summary: "[Simulated customer request] cart price", description: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "customer u02717 session s02717 says $66.85" }] }] }, project: { key: "SHOP" } } };
   world.issues["SHOP-51"] = { key: "SHOP-51", fields: { summary: "unrelated", description: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "user u99999" }] }] }, project: { key: "SHOP" } } };
@@ -170,6 +178,32 @@ await ok("demo bug 2 (order confirmation): own scope, own patches, 290 victims, 
   assert.equal(v.confirmed, 290);
   assert.equal(v.window.to, null);
   assert.match(v.sampleNotice, /order confirmation/);
+});
+
+await ok("who to call: Teamwork Graph adds team, backups, workload and linked work, as the user, with a site context", async () => {
+  const teamAri = "ari:cloud:identity::team/t1";
+  world.twg = {
+    shakefix_bugContext: { data: { related: { edges: [{ node: { key: "SHOP-2", summary: "Tell customers", status: { name: "To Do" } } }] }, dev: { edges: [{ node: { __typename: "ExternalPullRequest", title: "SHOP-1: fix cart line", url: "https://bitbucket.org/x/y/pull-requests/1", status: "OPEN", author: { name: "Dev" } } }] } } },
+    shakefix_userTeams: { data: { atlassianUserInTeams: { edges: [{ node: { id: teamAri, displayName: "Storefront Web" } }] } } },
+    shakefix_userWork: { data: { atlassianUserWorkItems: { edges: [{ node: { key: "SHOP-9", summary: "Other work", status: { name: "In Progress", statusCategory: { key: "indeterminate" } } } }] } } },
+    shakefix_teamMembers: { data: { atlassianTeamMembers: { edges: [{ node: { accountId: "acc-123", name: "Owner" } }, { node: { accountId: "acc-777", name: "Backup" } }] } } },
+  };
+  const ctx = await R.getTeamContext({ ...asPanel(key), context: { ...asPanel(key).context, cloudId: "c1", extension: { issue: { key, id: "10001" } } } });
+  assert.equal(ctx.available, true);
+  assert.equal(ctx.pullRequests[0].title, "SHOP-1: fix cart line");
+  assert.equal(ctx.related[0].key, "SHOP-2");
+  const p = ctx.people[0];
+  assert.equal(p.teams[0].name, "Storefront Web");
+  assert.ok(p.backups.some(b => b.accountId === "acc-777") && !p.backups.some(b => b.accountId === p.accountId));
+  assert.equal(p.openCount, 1);
+  assert.ok(world.twgCalls.every(c => /^shakefix_\w{4,}$/.test(c.operationName) && c.headers["X-Query-Context"] === "ari:cloud:platform::site/c1"));
+});
+
+await ok("Teamwork Graph errors (HTTP 200 with errors) become notes, not a crash or a silent 'nobody'", async () => {
+  world.twg = { shakefix_userTeams: { data: null, errors: [{ message: "scope read:graph:team:atlassian not granted" }] } };
+  const ctx = await R.getTeamContext({ ...asPanel(key), context: { ...asPanel(key).context, cloudId: "c1", extension: { issue: { key, id: "10001" } } } });
+  assert.ok(ctx.notes.some(n => n.includes("not granted")));
+  assert.deepEqual(ctx.people[0].teams, []);
 });
 
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
   Box, Button, ButtonGroup, DynamicTable, Heading, HorizontalBarChart, Inline, Lozenge, SectionMessage, Select,
   Spinner, Stack, ProgressBar, User, Tab, TabList, TabPanel, Tabs, Text, TextArea, Code, Link, xcss, EmptyState,
+  Tag, TagGroup, ProgressTracker,
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 
@@ -73,32 +74,128 @@ function ScopeTab({ scope }) {
           {scope.guardTests.map(t => <Code key={t}>{short(t)}</Code>)}
         </Stack>
       </Box>
-      <WhoToCall />
       <Text size="small" color="color.text.subtlest">Computed in {scope.ms} ms by {scope.engine.name}: a throwaway graph per issue, Cypher decides.</Text>
     </Stack>
   );
 }
 
-function WhoToCall() {
+// ---------- tab: who to call (ShakeFix settings + Teamwork Graph) ----------
+function WhoTab() {
   const [w, setW] = useState(null);
-  useEffect(() => { invoke("getWhoToCall").then(setW).catch(() => setW({ error: true })); }, []);
-  if (!w || w.error) return null;
-  const person = o => (o ? <User accountId={o.accountId} /> : <Text color="color.text.subtlest">no owner set</Text>);
+  const [g, setG] = useState(null);
+  useEffect(() => {
+    invoke("getWhoToCall").then(setW).catch(() => setW({ error: true }));
+    invoke("getTeamContext").then(setG).catch(e => setG({ available: false, notes: [e.message] }));
+  }, []);
+  if (!w) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Finding owners…</Text></Inline>;
+  if (w.error) return <Problem error="Could not load owners." />;
+
+  // One row per person: what they own on this bug's path, from ShakeFix settings.
+  const byPerson = new Map();
+  for (const f of w.files) if (f.owner) (byPerson.get(f.owner.accountId) ?? byPerson.set(f.owner.accountId, { owner: f.owner, files: [], screens: [] }).get(f.owner.accountId)).files.push(short(f.file));
+  for (const s of w.screens) if (s.owner) (byPerson.get(s.owner.accountId) ?? byPerson.set(s.owner.accountId, { owner: s.owner, files: [], screens: [] }).get(s.owner.accountId)).screens.push(s.screen);
+  const unowned = w.files.filter(f => !f.owner).length;
+  const twg = id => g?.people?.find(p => p.accountId === id);
+
   return (
-    <Box xcss={card}>
-      <Stack space="space.100">
-        <Heading size="xsmall">Who to call</Heading>
-        {!w.configured && <Text>No code owners yet: add them under Apps → ShakeFix settings (path prefix → person).</Text>}
-        <DynamicTable
-          head={{ cells: [{ key: "w", content: "What" }, { key: "o", content: "Owner" }] }}
-          rows={[
-            ...w.files.map((f, i) => ({ key: `f${i}`, cells: [{ key: "w", content: <Code>{short(f.file)}</Code> }, { key: "o", content: person(f.owner) }] })),
-            ...w.screens.map((s, i) => ({ key: `s${i}`, cells: [{ key: "w", content: <Text>Also drawn on {s.screen}: tell its owner before a HOLD is approved</Text> }, { key: "o", content: person(s.owner) }] })),
-          ]}
-        />
-        <Text size="small" color="color.text.subtlest">Owners from {w.source}.</Text>
+    <Stack space="space.200">
+      <Text>The people to call before this fix merges: who owns the files on the path, who owns the other screens a HOLD would touch, and, from Teamwork Graph, their team, their backups and how busy they are right now.</Text>
+      {!w.configured && <SectionMessage appearance="information" title="No code owners yet"><Text>Add them under Apps → ShakeFix settings (path prefix → person).</Text></SectionMessage>}
+      {[...byPerson.values()].map(({ owner, files, screens }) => {
+        const p = twg(owner.accountId);
+        return (
+          <Box key={owner.accountId} xcss={card}>
+            <Stack space="space.100">
+              <Inline space="space.100" alignBlock="center" shouldWrap>
+                <User accountId={owner.accountId} />
+                {p?.teams?.map(t => <Lozenge key={t.id} appearance="inprogress">{t.name}</Lozenge>)}
+                {p && <Lozenge appearance={p.openCount > 5 ? "moved" : "default"}>{p.openCount} open work items (30 days)</Lozenge>}
+              </Inline>
+              <TagGroup>
+                {files.map(f => <Tag key={f} text={f} />)}
+                {screens.map(s => <Tag key={s} text={`screen ${s}`} color="yellowLight" />)}
+              </TagGroup>
+              {p?.open?.length > 0 && <Text size="small">Working on: {p.open.map(x => `${x.key} ${x.summary}`).join(" · ")}</Text>}
+              {p?.backups?.length > 0 && (
+                <Inline space="space.100" alignBlock="center"><Text size="small">Backups from {p.teams[0]?.name}:</Text>{p.backups.map(b => <User key={b.accountId} accountId={b.accountId} />)}</Inline>
+              )}
+              {p && !p.teams.length && <Text size="small" color="color.text.subtlest">No Atlassian team found for this person in Teamwork Graph.</Text>}
+            </Stack>
+          </Box>
+        );
+      })}
+      {unowned > 0 && <Text size="small" color="color.text.subtlest">{unowned} file(s) on the path have no owner in ShakeFix settings.</Text>}
+      <Box xcss={card}>
+        <Stack space="space.100">
+          <Heading size="xsmall">This bug in Teamwork Graph</Heading>
+          {!g && <Inline space="space.100" alignBlock="center"><Spinner /><Text>Reading Teamwork Graph…</Text></Inline>}
+          {g?.available && (
+            <Stack space="space.075">
+              <Text>Linked work: {g.related.length ? "" : "none"}</Text>
+              {g.related.map(r => <Text key={r.key}><Link href={`/browse/${r.key}`}>{r.key}</Link> {r.summary} · {r.status}</Text>)}
+              <Text>Fix pull requests: {g.pullRequests.length ? "" : "none linked yet"}</Text>
+              {g.pullRequests.map(pr => <Text key={pr.url}><Link href={pr.url} openNewTab>{pr.title}</Link> · {pr.status}{pr.author ? ` · ${pr.author}` : ""}</Text>)}
+            </Stack>
+          )}
+          {g?.notes?.length > 0 && <SectionMessage appearance="warning" title="Teamwork Graph returned partial data"><Text>{g.notes.join(" · ")}</Text></SectionMessage>}
+          <Text size="small" color="color.text.subtlest">Owners from {w.source}; teams, workload, linked work and pull requests from {g?.source ?? "Teamwork Graph"}. Read-only, as you: you only see what you can see in Jira.</Text>
+        </Stack>
+      </Box>
+    </Stack>
+  );
+}
+
+// ---------- header: status, stat tiles, progress ----------
+const tile = xcss({ padding: "space.150", backgroundColor: "color.background.neutral", borderRadius: "border.radius", minWidth: "120px" });
+function Stat({ label, children }) {
+  return (
+    <Box xcss={tile}>
+      <Stack space="space.050">
+        <Text size="small" color="color.text.subtle">{label}</Text>
+        {children}
       </Stack>
     </Box>
+  );
+}
+function Header({ state }) {
+  const s = state.shake, g = state.gate, v = state.victims;
+  const victims = v?.status === "done" ? fmt(v.confirmed) : v?.status === "running" ? `${fmt(v.foundSoFar)}…` : "–";
+  const stage = !g ? 1 : v?.status !== "done" ? 2 : !v.noticeKey ? 3 : 4;
+  const st = i => (i < stage ? "visited" : i === stage ? "current" : "unvisited");
+  return (
+    <Stack space="space.150">
+      <Inline space="space.100" alignBlock="center" spread="space-between">
+        <Inline space="space.100" alignBlock="center">
+          <Heading size="medium">ShakeFix</Heading>
+          {g ? <Verdict v={g.verdict} /> : <Lozenge>no fix checked yet</Lozenge>}
+          <Lozenge appearance={state.bug?.fixedIn ? "success" : "removed"}>{state.bug?.fixedIn ? `fixed in ${state.bug.fixedIn}` : "still live"}</Lozenge>
+        </Inline>
+        <Text size="small" color="color.text.subtlest">No outbound calls · no LLM calls</Text>
+      </Inline>
+      <Box xcss={card}>
+        <Stack space="space.075">
+          <Text weight="medium">“{s.said}”</Text>
+          <TagGroup>
+            <Tag text={`screen ${s.route}`} />
+            <Tag text={`pointed at ${s.element}`} />
+            <Tag text={`build ${s.build}`} />
+            <Tag text={`session ${s.session}`} />
+          </TagGroup>
+        </Stack>
+      </Box>
+      <Inline space="space.100" shouldWrap>
+        <Stat label="Files a fix may touch"><Heading size="medium">{state.scope.scope.length}</Heading></Stat>
+        <Stat label="Gate">{g ? <Verdict v={g.verdict} /> : <Heading size="medium">–</Heading>}</Stat>
+        <Stat label="Silent victims"><Heading size="medium">{victims}</Heading></Stat>
+        <Stat label="Customers told">{v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>{v.noticeKey}</Link> : <Heading size="medium">–</Heading>}</Stat>
+      </Inline>
+      <ProgressTracker items={[
+        { id: "scope", label: "Scope", percentageComplete: 100, status: "visited" },
+        { id: "gate", label: "Gate the fix", percentageComplete: stage > 1 ? 100 : 0, status: st(1) },
+        { id: "victims", label: "Find victims", percentageComplete: stage > 2 ? 100 : 0, status: st(2) },
+        { id: "tell", label: "Tell customers", percentageComplete: stage > 3 ? 100 : 0, status: st(3) },
+      ]} />
+    </Stack>
   );
 }
 
@@ -186,7 +283,7 @@ function VictimsTab({ state, onRefresh }) {
   };
   const notice = async () => {
     setBusy(true); setError(null);
-    try { setTask(await invoke("createNoticeTask")); } catch (e) { setError(e.message); } finally { setBusy(false); }
+    try { setTask(await invoke("createNoticeTask")); await onRefresh(); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
   if (!v || v.status === "none") {
@@ -272,7 +369,7 @@ function VictimsTab({ state, onRefresh }) {
       />
       <Text size="small">Showing {v.victims.length} of {fmt(v.total)}. {v.note}</Text>
       <ButtonGroup>
-        <Button appearance="primary" onClick={notice} isDisabled={busy || !!task}>{task ? `Created ${task.key}` : `Create a task to tell ${fmt(v.confirmed)} customers`}</Button>
+        <Button appearance="primary" onClick={notice} isDisabled={busy || !!task || !!v.noticeKey}>{task || v.noticeKey ? `Task ${task?.key ?? v.noticeKey} created` : `Create a task to tell ${fmt(v.confirmed)} customers`}</Button>
         <Button onClick={confirm} isDisabled={busy || recorded}>{recorded ? "Evidence recorded on the issue" : "I checked this: record the evidence"}</Button>
         <Button onClick={() => hunt(true)} isDisabled={busy}>Search again</Button>
       </ButtonGroup>
@@ -335,34 +432,25 @@ function App() {
   if (!state) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Opening the graph…</Text></Inline>;
   if (!state.shake) return <Attach bugs={state.bugs} onDone={load} />;
 
-  const s = state.shake;
+  const v = state.victims;
   return (
     <Stack space="space.200">
-      <Text size="small" color="color.text.subtlest">{PROMISE}</Text>
-      <Box xcss={card}>
-        <Stack space="space.075">
-          <Text>“{s.said}”</Text>
-          <Inline space="space.100" shouldWrap>
-            <Lozenge>screen {s.route}</Lozenge>
-            <Lozenge>pointed at {s.element}</Lozenge>
-            <Lozenge>build {s.build}</Lozenge>
-            <Lozenge>session {s.session}</Lozenge>
-          </Inline>
-        </Stack>
-      </Box>
+      <Header state={state} />
       <Tabs id="shakefix-tabs">
         <TabList>
-          <Tab>Fix scope</Tab>
-          <Tab>Gate a patch</Tab>
-          <Tab>Silent victims</Tab>
+          <Tab>{`Fix scope (${state.scope.scope.length})`}</Tab>
+          <Tab>{state.gate ? `Gate: ${state.gate.verdict}` : "Gate a patch"}</Tab>
+          <Tab>{v?.status === "done" ? `Silent victims (${fmt(v.confirmed)})` : "Silent victims"}</Tab>
+          <Tab>Who to call</Tab>
           <Tab>Proof</Tab>
         </TabList>
         <TabPanel><Box paddingBlock="space.150"><ScopeTab scope={state.scope} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><GateTab patches={state.patches} gate={state.gate} onGated={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><VictimsTab state={state} onRefresh={load} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><WhoTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><ProofTab state={state} /></Box></TabPanel>
       </Tabs>
-      <Text size="small" color="color.text.subtlest">AI proposes, the graph decides, a person approves anything on HOLD. Ask the ShakeFix agent in Rovo, or connect a coding agent through MCP. <Link href="https://github.com/open-telemetry/opentelemetry-demo">App under test</Link></Text>
+      <Text size="small" color="color.text.subtlest">{PROMISE} AI proposes, the graph decides, a person approves anything on HOLD. Also in Rovo chat (ShakeFix agent), for coding agents over MCP, and as a Bitbucket merge check.</Text>
     </Stack>
   );
 }

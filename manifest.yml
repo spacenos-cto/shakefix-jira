@@ -131,6 +131,13 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
+    # Teamwork Graph, read-only, for "who to call" (teams, current work, linked work and pull requests)
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:issue:jira
+    - read:graph:issue-status:jira
+    - read:graph:pull-request:external
+    - read:graph:repository:external
 
 app:
   rovo:

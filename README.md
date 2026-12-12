@@ -37,7 +37,8 @@ Open any bug that carries a shake → **ShakeFix** panel, four tabs:
 
 | Tab | What you see |
 |---|---|
-| **Fix scope** | The 7 files on the render path from `/cart` to `CartItem`, which other screens draw each one (→ ALLOW or HOLD if edited), the 2 guard tests a fix may not touch, and **who to call**: the owner of each file and of each other screen (from ShakeFix settings). |
+| **Fix scope** | The 7 files on the render path from `/cart` to `CartItem`, which other screens draw each one (→ ALLOW or HOLD if edited), the 2 guard tests a fix may not touch. |
+| **Who to call** | The owner of each file and of each other screen (ShakeFix settings), plus from **Teamwork Graph**: their team, backups, current open work, and the bug's linked work and fix pull requests. |
 | **Gate a patch** | Paste a `git diff` or pick one of 12 labelled sample patches → **ALLOW / HOLD / BLOCK**, per file and function, with the reason and the path that explains a BLOCK. One click posts it as a comment. |
 | **Silent victims** | Once a fix is gated, the hunt follows the fixed function through every screen that draws it to every session on the bad build, then replays the fix on exactly what each saw: **1,450 found**. The **impact window** (first bad build → fix) and a **ruled out, and why** table account for all 4,000 sessions. It finds support requests that already mention a victim ("3 of 1,450 already wrote in"), and offers **I checked this: record the evidence** (a comment naming the person who confirmed) and **Create a task to tell 1,450 customers**. |
 | **Proof** | The measured numbers, how to rerun them, and the "No outbound calls, no LLM calls" note. |

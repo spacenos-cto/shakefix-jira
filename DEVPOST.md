@@ -1,7 +1,7 @@
 # DEVPOST draft: ShakeFix for Jira
 
 **Category:** Apps for Software Teams
-**Bonus prize:** Best app with Atlassian MCP
+**Bonus prizes entered:** Best app with Atlassian MCP (main) · Best Agents (Rovo agent + 4 rovo:action tools) · Best apps with Teamwork Graph integration
 **Installation link (Jira, production, shared with anyone):** https://developer.atlassian.com/console/install/42bbe25d-58a7-4834-8068-7ad06b15bbcb?signature=AYABeEQvdrG0kVAGIrynz6W0nwkAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB3I2gYt4Y0TIU2%2FRqayhWyAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDM6tI24RduuLYSb7pQIBEIA7w4Rr7%2Ba8Ift8pybNLzmtFGjiIQ7%2B351lwODL3%2BBbQ%2BjfT%2B9AxzYXYxEX8lgRGB6hHP2cmPwnGi%2B0zpgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFzNrSGUkn4RvWiasUAy983AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMZsBmTbdoGc3KWOwpAgEQgDvcraGbYqsrP1LawWDoXauRPkz0s3niACh%2BTyVBIGZY%2B637tEo6NpPH73n7Oa91J2iAa7ct5nVGO%2Byl6wAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAUWaliprKOHhCn%2FnY3xjY1MAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyLc8uV9ZDfTScHiHgCARCAO5pSZmM4I11WcmXSHbZj1thNSf2d%2BtM6zJuWLjzjltA5ykEeO21H8Yo4N4BkeE0DDQR%2FmUfTPFJTK6evAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIr14M%2BfcGIwdpq0Y7ip0y%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKNcFqssnwX3zCRLOgubHHMdnXCs7pUh0V9Lo3fTLivYyTXQw5cdTxj83Xxt6qNQ94WsPSPva%2F15e%2F8LbZEpLXRlVs%3D&product=jira
 **Video:** <YouTube link, public>
 **Repository:** https://github.com/spacenos-cto/shakefix-jira (Apache-2.0)
@@ -42,7 +42,8 @@ ShakeFix for Jira turns one shaken bug report into three answers. Graph queries 
 3. **Silent victims.** The fix tells ShakeFix which function was broken. It follows that function through every screen that draws it, to every session on the build that carried it. Then it replays the fix on exactly what each person saw. Result: 1,450 found, a draft notice, and one click to create a linked task to tell them.
 
 4. **Every session accounted for.** An impact window (first bad build → fix) and a "ruled out, and why" table cover all 4,000 sessions: 1,450 victims, 123 where the fix's replay shows the right price, 1 reporter, 1,257 on a build without the bug, 1,169 who never drew the cart line. That is the "0 false alarms" made visible.
-5. **Who to call, and who already wrote in.** Each file in scope and each other screen gets its owner (from ShakeFix settings). Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
+5. **Who to call, with Teamwork Graph context.** Each file in scope and each other screen gets its owner (from ShakeFix settings). Teamwork Graph then adds what a code owner list can't: the owner's **team**, **backups** from that team, **how much open work they carry right now**, and the bug's **linked work and fix pull requests**. All read as the signed-in user, with curated queries.
+6. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
 6. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
 
 It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**, a **`rovo:mcp` server** that Claude Code or Cursor call before they edit and before they finish, and a **Bitbucket merge check** (a second small Forge app) that runs the same gate on every pull request (live on a real PR: BLOCK with a drive-by edit, ALLOW once it was removed).
@@ -91,6 +92,14 @@ The best context for a fix isn't more context. It's the exact path from what the
 The gate exists for AI coding agents, so the MCP server is the front door. The `rovo:mcp` module `shakefix-mcp` exposes three tools: `get-fix-scope`, `check-patch` and `find-silent-victims`. Each runs with the caller's Jira permissions and refuses bad issue keys and input that isn't a diff.
 
 The open-source `skills/shakefix/SKILL.md` gives any third-party agent the rules: ask for scope first, gate before you finish, never edit a guard test, HOLD means stop. We ran it for real on 10 Dec. Claude Code connected to `https://mcp.atlassian.com/forge/<appId>` through Atlassian's OAuth consent screen and was told only "Fix Jira bug KAN-1". It called `get-fix-scope`, fixed `CartItem.tsx`, wrote a new regression test, left the HOLD file (`ProductPrice.tsx`) alone, and sent its diff to `check-patch`. The result was **ALLOW: "You may open the pull request."** The full transcript is in the repository (`evidence/mcp-run-10dec`).
+
+## Best Agents (bonus write-up)
+
+The **ShakeFix** Rovo agent (`rovo:agent`) answers "Who else hit KAN-1?", "Can this diff ship?" and "Draft the customer notice" using four `rovo:action` modules that any other agent can call as tools: `get-fix-scope`, `check-patch`, `find-silent-victims` and `draft-customer-notice`. The agent only explains: every verdict and count comes from the tool, and its prompt forbids calling a HOLD approved or sending a notice (drafts only).
+
+## Best apps with Teamwork Graph integration (bonus write-up)
+
+A code owner list answers "whose file is this?". Teamwork Graph answers the question you actually have at 2 a.m.: **who can act on this now?** The **Who to call** tab reads, for each owner, `atlassianUserInTeams` (their team), `atlassianTeamMembers` (backups), and `atlassianUserWorkItems` with roles ASSIGNED and UPDATED over 30 days (current load). For the bug itself it reads `jiraWorkItemHierarchy` (linked work, such as the notice task and customer requests) and `jiraWorkItemDevelopmentArtifacts` (the fix's pull requests). Six read-only `read:graph:*` scopes, curated queries only, named operations (`shakefix_*`), every call as the user with the site's query context. Teamwork Graph sometimes answers HTTP 200 with an error or an empty list; ShakeFix turns those into a visible "partial data" note instead of claiming nobody owns the code (tested in `npm run smoke`).
 
 ## How it meets the technology requirement
 

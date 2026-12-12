@@ -13,6 +13,7 @@ import {
   issueKeyOrThrow, getIssue, getShake, setShake, addComment, createIssue, linkIssues, issueTypes,
   store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText,
 } from "./jira.js";
+import { teamworkContext } from "./twg.js";
 
 const BASELINES = svc.demo.baselines;
 const SCREEN_ENTRY = Object.fromEntries(svc.demo.codegraph.rels.ENTRY.map(r => [r.from, r.to]));
@@ -47,6 +48,17 @@ async function wroteIn(issueKey, rows) {
   }
   return { searched: issues.length, matches };
 }
+// A notice task made earlier for this bug (linked, labelled shakefix-notice). Remembered once found.
+async function findNoticeTask(issueKey, v) {
+  try {
+    const [hit] = await searchIssues(`issue in linkedIssues(${issueKey}) AND labels = shakefix-notice ORDER BY created ASC`, ["summary"], 1);
+    if (hit) await store.setVictims(issueKey, { ...v, noticeKey: hit.key });
+    return hit?.key ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const VICTIM_PAGE = 25;
 const CHUNK = 1000; // sessions per step
 const BUDGET_MS = 14000; // stop starting new chunks after this, to stay well inside a 25 s call
@@ -119,6 +131,7 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     victims: v.rows.slice(offset, offset + limit).map(unpackVictim),
     total: v.rows.length,
     sampleNotice: v.rows.length ? svc.noticeText(unpackVictim(v.rows[0]), v.shake) : null,
+    noticeKey: v.noticeKey ?? null,
     note: v.note,
   };
 }
@@ -134,6 +147,7 @@ resolver.define("getState", async req => {
   if (!shake) return { issueKey, shake: null, bugs: svc.bugs() };
   const payload = { ...shake, shakeId: issueKey };
   const [gate, victims] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
+  if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(issueKey, victims);
   return {
     issueKey,
     shake: payload,
@@ -153,6 +167,16 @@ resolver.define("getWhoToCall", async req => {
   const issueKey = keyFrom(req);
   const shake = await requireShake(issueKey);
   return whoToCall(await store.getOwners(), svc.fixScope(shake));
+});
+
+// Teamwork Graph context for the people ShakeFix would call: their team, backups, current load, and the bug's
+// linked work and pull requests. Separate from getWhoToCall so a slow or failing graph call never blocks the panel.
+resolver.define("getTeamContext", async req => {
+  const issueKey = keyFrom(req);
+  const shake = await requireShake(issueKey);
+  const who = whoToCall(await store.getOwners(), svc.fixScope(shake));
+  const owners = [...new Map([...who.files, ...who.screens].filter(x => x.owner).map(x => [x.owner.accountId, { accountId: x.owner.accountId, name: x.owner.name }])).values()].slice(0, 4);
+  return teamworkContext({ cloudId: req.context?.cloudId, issueId: req.context?.extension?.issue?.id, owners });
 });
 
 resolver.define("getOwners", async () => ({ owners: await store.getOwners() }));
@@ -249,6 +273,8 @@ resolver.define("createNoticeTask", async req => {
   const issueKey = keyFrom(req);
   const v = await store.getVictims(issueKey);
   if (v?.status !== "done") throw new Error("Find the silent victims first.");
+  const existing = v.noticeKey ?? await findNoticeTask(issueKey, v);
+  if (existing) return { key: existing, existing: true }; // never create a second notice task for the same bug
   const issue = await getIssue(issueKey);
   const projectKey = issue.fields.project.key;
   const types = await issueTypes(projectKey);
@@ -271,6 +297,7 @@ resolver.define("createNoticeTask", async req => {
     ),
   });
   await linkIssues(issueKey, created.key);
+  await store.setVictims(issueKey, { ...v, noticeKey: created.key });
   return { key: created.key };
 });
 

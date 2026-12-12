@@ -38,6 +38,12 @@ function handle(as, url, init = {}) {
     world.issues[key] = { key, fields: { ...body.fields, project: { key: p } } };
     return json(201, { key, id: "1" });
   }
+  if (url === "/rest/api/3/search/jql" && /linkedIssues\(/.test(body?.jql ?? "")) {
+    const k = body.jql.match(/linkedIssues\(([^)]+)\)/)[1];
+    const linked = world.links.flatMap(l => [l.inwardIssue?.key, l.outwardIssue?.key].includes(k) ? [l.inwardIssue?.key, l.outwardIssue?.key] : []).filter(x => x && x !== k);
+    const issues = linked.map(x => world.issues[x]).filter(i => i && (i.fields.labels ?? []).includes("shakefix-notice")).map(i => ({ key: i.key, fields: i.fields }));
+    return json(200, { issues });
+  }
   if (url === "/rest/api/3/search/jql") {
     const issues = Object.values(world.issues).filter(i => !(i.fields.labels ?? []).includes("shakefix-notice")).map(i => ({ key: i.key, fields: i.fields }));
     return json(200, { issues });
@@ -51,7 +57,17 @@ function handle(as, url, init = {}) {
 }
 
 // @forge/api
-const requester = as => ({ requestJira: async (r, init) => handle(as, r.value ?? String(r), init) });
+// Teamwork Graph: canned curated-query answers keyed by operation name (world.twg), recorded in world.twgCalls.
+const twgAnswer = (query, variables, operationName, _ext, headers) => {
+  world.twgCalls ??= [];
+  world.twgCalls.push({ operationName, variables, headers });
+  const body = (world.twg ?? {})[operationName] ?? { data: null, errors: [{ message: "no canned answer" }] };
+  return { ok: true, status: 200, json: async () => body };
+};
+const requester = as => ({
+  requestJira: async (r, init) => handle(as, r.value ?? String(r), init),
+  ...(as === "user" ? { requestTeamworkGraph: async (...a) => twgAnswer(...a) } : {}),
+});
 export const route = (strings, ...vals) => {
   const value = strings.reduce((s, str, i) => s + str + (i < vals.length ? encodeURIComponent(vals[i]) : ""), "");
   return { value, toString: () => value };
