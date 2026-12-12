@@ -23,7 +23,7 @@ npm install
 npm run proof
 ```
 
-(18 checks across both bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (22 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
+(23 checks across both apps and all 3 bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (30 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
 
 ---
 
@@ -106,7 +106,9 @@ The gate exists *for* AI coding agents, so the MCP server is the product's front
 
 ## Install for judges
 
-Use the installation link on the Devpost page → install on your Jira site → create any project → open any issue → **ShakeFix** panel → **Attach the demo shake** → follow the tabs. For Rovo and MCP see [DEPLOY.md](DEPLOY.md) §3. About two minutes.
+Use the installation link on the Devpost page → install on your Jira site → in any project open **ShakeFix triage** (project sidebar) → **Load the 3 demo bugs** → open the top one → **View app actions** (next to the title) → **ShakeFix** → follow the panel's tabs. Or open any issue and attach a demo shake from its panel.
+
+**Triage and dashboard, inside Jira.** The **ShakeFix triage** project page lists every reported bug worst first by a fixed rule (severity: wrong medication dose > wrong money > other; then people not yet told; then fixes waiting on a person), with open bugs, people not yet told, fixes waiting on a person and blocked fixes on top. The **ShakeFix: who still needs telling** dashboard gadget shows the same numbers on any Jira dashboard. Ranking rules are data in [src/triage.js](src/triage.js); smoke check 29. For Rovo and MCP see [DEPLOY.md](DEPLOY.md) §3. About two minutes.
 
 ## Where it came from
 

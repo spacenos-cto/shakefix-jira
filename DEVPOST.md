@@ -57,7 +57,7 @@ It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**,
 - **Forge modules:** `jira:issuePanel` (UI Kit), 3 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
 - **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Scope plus gate take about 150–350 ms. The victim hunt loads 4,000 sessions and joins code to runtime in one statement, off the UI path.
 - **App under test:** the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0), with one injected one-token bug. The 4,000 sessions are simulated from the shop's own load-generator model.
-- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 12 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 17 checks.
+- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 23 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 30 checks.
 
 ## Results (measured)
 
@@ -107,15 +107,15 @@ A code owner list answers "whose file is this?". Teamwork Graph answers the ques
 
 ## How it meets the technology requirement
 
-It is a Forge app (manifest with 6 module types: issue panel, action, rovo:agent, rovo:mcp, web trigger, function) that integrates with **Jira** (issue panel, issue properties, comments, issue creation and links) and **Rovo** (agent, actions, `rovo:mcp`). ShakeFix existed before as a GitLab hackathon entry and a Relate graph-database entry. It was **rebuilt on Forge after 27 Oct 2026**: the Jira product, the Rovo agent, the MCP server, the chunked victim hunt and the web trigger are all new.
+It is a Forge app (manifest with 9 module types: issue panel, project page, dashboard gadget, admin page, action, rovo:agent, rovo:mcp, web trigger, function) that integrates with **Jira** (issue panel, triage project page, dashboard gadget, issue properties, comments, issue creation and links) and **Rovo** (agent, actions, `rovo:mcp`). ShakeFix existed before as a GitLab hackathon entry and a Relate graph-database entry. It was **rebuilt on Forge after 27 Oct 2026**: the Jira product, the Rovo agent, the MCP server, the chunked victim hunt and the web trigger are all new.
 
 ## Testing instructions for judges
 
 1. Install from the installation link on your Jira site.
-2. Open any issue in any project → **ShakeFix** panel → **Attach demo bug: cart** (or **order confirmation** for the second bug: Q01–Q03, 290 victims).
-3. **Fix scope** tab: 7 files and 2 guard tests.
-4. **Gate a patch**: pick P07 (BLOCK), P03 (HOLD), P01 (ALLOW).
-5. **Silent victims**: wait about 30–60 s → 1,450 → **Create a task**.
+2. In any project's sidebar open **ShakeFix triage** → **Load the 3 demo bugs** (one click: the patient-portal dose bug and two shop bugs, each with its shake). The queue ranks them worst first.
+3. Open the top one (the medication list). On a new issue Jira shows app panels after one click: **View app actions** (the apps button next to the title) → **ShakeFix**. Then **Fix scope**: 2 files.
+4. **Gate a patch**: pick R03 (BLOCK), R02 (HOLD), R01 (ALLOW).
+5. **Silent victims**: about 30 s → 554 patients → **Create a task**. Back on **ShakeFix triage**, the row now shows the notice task. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
 6. Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
 7. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>`.
 

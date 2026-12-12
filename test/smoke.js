@@ -283,6 +283,37 @@ await ok("demo bug 3 (patient portal, second app): own code graph, R03 BLOCK, R0
   assert.doesNotMatch(v.sampleNotice, /charged/);
 });
 
+await ok("triage page: load 3 demo bugs in one click, ranked worst first by a fixed rule; dashboard gadget totals", async () => {
+  world.projects.TRI = { key: "TRI", issueTypes: [{ name: "Bug" }, { name: "Task" }] };
+  const asProject = (payload = {}) => ({ payload, context: { extension: { project: { key: "TRI" } } } });
+  const empty = await R.getTriage(asProject());
+  assert.equal(empty.rows.length, 0);
+  // an older demo shake without demoBug (cart) is already "the cart bug": loading must not duplicate it
+  world.issues["TRI-OLD"] = { key: "TRI-OLD", fields: { summary: "old", project: { key: "TRI" } } };
+  world.props["TRI-OLD|shakefix-shake"] = { shakeId: "TRI-OLD", route: "/cart", said: "old cart shake" }; // no demoBug field
+  const made = await R.loadDemoBugs(asProject());
+  assert.equal(made.made.length, 2, "cart already exists (TRI-OLD)");
+  delete world.props["TRI-OLD|shakefix-shake"]; delete world.issues["TRI-OLD"];
+  made.made.push(...(await R.loadDemoBugs(asProject())).made);
+  assert.equal(made.made.length, 3);
+  assert.equal((await R.loadDemoBugs(asProject())).made.length, 0, "loading again creates nothing");
+  const keyOf = id => made.made.find(k => world.props[`${k}|shakefix-shake`]?.demoBug === id);
+  await R.gatePatch(asPanel(keyOf("cart"), { patchId: "P01" }));
+  await drainHunt(keyOf("cart"));
+  await R.gatePatch(asPanel(keyOf("pharmacy"), { patchId: "R02" }));
+  const t = await R.getTriage(asProject());
+  assert.deepEqual(t.rows.map(r => r.severity), ["critical", "high", "high"]);
+  assert.equal(t.rows[0].key, keyOf("pharmacy"));
+  assert.equal(t.rows[0].next.step, "approve", "the HOLD waits on a person");
+  assert.equal(t.rows[1].key, keyOf("cart"), "the shop bug with people not yet told ranks above the unchecked one");
+  assert.equal(t.rows[1].untold, 1450);
+  assert.equal(t.totals.untold, 1450);
+  assert.equal(t.totals.waiting, 1);
+  const g = await R.getGadget({ context: {} });
+  assert.ok(g.totals.untold >= 1450 && g.top.length > 0);
+  await assert.rejects(R.getTriage({ context: { extension: {} } }), /from a Jira project/);
+});
+
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
   assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/SHOP") || u === "/rest/api/3/issue" || u.includes("/properties/")));

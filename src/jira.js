@@ -91,8 +91,8 @@ export async function issueTypes(projectKey, as = "user") {
 }
 
 // Search issues with JQL (enhanced search endpoint), as the user.
-export async function searchIssues(jql, fields = ["summary", "description"], maxResults = 100, as = "user") {
-  const r = await jira(as, route`/rest/api/3/search/jql`, { method: "POST", body: JSON.stringify({ jql, fields, maxResults }) });
+export async function searchIssues(jql, fields = ["summary", "description"], maxResults = 100, as = "user", properties = undefined) {
+  const r = await jira(as, route`/rest/api/3/search/jql`, { method: "POST", body: JSON.stringify({ jql, fields, maxResults, ...(properties ? { properties } : {}) }) });
   return r?.issues ?? [];
 }
 

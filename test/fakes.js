@@ -45,7 +45,12 @@ function handle(as, url, init = {}) {
     return json(200, { issues });
   }
   if (url === "/rest/api/3/search/jql") {
-    const issues = Object.values(world.issues).filter(i => !(i.fields.labels ?? []).includes("shakefix-notice")).map(i => ({ key: i.key, fields: i.fields }));
+    const proj = (body?.jql ?? "").match(/project = ([A-Z0-9_]+)/)?.[1];
+    const issues = Object.values(world.issues)
+      .filter(i => !(i.fields.labels ?? []).includes("shakefix-notice"))
+      .filter(i => !proj || i.fields.project?.key === proj)
+      .map(i => ({ key: i.key, fields: { status: { name: "To Do", statusCategory: { key: "new" } }, created: "2026-12-12", ...i.fields },
+        ...(body.properties ? { properties: Object.fromEntries(body.properties.filter(p => `${i.key}|${p}` in world.props).map(p => [p, world.props[`${i.key}|${p}`]])) } : {}) }));
     return json(200, { issues });
   }
   if (url === "/rest/api/3/issueLink") { world.links.push(body); return json(201, null); }

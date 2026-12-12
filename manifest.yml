@@ -16,6 +16,25 @@ modules:
       render: native
       title: ShakeFix settings
 
+  jira:projectPage:
+    - key: shakefix-triage
+      resource: triage
+      resolver:
+        function: resolver
+      render: native
+      title: ShakeFix triage
+      icon: resource:icons;shakefix.svg
+
+  jira:dashboardGadget:
+    - key: shakefix-gadget
+      resource: gadget
+      resolver:
+        function: resolver
+      render: native
+      title: "ShakeFix: who still needs telling"
+      description: People who silently hit a bug and are not yet told, and AI fixes waiting on a person.
+      thumbnail: https://raw.githubusercontent.com/spacenos-cto/shakefix-jira/main/resources/icons/shakefix.svg
+
   rovo:agent:
     - key: shakefix-agent
       name: ShakeFix
@@ -121,6 +140,10 @@ resources:
     path: src/frontend/index.jsx
   - key: settings
     path: src/frontend/settings.jsx
+  - key: triage
+    path: src/frontend/triage.jsx
+  - key: gadget
+    path: src/frontend/gadget.jsx
   - key: agent-prompt
     path: resources/agent
   - key: icons

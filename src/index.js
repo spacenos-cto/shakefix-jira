@@ -17,6 +17,8 @@ import {
   store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText,
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
+import { triage } from "./triage.js";
+import { SHAKE_PROP } from "./jira.js";
 import * as apiNs from "@forge/api";
 import { timingSafeEqual, randomBytes } from "node:crypto";
 import { saveCodeMap, loadCodeMap, getCodeMapMeta, listCodeMaps, screensAndComponents, uploadKey } from "./codemap.js";
@@ -286,6 +288,54 @@ resolver.define("confirmAndRecord", async req => {
   ));
   await store.setGate(issueKey, { ...gate, confirmedBy: accountId ?? null, confirmedAt: Date.now() });
   return { ok: true };
+});
+
+// ---- Triage queue (project page) and dashboard gadget ----
+// Every issue in scope that carries a shake, ranked by a fixed rule (src/triage.js). Read as the user.
+async function triageFor(jql) {
+  const issues = await searchIssues(jql, ["summary", "status", "created"], 100, "user", [SHAKE_PROP]);
+  return triage(issues, async key => {
+    const [gate, victims] = await Promise.all([store.getGate(key), store.getVictims(key)]);
+    if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(key, victims);
+    return { gate, victims };
+  });
+}
+const projectKeyFrom = req => {
+  const k = String(req.context?.extension?.project?.key ?? "").toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]+$/.test(k)) throw new Error("Open this page from a Jira project.");
+  return k;
+};
+
+resolver.define("getTriage", async req => {
+  const project = projectKeyFrom(req);
+  return { project, ...(await triageFor(`project = ${project} ORDER BY created DESC`)) };
+});
+
+// The dashboard gadget: the whole site, most recently updated bugs.
+resolver.define("getGadget", async () => {
+  const t = await triageFor("updated >= -180d ORDER BY updated DESC");
+  return { totals: t.totals, top: t.rows.filter(r => !r.done).slice(0, 5) };
+});
+
+// One click for a judge or a new team: create the 3 demo bugs in this project, each with its demo shake.
+resolver.define("loadDemoBugs", async req => {
+  const project = projectKeyFrom(req);
+  const existing = await searchIssues(`project = ${project} ORDER BY created DESC`, ["summary"], 100, "user", [SHAKE_PROP]);
+  // A demo shake made before demoBug was stored counts as the bug it replays (svc.bugOf defaults to cart).
+  const have = new Set(existing.map(i => i.properties?.[SHAKE_PROP]).filter(sh => sh && !sh.codeMap).map(sh => svc.bugOf(sh).id));
+  const types = await issueTypes(project);
+  const type = types.includes("Bug") ? "Bug" : types.includes("Task") ? "Task" : types[0];
+  const made = [];
+  for (const b of svc.bugs()) {
+    if (have.has(b.id)) continue;
+    const created = await createIssue({
+      project: { key: project }, issuetype: { name: type }, summary: b.said.replace(/^“|”$/g, ""),
+      description: adf.doc(adf.p(`Demo bug from ShakeFix (${b.title}). The app's code is real (open source); the user's words, sessions and people are simulated.`)),
+    });
+    await setShake(created.key, svc.demoShake(created.key, b.id));
+    made.push(created.key);
+  }
+  return { made, skipped: [...have] };
 });
 
 resolver.define("attachDemoShake", async req => {
