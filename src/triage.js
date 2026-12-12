@@ -7,9 +7,9 @@ import * as svc from "./shakefix/service.js";
 // Severity rules, as data. First match wins. Demo bugs match by their replay rule; a team's own bug
 // (reported against its uploaded code map) matches by the screen route.
 export const SEVERITY_RULES = [
-  { level: "critical", why: "Wrong medication dose shown to patients", rule: "roundDose", route: /medic|dose|prescri|pharm/i },
-  { level: "high", why: "Wrong amount of money shown", rule: ["ceil", "dropCents"], route: /cart|checkout|order|price|pay|bill/i },
-  { level: "medium", why: "Wrong information on a screen", rule: null, route: /.*/ },
+  { level: "critical", chip: "a wrong dose", why: "Wrong medication dose shown to patients", rule: "roundDose", route: /medic|dose|prescri|pharm/i },
+  { level: "high", chip: "a wrong amount", why: "Wrong amount of money shown", rule: ["ceil", "dropCents"], route: /cart|checkout|order|price|pay|bill/i },
+  { level: "medium", chip: "other wrong info", why: "Wrong information on a screen", rule: null, route: /.*/ },
 ];
 const WEIGHT = { critical: 3, high: 2, medium: 1 };
 
@@ -74,7 +74,7 @@ export async function triage(issues, load) {
       blocked: open.filter(r => r.verdict === "BLOCK").length,
       critical: open.filter(r => r.severity === "critical").length,
     },
-    rules: SEVERITY_RULES.map(r => ({ level: r.level, why: r.why })),
+    rules: SEVERITY_RULES.map(r => ({ level: r.level, why: r.why, chip: r.chip })),
     ranking: "Severity, then people not yet told, then fixes waiting on a person, then oldest first.",
   };
 }

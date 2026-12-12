@@ -245,7 +245,37 @@ function Header({ state }) {
 }
 
 // ---------- tab 2: gate ----------
-function GateTab({ patches, gate, onGated }) {
+// One gate decision as a readable rule: "If the fix edits [fn] in [file], [reason] -> VERDICT".
+// The words come from the Cypher gate's own reason, so the card cannot say more than the graph decided.
+const ruleCard = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", backgroundColor: "elevation.surface.raised" });
+function RuleCard({ f, route }) {
+  const also = f.why.startsWith("on the path, but also drawn on ") ? f.why.replace("on the path, but also drawn on ", "").split(", ") : null;
+  const isNew = f.why === "new regression test";
+  const isGuard = f.why.startsWith("edits an existing test");
+  return (
+    <Box xcss={ruleCard}>
+      <Stack space="space.075">
+        <Text size="small" color="color.text.subtlest">GATE RULE · {f.verdict === "ALLOW" ? "MAY EDIT" : f.verdict === "HOLD" ? "A PERSON APPROVES" : "DO NOT SHIP"}</Text>
+        <Inline space="space.075" alignBlock="center" shouldWrap>
+          <Text weight="bold">If</Text><Text>the fix {isNew ? "adds" : "edits"}</Text>
+          {!isNew && f.fn && !f.fn.startsWith("(") && <><Tag text={`${f.fn}()`} color="blueLight" /><Text>in</Text></>}
+          <Code>{short(f.file)}</Code>
+          <Text>,</Text>
+          {isNew && <Text>a new regression test</Text>}
+          {isGuard && <Text>an existing test that guards this screen</Text>}
+          {also && <><Text>it is also drawn on</Text>{also.map(r => <Tag key={r} text={r} color="yellowLight" />)}</>}
+          {f.why === "on the path, drawn only on this screen" && <><Text>it is drawn only on</Text><Tag text={route} color="greenLight" /></>}
+          {f.why === "not on the path from the screen the user saw" && <><Text>it is not on the path from</Text><Tag text={route} color="redLight" /></>}
+          <Text weight="bold">→</Text>
+          <Verdict v={f.verdict} />
+        </Inline>
+        {f.via?.length > 0 && <Text size="small" color="color.text.subtlest">Path: {f.via.map(short).join(" → ")}</Text>}
+      </Stack>
+    </Box>
+  );
+}
+
+function GateTab({ patches, gate, route, onGated }) {
   const [patchId, setPatchId] = useState(null);
   const [diff, setDiff] = useState("");
   const [busy, setBusy] = useState(false);
@@ -282,18 +312,9 @@ function GateTab({ patches, gate, onGated }) {
               {gate.by === "agent" && <Lozenge appearance="new">checked by an agent (Rovo or MCP)</Lozenge>}
               {gate.note && <Text>{gate.note}</Text>}
             </Inline>
-            <DynamicTable
-              head={{ cells: [{ key: "f", content: "File" }, { key: "fn", content: "Function" }, { key: "v", content: "Verdict" }, { key: "w", content: "Why" }] }}
-              rows={gate.files.map((f, i) => ({
-                key: `g${i}`,
-                cells: [
-                  { key: "f", content: <Code>{short(f.file)}</Code> },
-                  { key: "fn", content: <Text>{f.fn}</Text> },
-                  { key: "v", content: <Verdict v={f.verdict} /> },
-                  { key: "w", content: <Text>{f.why}{f.via?.length ? ` · path: ${f.via.map(short).join(" → ")}` : ""}</Text> },
-                ],
-              }))}
-            />
+            <Stack space="space.100">
+              {gate.files.map((f, i) => <RuleCard key={`g${i}`} f={f} route={route} />)}
+            </Stack>
             {gate.verdict === "HOLD" && <SectionMessage appearance="warning" title="A person must approve this"><Text>HOLD is never treated as approved, by the app or by the Rovo agent.</Text></SectionMessage>}
             {gate.verdict === "BLOCK" && <SectionMessage appearance="error" title="Do not ship"><Text>Remove the BLOCK rows and check again.</Text></SectionMessage>}
           </Stack>
@@ -547,7 +568,7 @@ function App() {
           <Tab>Proof</Tab>
         </TabList>
         <TabPanel><Box paddingBlock="space.150"><ScopeTab scope={state.scope} /></Box></TabPanel>
-        <TabPanel><Box paddingBlock="space.150"><GateTab patches={state.patches} gate={state.gate} onGated={load} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><GateTab patches={state.patches} gate={state.gate} route={state.shake.route} onGated={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><VictimsTab state={state} onRefresh={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><WhoTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><ProofTab state={state} /></Box></TabPanel>

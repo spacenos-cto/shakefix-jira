@@ -2,7 +2,7 @@
 // rule (severity, then people not yet told, then fixes waiting on a person), with the numbers a lead needs.
 import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState, Frame,
+  Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState, Frame, Tag,
 } from "@forge/react";
 import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
@@ -10,6 +10,7 @@ import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
 const fmt = n => Number(n ?? 0).toLocaleString("en-US");
 const tile = xcss({ padding: "space.150", backgroundColor: "color.background.neutral", borderRadius: "border.radius", minWidth: "160px" });
 const hot = xcss({ padding: "space.150", backgroundColor: "color.background.danger", borderRadius: "border.radius", minWidth: "160px" });
+const ruleCard = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", minWidth: "260px" });
 const SEV = { critical: "removed", high: "moved", medium: "default" };
 const VERDICT = { ALLOW: "success", HOLD: "moved", BLOCK: "removed" };
 const NEXT = { tell: "removed", approve: "moved", rework: "removed", gate: "new", victims: "inprogress", running: "inprogress", failed: "removed", done: "success" };
@@ -90,7 +91,23 @@ function App() {
       {error && <SectionMessage appearance="error" title="Something went wrong"><Text>{error}</Text></SectionMessage>}
 
       <Stack space="space.050">
-        <Text size="small" color="color.text.subtlest">Ranking: {t.ranking} Severity rules: {t.rules.map(r => `${r.level} = ${r.why.toLowerCase()}`).join("; ")}. A fixed rule, not an AI.</Text>
+        <Heading size="small">How the queue is ranked (a fixed rule, not an AI)</Heading>
+        <Inline space="space.100" shouldWrap>
+          {t.rules.map(r => (
+            <Box key={r.level} xcss={ruleCard}>
+              <Stack space="space.050">
+                <Text size="small" color="color.text.subtlest">SEVERITY RULE</Text>
+                <Inline space="space.075" alignBlock="center" shouldWrap>
+                  <Text weight="bold">If</Text><Text>the bug shows</Text><Tag text={r.chip} color={r.level === "critical" ? "redLight" : r.level === "high" ? "yellowLight" : "greyLight"} />
+                  <Text weight="bold">→</Text><Lozenge appearance={SEV[r.level]} isBold>{r.level}</Lozenge>
+                </Inline>
+              </Stack>
+            </Box>
+          ))}
+        </Inline>
+        <Inline space="space.075" alignBlock="center" shouldWrap>
+          <Text weight="bold">Then</Text><Text>rank by</Text><Tag text="severity" /><Text>→</Text><Tag text="people not yet told" /><Text>→</Text><Tag text="fixes waiting on a person" /><Text>→</Text><Tag text="oldest first" />
+        </Inline>
         {rows.length > 0 && <ButtonGroup><Button appearance="subtle" onClick={load}>Refresh</Button><Button appearance="subtle" onClick={loadDemo} isDisabled={busy}>Load the demo bugs</Button></ButtonGroup>}
       </Stack>
     </Stack>
