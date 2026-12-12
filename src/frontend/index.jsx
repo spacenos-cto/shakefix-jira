@@ -279,6 +279,7 @@ function GateTab({ patches, gate, onGated }) {
               <Heading size="small">Verdict</Heading>
               <Verdict v={gate.verdict} />
               {gate.patchId && <Lozenge>{gate.patchId}</Lozenge>}
+              {gate.by === "agent" && <Lozenge appearance="new">checked by an agent (Rovo or MCP)</Lozenge>}
               {gate.note && <Text>{gate.note}</Text>}
             </Inline>
             <DynamicTable
@@ -470,7 +471,9 @@ function WinBack({ total }) {
         />
         <SectionMessage appearance="information" title="Draft message (never sent by the app)"><Text>{w.email.split("\n\n").slice(1).join(" ")}</Text></SectionMessage>
         <ButtonGroup><Button appearance="primary" onClick={make} isDisabled={busy || !!done}>{done ? `Win-back task ${done} created` : `Create a task to win back ${fmt(w.gone)} ${w.audience}`}</Button></ButtonGroup>
-        <Text size="small" color="color.text.subtlest">Demo: return activity is simulated (fixed seed, the same {Math.round((w.rates.uninstalled + w.rates.left) * 100)}% leave rate for every user), so this does not claim the bug made anyone leave. In your app it comes from your analytics: last seen per user and uninstall events.</Text>
+        {w.simulated
+          ? <Text size="small" color="color.text.subtlest">Demo: return activity is simulated (fixed seed, the same {Math.round((w.rates.uninstalled + w.rates.left) * 100)}% leave rate for every user), so this does not claim the bug made anyone leave. Send your own from analytics after the fix ships: node cli/activity.mjs (Apps → ShakeFix settings).</Text>
+          : <Text size="small" color="color.text.subtlest">From your analytics: {fmt(w.source.users)} users uploaded{w.source.since ? `, seen since ${w.source.since}` : ""}. {w.unknown ? `${fmt(w.unknown)} affected people were not in the upload and are not counted.` : ""}</Text>}
         <Problem error={error} />
       </Stack>
     </Box>

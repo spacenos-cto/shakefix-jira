@@ -162,6 +162,9 @@ await ok("Rovo/MCP check_patch on a diff with no regression test says HOLD", asy
   const r = await app.checkPatch({ issueKey: key, diff: svc.samplePatch("P02").diff });
   assert.equal(r.verdict, "HOLD");
   assert.match(r.whatToDo, /person/);
+  const saved = (await R.getState(asPanel(key))).gate;
+  assert.equal(saved.by, "agent", "the panel shows the verdict came from an agent");
+  assert.equal(saved.patchId, "P02", "an agent using a sample patch is labelled with its id");
 });
 
 await ok("Rovo/MCP check_patch rejects text that is not a diff", async () => {
@@ -343,11 +346,26 @@ await ok("win back: of the 554 patients, who has not come back since the fix, on
   assert.equal((await R.createWinBackTask(asPanel("MED-1"))).key, t.key, "never a second win-back task");
   const w = await R.getWroteIn(asPanel("MED-1"));
   assert.equal(w.matches.length, 0, "the win-back task lists users but is not a support request");
+  // real data: the team uploads who has been seen since the fix; nothing simulated, unknown people not counted
+  world.projects.MED = { key: "MED", issueTypes: [{ name: "Task" }] };
+  const { key: upKey } = await R.createUploadKey({ context: { moduleKey: "shakefix-settings" } });
+  const send = (k, body) => app.shakeIntake({ method: "POST", queryParameters: { project: ["MED"], action: ["activity"] }, headers: { "x-shakefix-key": [k] }, body: JSON.stringify(body) });
+  const victims = (await R.getVictims(asPanel("MED-1", { offset: 0 }))).victims;
+  assert.equal((await send("sfk_wrong", { users: [] })).statusCode, 401);
+  assert.equal((await send(upKey, { users: [{ user: "jane@example.com", seenSinceFix: false }] })).statusCode, 500, "emails are refused");
+  const users = victims.slice(0, 10).map((v, i) => ({ user: v.user, seenSinceFix: i >= 4, uninstalled: i === 0, lastSeen: "2026-12-13 15:09" }));
+  assert.equal((await send(upKey, { since: "2026-12-14 16:29", users })).statusCode, 201);
+  const real = await R.getWinBack(asPanel("MED-1"));
+  assert.equal(real.simulated, false);
+  assert.equal(real.gone, 4);
+  assert.equal(real.uninstalled, 1);
+  assert.equal(real.unknown, 554 - 10);
+  assert.equal(real.source.users, 10);
 });
 
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
-  assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/SHOP") || u === "/rest/api/3/issue" || u.includes("/properties/")));
+  assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/") || u === "/rest/api/3/issue" || u.includes("/properties/")));
 });
 
 console.log(`\n${n} smoke checks passed.`);

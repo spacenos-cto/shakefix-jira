@@ -26,9 +26,19 @@ const fmtH = h => `day ${Math.floor(h / 24) + 1} ${String(Math.floor(h % 24)).pa
 
 // victims: unpacked rows { session, user, build, firstSeen (seconds since the demo's start), productName, shown, right }
 // fixedAtH: when the fix shipped; anyone seen after it has used the fixed app already.
-export function winBack(victims, { fixedAtH, rx = false } = {}) {
+// activity: optional uploaded data { meta, map: user -> { seenSinceFix, uninstalled, lastSeen } } (src/activity.js).
+// With it, nothing is simulated; people the upload does not mention are counted as "unknown", never as gone.
+export function winBack(victims, { fixedAtH, rx = false, activity = null } = {}) {
   const gone = [];
+  let unknown = 0;
   for (const v of victims) {
+    if (activity) {
+      const a = activity.map.get(v.user);
+      if (!a) { unknown++; continue; }
+      if (a.seenSinceFix && !a.uninstalled) continue;
+      gone.push({ user: v.user, session: v.session, saw: `${v.productName}: ${v.shown} (right: ${v.right})`, lastSeen: a.lastSeen || "before the fix", uninstalled: a.uninstalled ? "yes" : null });
+      continue;
+    }
     const a = simulatedActivity(v.user, v.firstSeen / 3600);
     if (a.returned && a.lastSeenH > fixedAtH) continue;
     gone.push({ user: v.user, session: v.session, saw: `${v.productName}: ${v.shown} (right: ${v.right})`,
@@ -37,7 +47,8 @@ export function winBack(victims, { fixedAtH, rx = false } = {}) {
   const uninstalled = gone.filter(g => g.uninstalled).length;
   return {
     total: victims.length, gone: gone.length, uninstalled, stopped: gone.length - uninstalled, rows: gone,
-    rates: RATES, simulated: true,
+    rates: RATES, simulated: !activity, unknown,
+    source: activity ? { users: activity.meta.users, since: activity.meta.since, uploadedAt: activity.meta.uploadedAt } : null,
     email: rx
       ? "Subject: Your medication list now shows your exact dose\n\nA display error in the patient portal showed some doses rounded (for example 2.5 mg as 3 mg). It is fixed: every dose now shows exactly as prescribed. Your prescription was never changed. If the wrong number worried you or made you stop using the portal, you can sign in again any time, and your care team is happy to answer questions."
       : "Subject: We fixed the price shown in your cart\n\nFor a day our cart showed some totals one dollar high. You were always charged the right price, and the cart now shows it correctly. Thank you for shopping with us; your cart is where you left it.",

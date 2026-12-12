@@ -20,6 +20,7 @@ import { teamworkContext } from "./twg.js";
 import { triage } from "./triage.js";
 import { buildMap } from "./map.js";
 import { winBack } from "./winback.js";
+import { saveActivity, loadActivity } from "./activity.js";
 import { SHAKE_PROP } from "./jira.js";
 import * as apiNs from "@forge/api";
 import { timingSafeEqual, randomBytes } from "node:crypto";
@@ -128,10 +129,10 @@ async function requireShake(issueKey, as = "user") {
   return { ...shake, shakeId: issueKey };
 }
 
-async function runGate(issueKey, diff, { patchId = null, as = "user" } = {}) {
+async function runGate(issueKey, diff, { patchId = null, as = "user", by = "panel" } = {}) {
   const shake = await requireShake(issueKey, as);
   const r = svc.checkPatch(shake, diff, await mapOf(shake));
-  const saved = { ...r, patchId, at: Date.now() };
+  const saved = { ...r, patchId, by, at: Date.now() };
   await store.setGate(issueKey, saved);
   // The fix tells us which function was broken: start the silent-victim hunt in the background.
   // Only an ALLOW starts it on its own; a HOLD waits for a person (the "Find silent victims" button).
@@ -344,7 +345,8 @@ async function winBackFor(issueKey) {
   const builds = (svc.demo.packs[bug.pack] ?? svc.demo.packs.shop).builds;
   const fixedAtH = builds.find(b => b.id === bug.fixedIn)?.deployedAt ?? Infinity;
   const rx = bug.pack === "pharmacy";
-  const wb = winBack(v.rows.map(unpackVictim), { fixedAtH, rx });
+  const activity = await loadActivity(projectOf(issueKey));
+  const wb = winBack(v.rows.map(unpackVictim), { fixedAtH, rx, activity });
   return { status: "done", ...wb, audience: rx ? "patients" : "customers", fixedIn: bug.fixedIn, winBackKey: v.winBackKey ?? null };
 }
 
@@ -512,7 +514,10 @@ export async function getFixScope(payload) {
 export async function checkPatch(payload) {
   try {
     const issueKey = keyFromAction(payload);
-    const r = await runGate(issueKey, String(payload?.diff ?? ""));
+    const diff = String(payload?.diff ?? "");
+    // A diff identical to one of the labelled sample patches is reported under its id, so people can see the agent used a sample.
+    const sample = svc.demo.patches.find(p => p.diff.trim() === diff.trim()) ?? null;
+    const r = await runGate(issueKey, diff, { patchId: sample?.id ?? null, by: "agent" });
     return {
       issueKey,
       verdict: r.verdict,
@@ -598,7 +603,8 @@ export async function shakeIntake(request) {
     if ((request.method ?? "POST").toUpperCase() !== "POST") return reply(405, { error: "POST a shake payload" });
     const projectKey = String(request.queryParameters?.project?.[0] ?? "").toUpperCase();
     if (!/^[A-Z][A-Z0-9_]+$/.test(projectKey)) return reply(400, { error: "Add ?project=KEY to the URL" });
-    if (request.queryParameters?.action?.[0] === "codemap") {
+    const action = request.queryParameters?.action?.[0];
+    if (action === "codemap" || action === "activity") {
       // CI upload of the team's code map (cli/upload.mjs). Needs the key from ShakeFix settings.
       const given = String(request.headers?.["x-shakefix-key"]?.[0] ?? request.headers?.["X-ShakeFix-Key"]?.[0] ?? "");
       const want = String((await uploadKey.get()) ?? "");
@@ -606,6 +612,10 @@ export async function shakeIntake(request) {
       if (!ok) return reply(401, { error: "Wrong or missing X-ShakeFix-Key (create one in Apps → ShakeFix settings)" });
       await issueTypes(projectKey, "app"); // 404 if the project does not exist
       const body = JSON.parse(request.body || "{}");
+      if (action === "activity") {
+        const meta = await saveActivity(projectKey, body);
+        return reply(201, { project: projectKey, users: meta.users, since: meta.since });
+      }
       const meta = await saveCodeMap(projectKey, body);
       return reply(201, { project: projectKey, version: meta.version, screens: meta.screens, files: meta.files, tests: meta.tests });
     }
