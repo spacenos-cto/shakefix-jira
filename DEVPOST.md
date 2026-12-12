@@ -28,7 +28,7 @@ ShakeFix for Jira turns one shaken bug report into three answers. Graph queries 
 5. **Who to call, and who already wrote in.** Each file in scope and each other screen gets its owner (from ShakeFix settings). Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
 6. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
 
-It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**, a **`rovo:mcp` server** that Claude Code or Cursor call before they edit and before they finish, and a **Bitbucket merge check** (a second small Forge app) that runs the same gate on every pull request.
+It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**, a **`rovo:mcp` server** that Claude Code or Cursor call before they edit and before they finish, and a **Bitbucket merge check** (a second small Forge app) that runs the same gate on every pull request (live on a real PR: BLOCK with a drive-by edit, ALLOW once it was removed).
 
 ## How we built it
 

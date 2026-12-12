@@ -54,7 +54,7 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 | `action` ×3 | `get-fix-scope`, `check-patch`, `find-silent-victims` |
 | `rovo:agent` | The ShakeFix agent (prompt in `resources/agent/prompt.txt`): explains, never decides; drafts customer notices for a person to review (`draft-customer-notice`) |
 | `jira:adminPage` | ShakeFix settings: code owners |
-| **Second app: `bitbucket:mergeCheck`** ([bitbucket/](bitbucket/)) | The same gate on every Bitbucket pull request: ALLOW passes, HOLD/BLOCK fail with the reason and the code path (16 offline tests). Separate app because one Forge app cannot span a Jira site and a Bitbucket workspace. |
+| **Second app: `bitbucket:mergeCheck`** ([bitbucket/](bitbucket/)) | The same gate on every Bitbucket pull request: ALLOW passes, HOLD/BLOCK fail with the reason and the code path (16 offline tests; live on a real PR: BLOCK, then ALLOW, [evidence](evidence/bitbucket-pr-12dec/README.md)). Separate app because one Forge app cannot span a Jira site and a Bitbucket workspace. |
 | `rovo:mcp` | The same three actions as MCP tools for Claude Code, Cursor and other coding agents |
 | Resumable resolver calls + `@forge/kvs` | The silent-victim hunt runs in chunks of 1,000 sessions, each well inside Forge's 25 s call limit; progress is saved, and the panel, the agent and MCP can all resume it (measured on Forge: 19.3 s of graph work over a few calls) |
 | `webtrigger` | Shake intake: a phone report becomes a Jira bug |

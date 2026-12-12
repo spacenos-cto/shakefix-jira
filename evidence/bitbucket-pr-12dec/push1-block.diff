@@ -1,0 +1,68 @@
+diff --git a/src/frontend/components/CartItems/CartItem.tsx b/src/frontend/components/CartItems/CartItem.tsx
+index 0eb54e0..3110980 100644
+--- a/src/frontend/components/CartItems/CartItem.tsx
++++ b/src/frontend/components/CartItems/CartItem.tsx
+@@ -22,7 +22,7 @@ const CartItem = ({
+ }: IProps) => {
+   const totalNanos = Number(priceUsd.nanos) * quantity;
+   const linePrice = {
+-    units: Number(priceUsd.units) * quantity + Math.ceil(totalNanos / 1_000_000_000),
++    units: Number(priceUsd.units) * quantity + Math.floor(totalNanos / 1_000_000_000),
+     nanos: totalNanos % 1_000_000_000,
+     currencyCode: priceUsd.currencyCode,
+   };
+diff --git a/src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx b/src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx
+index 0e3b174..8c1d5df 100644
+--- a/src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx
++++ b/src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx
+@@ -10,7 +10,7 @@ import { CypressFields } from '../../utils/enums/CypressFields';
+ const CurrencySwitcher = () => {
+   const { currencyCodeList, setSelectedCurrency, selectedCurrency } = useCurrency();
+ 
+-  const currencySymbol = useMemo(() => getSymbolFromCurrency(selectedCurrency), [selectedCurrency]);
++  const currencySymbol = useMemo(() => getSymbolFromCurrency(selectedCurrency) ?? selectedCurrency, [selectedCurrency]);
+ 
+   return (
+     <S.CurrencySwitcher>
+diff --git a/src/frontend/cypress/e2e/CartLinePrice.cy.ts b/src/frontend/cypress/e2e/CartLinePrice.cy.ts
+new file mode 100644
+index 0000000..50a2d1b
+--- /dev/null
++++ b/src/frontend/cypress/e2e/CartLinePrice.cy.ts
+@@ -0,0 +1,36 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++// Regression test for KAN-1: a cart line total was rounded UP to the next
++// whole unit (e.g. $349.95 x1 showed as $350.95).
++
++import { getElementByField } from '../../utils/Cypress';
++import { CypressFields } from '../../utils/enums/CypressFields';
++
++const toCents = (text: string) => Math.round(parseFloat(text.replace(/[^0-9.]/g, '')) * 100);
++
++describe('Cart line price (KAN-1)', () => {
++  beforeEach(() => {
++    cy.intercept('POST', '/api/cart*').as('addToCart');
++    cy.intercept('GET', '/api/cart*').as('getCart');
++    cy.visit('/');
++  });
++
++  it('shows a line total equal to unit price x quantity, without rounding up', () => {
++    getElementByField(CypressFields.ProductCard).first().click();
++    getElementByField(CypressFields.ProductAddToCart).click();
++
++    cy.wait('@addToCart');
++    cy.wait('@getCart', { timeout: 10000 });
++    cy.location('href').should('match', /\/cart$/);
++
++    // Each cart row renders two prices: unit price, then line total.
++    getElementByField(CypressFields.ProductPrice).then($prices => {
++      const unitCents = toCents($prices.eq(0).text());
++      const lineCents = toCents($prices.eq(1).text());
++      expect(lineCents, 'line total for quantity 1').to.equal(unitCents);
++    });
++  });
++});
++
++export {};
