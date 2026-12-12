@@ -41,13 +41,14 @@ function handle(as, url, init = {}) {
   if (url === "/rest/api/3/search/jql" && /linkedIssues\(/.test(body?.jql ?? "")) {
     const k = body.jql.match(/linkedIssues\(([^)]+)\)/)[1];
     const linked = world.links.flatMap(l => [l.inwardIssue?.key, l.outwardIssue?.key].includes(k) ? [l.inwardIssue?.key, l.outwardIssue?.key] : []).filter(x => x && x !== k);
-    const issues = linked.map(x => world.issues[x]).filter(i => i && (i.fields.labels ?? []).includes("shakefix-notice")).map(i => ({ key: i.key, fields: i.fields }));
+    const want = body.jql.match(/labels = ([a-z-]+)/)?.[1] ?? "shakefix-notice";
+    const issues = linked.map(x => world.issues[x]).filter(i => i && (i.fields.labels ?? []).includes(want)).map(i => ({ key: i.key, fields: i.fields }));
     return json(200, { issues });
   }
   if (url === "/rest/api/3/search/jql") {
     const proj = (body?.jql ?? "").match(/project = ([A-Z0-9_]+)/)?.[1];
     const issues = Object.values(world.issues)
-      .filter(i => !(i.fields.labels ?? []).includes("shakefix-notice"))
+      .filter(i => !(i.fields.labels ?? []).some(l => l === "shakefix-notice" || l === "shakefix-winback"))
       .filter(i => !proj || i.fields.project?.key === proj)
       .map(i => ({ key: i.key, fields: { status: { name: "To Do", statusCategory: { key: "new" } }, created: "2026-12-12", ...i.fields },
         ...(body.properties ? { properties: Object.fromEntries(body.properties.filter(p => `${i.key}|${p}` in world.props).map(p => [p, world.props[`${i.key}|${p}`]])) } : {}) }));

@@ -327,6 +327,24 @@ await ok("triage page: load 3 demo bugs in one click, ranked worst first by a fi
   await assert.rejects(R.getMap(asProject({ key: "OTHER-1" })), /not in TRI/);
 });
 
+await ok("win back: of the 554 patients, who has not come back since the fix, one task to invite them back, not counted as 'wrote in'", async () => {
+  const wb = await R.getWinBack(asPanel("MED-1"));
+  assert.equal(wb.status, "done");
+  assert.equal(wb.total, 554);
+  assert.ok(wb.gone > 0 && wb.gone < 554 * 0.3, `plausible leavers: ${wb.gone}`);
+  assert.equal(wb.gone, wb.uninstalled + wb.stopped);
+  assert.ok(wb.rows.every(r => /^day [1-9]\d? \d\d:\d\d$/.test(r.lastSeen)), `last seen in demo days: ${wb.rows[0].lastSeen}`);
+  assert.equal(wb.gone, (await R.getWinBack(asPanel("MED-1"))).gone, "deterministic");
+  assert.match(wb.email, /exactly as prescribed/);
+  assert.doesNotMatch(wb.email, /charged/);
+  const t = await R.createWinBackTask(asPanel("MED-1"));
+  assert.ok(t.key && !t.existing);
+  assert.ok(world.issues[t.key].fields.labels.includes("shakefix-winback"));
+  assert.equal((await R.createWinBackTask(asPanel("MED-1"))).key, t.key, "never a second win-back task");
+  const w = await R.getWroteIn(asPanel("MED-1"));
+  assert.equal(w.matches.length, 0, "the win-back task lists users but is not a support request");
+});
+
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
   assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/SHOP") || u === "/rest/api/3/issue" || u.includes("/properties/")));

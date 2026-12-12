@@ -106,9 +106,13 @@ The gate exists *for* AI coding agents, so the MCP server is the product's front
 
 ## Install for judges
 
-Use the installation link on the Devpost page → install on your Jira site → in any project open **ShakeFix triage** (project sidebar) → **Load the 3 demo bugs** → open the top one → **View app actions** (next to the title) → **ShakeFix** → follow the panel's tabs. Or open any issue and attach a demo shake from its panel.
+Use the installation link on the Devpost page → install on your Jira site → in any project open **ShakeFix Triage** (project sidebar) → **Load the 3 demo bugs** → open the top one → **View app actions** (next to the title) → **ShakeFix** → follow the panel's tabs. Or open any issue and attach a demo shake from its panel.
 
-**Triage and dashboard, inside Jira.** The **ShakeFix triage** project page lists every reported bug worst first by a fixed rule (severity: wrong medication dose > wrong money > other; then people not yet told; then fixes waiting on a person), with open bugs, people not yet told, fixes waiting on a person and blocked fixes on top. The **ShakeFix: who still needs telling** dashboard gadget shows the same numbers on any Jira dashboard. Ranking rules are data in [src/triage.js](src/triage.js); smoke check 29.
+**Triage and dashboard, inside Jira.** The **ShakeFix Triage** project page lists every reported bug worst first by a fixed rule (severity: wrong medication dose > wrong money > other; then people not yet told; then fixes waiting on a person), with open bugs, people not yet told, fixes waiting on a person and blocked fixes on top. The **ShakeFix: who still needs telling** dashboard gadget shows the same numbers on any Jira dashboard. Ranking rules are data in [src/triage.js](src/triage.js); smoke check 29.
+
+**Win them back.** Under the silent victims, ShakeFix lists the affected people who have not come back since the fix shipped, and who uninstalled, with a draft "we fixed it" message and one click to make a Jira task for whoever sends it. In the demo, return activity is simulated at the same rates for everyone ([MISSES.md](MISSES.md)); smoke check 30.
+
+**Ask ShakeFix.** Buttons on the issue panel and on each triage row open Rovo chat beside the page with the ShakeFix agent and the question for that bug's next step ("Why is this fix on HOLD?", "Who else saw it?").
 
 **Blast radius map.** Under the queue, a map draws the bug's part of the code graph: the screen the user saw, the render path a fix may edit (ALLOW), shared files that need a person (HOLD) with the other screens they draw, and any file the last fix edited off the path (BLOCK). Click **Map** on any row. It is a UI Kit `Frame` running a small SVG renderer ([src/map-ui/main.js](src/map-ui/main.js), built with `npm run build:map`); the boxes and lines come from [src/map.js](src/map.js), i.e. the same Relate answers as the panel. For Rovo and MCP see [DEPLOY.md](DEPLOY.md) §3. About two minutes.
 

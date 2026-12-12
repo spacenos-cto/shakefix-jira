@@ -112,10 +112,10 @@ It is a Forge app (manifest with 9 module types and a UI Kit Frame (the blast ra
 ## Testing instructions for judges
 
 1. Install from the installation link on your Jira site.
-2. In any project's sidebar open **ShakeFix triage** → **Load the 3 demo bugs** (one click: the patient-portal dose bug and two shop bugs, each with its shake). The queue ranks them worst first.
+2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs** (one click: the patient-portal dose bug and two shop bugs, each with its shake). The queue ranks them worst first.
 3. Open the top one (the medication list). On a new issue Jira shows app panels after one click: **View app actions** (the apps button next to the title) → **ShakeFix**. Then **Fix scope**: 2 files.
 4. **Gate a patch**: pick R03 (BLOCK), R02 (HOLD), R01 (ALLOW).
-5. **Silent victims**: about 30 s → 554 patients → **Create a task**. Back on **ShakeFix triage**, the row now shows the notice task. Click **Map** on the shop bug to see the blast radius map: the shared ProductPrice file (HOLD) and the 3 other screens it draws. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
+5. **Silent victims**: about 30 s → 554 patients → **Create a task**. Back on **ShakeFix Triage**, the row now shows the notice task. Click **Map** on the shop bug to see the blast radius map: the shared ProductPrice file (HOLD) and the 3 other screens it draws. Click **Ask** on any row: Rovo chat opens with the ShakeFix agent and the right question. In the patient-portal issue, under Silent victims, **Win them back** lists the patients who have not returned since the fix (simulated activity) and drafts the message. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
 6. Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
 7. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>`.
 

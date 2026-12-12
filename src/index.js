@@ -19,6 +19,7 @@ import {
 import { teamworkContext } from "./twg.js";
 import { triage } from "./triage.js";
 import { buildMap } from "./map.js";
+import { winBack } from "./winback.js";
 import { SHAKE_PROP } from "./jira.js";
 import * as apiNs from "@forge/api";
 import { timingSafeEqual, randomBytes } from "node:crypto";
@@ -54,7 +55,7 @@ async function wroteIn(issueKey, rows) {
   for (const r of rows) { ids.set(r[0], r); ids.set(r[1], r); }
   let issues = [];
   try {
-    issues = await searchIssues(`key != ${issueKey} AND (labels is EMPTY OR labels != shakefix-notice) AND created >= -90d ORDER BY created DESC`, ["summary", "description", "status"], 100);
+    issues = await searchIssues(`key != ${issueKey} AND (labels is EMPTY OR labels not in (shakefix-notice, shakefix-winback)) AND created >= -90d ORDER BY created DESC`, ["summary", "description", "status"], 100);
   } catch (e) {
     console.error(`support search failed: ${e.message}`);
     return { searched: 0, matches: [], error: e.message };
@@ -333,6 +334,51 @@ resolver.define("getMap", async req => {
   const [gate, victims] = await Promise.all([store.getGate(key), store.getVictims(key)]);
   const rx = !shake.codeMap && svc.bugOf(shake).pack === "pharmacy";
   return buildMap({ shake, scope: await scopeOf(shake), codegraph, gate, victims, audience: rx ? "patients" : "customers" });
+});
+
+// Win back: of the silent victims, who has not come back since the fix shipped (or uninstalled).
+async function winBackFor(issueKey) {
+  const v = await store.getVictims(issueKey);
+  if (v?.status !== "done") return { status: "not_ready" };
+  const bug = svc.bugOf(v.shake);
+  const builds = (svc.demo.packs[bug.pack] ?? svc.demo.packs.shop).builds;
+  const fixedAtH = builds.find(b => b.id === bug.fixedIn)?.deployedAt ?? Infinity;
+  const rx = bug.pack === "pharmacy";
+  const wb = winBack(v.rows.map(unpackVictim), { fixedAtH, rx });
+  return { status: "done", ...wb, audience: rx ? "patients" : "customers", fixedIn: bug.fixedIn, winBackKey: v.winBackKey ?? null };
+}
+
+resolver.define("getWinBack", async req => {
+  const r = await winBackFor(keyFrom(req));
+  return r.status === "done" ? { ...r, rows: r.rows.slice(0, 25) } : r;
+});
+
+resolver.define("createWinBackTask", async req => {
+  const issueKey = keyFrom(req);
+  const v = await store.getVictims(issueKey);
+  if (v?.status !== "done") throw new Error("Find the silent victims first.");
+  if (v.winBackKey) return { key: v.winBackKey, existing: true };
+  const [hit] = await searchIssues(`issue in linkedIssues(${issueKey}) AND labels = shakefix-winback`, ["summary"], 1);
+  if (hit) { await store.setVictims(issueKey, { ...v, winBackKey: hit.key }); return { key: hit.key, existing: true }; }
+  const wb = await winBackFor(issueKey);
+  const projectKey = (await getIssue(issueKey)).fields.project.key;
+  const types = await issueTypes(projectKey);
+  const created = await createIssue({
+    project: { key: projectKey }, issuetype: { name: types.includes("Task") ? "Task" : types[0] },
+    summary: `Win back ${wb.gone} ${wb.audience} who left after the ${issueKey} bug`,
+    labels: ["shakefix-winback"],
+    description: adf.doc(
+      adf.p(`Of the ${wb.total.toLocaleString("en-US")} ${wb.audience} who silently saw the bug in ${issueKey}, `, adf.b(`${wb.gone} have not come back since the fix (${wb.fixedIn})`), `: ${wb.uninstalled} uninstalled, ${wb.stopped} stopped visiting.`),
+      adf.h(3, "Draft message (review before sending; never sent by the app)"),
+      ...wb.email.split("\n\n").map(t => adf.p(t)),
+      adf.h(3, `First ${Math.min(50, wb.rows.length)} of ${wb.rows.length}`),
+      adf.table(["User", "Session", "What they saw", "Last seen", "Uninstalled"], wb.rows.slice(0, 50).map(r => [r.user, r.session, r.saw, r.lastSeen, r.uninstalled ?? "no"])),
+      adf.p("Demo: return activity is simulated with a fixed seed at the same rates for every user, so this list does not claim the bug made anyone leave. In your app it comes from your analytics (last seen per user, uninstall events)."),
+    ),
+  });
+  await linkIssues(issueKey, created.key);
+  await store.setVictims(issueKey, { ...v, winBackKey: created.key });
+  return { key: created.key, existing: false };
 });
 
 // One click for a judge or a new team: create the 3 demo bugs in this project, each with its demo shake.

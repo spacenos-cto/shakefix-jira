@@ -5,6 +5,7 @@ import ForgeReconciler, {
   Tag, TagGroup, ProgressTracker,
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
+import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
 
 const APPEARANCE = { ALLOW: "success", HOLD: "moved", BLOCK: "removed" };
 const short = f => f.replace("src/frontend/", "");
@@ -188,6 +189,16 @@ function Stat({ label, children }) {
     </Box>
   );
 }
+// Opens Rovo chat beside the issue with the ShakeFix agent and the question for this stage.
+function AskButton({ state, stage }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { rovoAvailable().then(setOn); }, []);
+  if (!on) return null;
+  const g = state.gate, v = state.victims;
+  const step = !g ? "gate" : g.verdict === "BLOCK" ? "rework" : g.verdict === "HOLD" ? "approve" : stage === 2 ? "victims" : stage === 3 ? "tell" : "done";
+  return <Button appearance="primary" onClick={() => askShakeFix(questionFor(state.issueKey, step))}>Ask ShakeFix</Button>;
+}
+
 function Header({ state }) {
   const s = state.shake, g = state.gate, v = state.victims;
   const victims = v?.status === "done" ? fmt(v.confirmed) : v?.status === "running" ? `${fmt(v.foundSoFar)}…` : "–";
@@ -201,7 +212,10 @@ function Header({ state }) {
           {g ? <Verdict v={g.verdict} /> : <Lozenge>no fix checked yet</Lozenge>}
           <Lozenge appearance={state.bug?.fixedIn ? "success" : "removed"}>{state.bug?.fixedIn ? `fixed in ${state.bug.fixedIn}` : "still live"}</Lozenge>
         </Inline>
-        <Text size="small" color="color.text.subtlest">No outbound calls · no LLM calls</Text>
+        <Inline space="space.100" alignBlock="center">
+          <AskButton state={state} stage={stage} />
+          <Text size="small" color="color.text.subtlest">No outbound calls · no LLM calls</Text>
+        </Inline>
       </Inline>
       <Box xcss={card}>
         <Stack space="space.075">
@@ -419,7 +433,47 @@ function VictimsTab({ state, onRefresh }) {
         <Button onClick={() => hunt(true)} isDisabled={busy}>Search again</Button>
       </ButtonGroup>
       <Problem error={error} />
+      <WinBack total={v.confirmed} />
     </Stack>
+  );
+}
+
+// Of the silent victims, who has not come back since the fix shipped, and who uninstalled: email them.
+function WinBack({ total }) {
+  const [w, setW] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [key, setKey] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => { invoke("getWinBack").then(setW).catch(e => setError(e.message)); }, [total]);
+  if (!w || w.status !== "done") return <Problem error={error} />;
+  const make = async () => {
+    setBusy(true); setError(null);
+    try { setKey((await invoke("createWinBackTask")).key); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  const done = key ?? w.winBackKey;
+  return (
+    <Box xcss={card}>
+      <Stack space="space.150">
+        <Inline space="space.100" alignBlock="center">
+          <Heading size="small">Win them back</Heading>
+          <Lozenge appearance="removed" isBold>{fmt(w.gone)} left</Lozenge>
+          <Lozenge appearance="moved">{fmt(w.uninstalled)} uninstalled</Lozenge>
+          <Lozenge>{fmt(w.stopped)} stopped visiting</Lozenge>
+        </Inline>
+        <Text>Of the {fmt(w.total)} {w.audience} who saw the bug, {fmt(w.gone)} have not been back since the fix ({w.fixedIn}). They never saw the fixed app: tell them it is fixed and invite them back.</Text>
+        <DynamicTable
+          head={{ cells: ["User", "What they saw", "Last seen", "Uninstalled"].map(c => ({ key: c, content: c })) }}
+          rows={w.rows.slice(0, 8).map(r => ({ key: r.session, cells: [
+            { key: "u", content: r.user }, { key: "s", content: r.saw }, { key: "l", content: r.lastSeen },
+            { key: "x", content: r.uninstalled ? <Lozenge appearance="moved">{r.uninstalled}</Lozenge> : <Text size="small">no</Text> },
+          ] }))}
+        />
+        <SectionMessage appearance="information" title="Draft message (never sent by the app)"><Text>{w.email.split("\n\n").slice(1).join(" ")}</Text></SectionMessage>
+        <ButtonGroup><Button appearance="primary" onClick={make} isDisabled={busy || !!done}>{done ? `Win-back task ${done} created` : `Create a task to win back ${fmt(w.gone)} ${w.audience}`}</Button></ButtonGroup>
+        <Text size="small" color="color.text.subtlest">Demo: return activity is simulated (fixed seed, the same {Math.round((w.rates.uninstalled + w.rates.left) * 100)}% leave rate for every user), so this does not claim the bug made anyone leave. In your app it comes from your analytics: last seen per user and uninstall events.</Text>
+        <Problem error={error} />
+      </Stack>
+    </Box>
   );
 }
 
