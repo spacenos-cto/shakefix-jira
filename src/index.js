@@ -434,10 +434,10 @@ async function weeklyReport(as = "app") {
   const day = new Date().toISOString().slice(0, 10);
   const created = await createIssue({
     project: { key: project }, issuetype: { name: types.includes("Task") ? "Task" : types[0] },
-    summary: `ShakeFix release risk, week of ${day}: ${t.totals.untold.toLocaleString("en-US")} people not yet told, ${t.totals.waiting} fixes waiting on a person`,
+    summary: `ShakeFix release risk, week of ${day}: ${t.totals.untold.toLocaleString("en-US")} ${t.totals.untold === 1 ? "person" : "people"} not yet told, ${t.totals.waiting} ${t.totals.waiting === 1 ? "fix" : "fixes"} waiting on a person`,
     labels: ["shakefix-report"],
     description: adf.doc(
-      adf.p(adf.b(`${t.totals.open} open reported bugs`), ` · ${t.totals.critical} critical · ${t.totals.untold.toLocaleString("en-US")} people saw a bug and are not yet told · ${t.totals.waiting} AI fixes waiting on a person · ${t.totals.blocked} blocked.`),
+      adf.p(adf.b(`${t.totals.open} open reported ${t.totals.open === 1 ? "bug" : "bugs"}`), ` · ${t.totals.critical} critical · ${t.totals.untold.toLocaleString("en-US")} ${t.totals.untold === 1 ? "person" : "people"} saw a bug and ${t.totals.untold === 1 ? "is" : "are"} not yet told · ${t.totals.waiting} AI ${t.totals.waiting === 1 ? "fix" : "fixes"} waiting on a person · ${t.totals.blocked} blocked.`),
       adf.h(3, "Worst first (ShakeFix Triage)"),
       adf.table(["#", "Bug", "Severity", "Fix gate", "Saw it, silent", "Next step"], open.slice(0, 20).map(r => [String(r.rank), `${r.key} ${r.summary}`.slice(0, 120), r.severity, r.verdict ?? "not checked", r.victims == null ? "–" : `${r.victims} ${r.audience}`, r.next.text])),
       adf.p("Ranking: severity (wrong dose > wrong money > other), then people not yet told, then fixes waiting on a person. A fixed rule, not an AI. Open ShakeFix Triage in any project for the live queue and the blast radius map."),
