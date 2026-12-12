@@ -7,7 +7,11 @@ import { Graph, initMs } from "./graph.js";
 import QUERIES from "../data/queries.js";
 import DEMO from "../data/demo-data.js";
 
-const core = createCore({ newGraph: () => new Graph(), queriesText: QUERIES, codegraph: DEMO.codegraph });
+// Two demo apps ("packs"): the OpenTelemetry Astronomy Shop and the Foo Medical patient portal. Each has its own
+// code graph, catalog (products or medications) and builds.
+const packOf = id => DEMO.packs[id] ?? DEMO.packs.shop;
+const packCores = Object.fromEntries(Object.entries(DEMO.packs).map(([id, p]) => [id, createCore({ newGraph: () => new Graph(), queriesText: QUERIES, codegraph: p.codegraph })]));
+const core = packCores.shop;
 const Q = core.Q;
 
 export const demo = DEMO;
@@ -36,14 +40,16 @@ const RULES = {
   ceil: l => { const tn = l.nanos * l.quantity; return { bad: money(l.units * l.quantity + Math.ceil(tn / 1e9), tn % 1e9), good: money(l.units * l.quantity + Math.floor(tn / 1e9), tn % 1e9) }; },
   // bug 2: CheckoutItem passes the line cost with nanos forced to 0
   dropCents: l => { const tn = l.nanos * l.quantity, units = l.units * l.quantity + Math.floor(tn / 1e9); return { bad: money(units, 0), good: money(units, tn % 1e9) }; },
+  // bug 3: DoseText rounds the dose (Math.round): 2.5 mg shows "3 mg", 0.125 mg shows "0 mg"
+  roundDose: l => { const v = l.units + l.nanos / 1e9; return { bad: `${Math.round(v)} mg`, good: `${Number(v.toFixed(4))} mg` }; },
 };
 
 // A team's own code map (uploaded from CI) gets its own core; the demo shop uses the built-in one.
-const coreFor = codegraph => (codegraph ? createCore({ newGraph: () => new Graph(), queriesText: QUERIES, codegraph }) : core);
+const coreFor = (codegraph, payload) => (codegraph ? createCore({ newGraph: () => new Graph(), queriesText: QUERIES, codegraph }) : packCores[bugOf(payload).pack] ?? core);
 
 function withShake(payload, fn, codegraph = null) {
   const t = Date.now();
-  const c = coreFor(codegraph);
+  const c = coreFor(codegraph, payload);
   const shake = c.openShake(payload);
   try {
     return { ...fn(shake, c), ms: Date.now() - t, engine: { name: "Relate (WASM) 1.5.0", initMs } };
@@ -92,12 +98,12 @@ export function checkFiles(payload, files) {
 // load.js#loadSessions, minus what the silent_victims / victim_lines statements never read: steps that showed
 // no product (silent_victims requires a SHOWED product) and the NEXT chain between steps.
 // The proof checks that the answers are identical (1,573 candidates, 1,450 confirmed).
-function loadRuntimeLean(g, sessions) {
+function loadRuntimeLean(g, sessions, pack) {
   for (const [label, prop] of [["Session", "id"], ["Step", "id"], ["Product", "id"], ["Build", "id"]]) {
     g.run(`CREATE INDEX ${label.toLowerCase()}_${prop} IF NOT EXISTS FOR (n:${label}) ON (n.${prop})`);
   }
-  g.run("UNWIND $rows AS x CREATE (:Product {id: x.id, name: x.name, units: x.units, nanos: x.nanos})", { rows: DEMO.catalog });
-  g.run("UNWIND $rows AS x CREATE (:Build {id: x.id, label: x.label, deployedAt: x.deployedAt})", { rows: DEMO.builds });
+  g.run("UNWIND $rows AS x CREATE (:Product {id: x.id, name: x.name, units: x.units, nanos: x.nanos})", { rows: pack.catalog });
+  g.run("UNWIND $rows AS x CREATE (:Build {id: x.id, label: x.label, deployedAt: x.deployedAt})", { rows: pack.builds });
   const chunk = 1000;
   for (let i = 0; i < sessions.length; i += chunk) {
     const part = sessions.slice(i, i + chunk).map(s => ({ ...s, steps: s.steps.filter(st => st.productId || st.lines?.length) }));
@@ -123,8 +129,9 @@ export function silentVictims(payload, { symbols, sessions, replay = true }) {
   const t0 = Date.now();
   const g = new Graph();
   try {
-    loadCodeGraph(g, DEMO.codegraph);
-    loadRuntimeLean(g, sessions);
+    const pack = packOf(bug.pack);
+    loadCodeGraph(g, pack.codegraph);
+    loadRuntimeLean(g, sessions, pack);
     g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'introduced'}]->(s)", { ids: symbols, b: bug.introducedIn });
     if (bug.fixedIn) g.run("UNWIND $ids AS id MATCH (b:Build {id: $b}), (s:Symbol {id: id}) CREATE (b)-[:CHANGED {change: 'fixed'}]->(s)", { ids: symbols, b: bug.fixedIn });
     const loadMs = Date.now() - t0;
@@ -143,7 +150,7 @@ export function silentVictims(payload, { symbols, sessions, replay = true }) {
       }
       confirmed = cand.filter(c => wrong.has(c.session)).map(c => ({ ...c, ...wrong.get(c.session) }));
     }
-    const names = Object.fromEntries(DEMO.catalog.map(p => [p.id, p.name]));
+    const names = Object.fromEntries(pack.catalog.map(p => [p.id, p.name]));
     // Ruled out, and why: every searched session lands in exactly one bucket.
     const exp = g.run(Q.exposure_by_window, { symbol: symbols[0] });
     const drewIn = exp.find(r => r.inWindow === true)?.sessions ?? 0, drewOut = exp.find(r => r.inWindow === false)?.sessions ?? 0;
@@ -165,7 +172,7 @@ export function silentVictims(payload, { symbols, sessions, replay = true }) {
       sessionsSearched: sessions.length,
       ms: { load: loadMs, query: queryMs, total: Date.now() - t0 },
       engine: { name: "Relate (WASM) 1.5.0", statements: g.statements },
-      note: "Sessions are simulated from the demo's own load-generator model (seed 20261211).",
+      note: bug.pack === "pharmacy" ? "Patients and sessions are simulated (seed 20261213); medications are real drugs at real strengths." : "Sessions are simulated from the demo's own load-generator model (seed 20261211).",
     };
   } finally {
     g.close();
@@ -175,7 +182,7 @@ export function silentVictims(payload, { symbols, sessions, replay = true }) {
 // The bad-build window in plain words: first build that carried the bug -> the build that fixed it (or "now").
 export function impactWindow(payload) {
   const bug = bugOf(payload);
-  const b = Object.fromEntries(DEMO.builds.map(x => [x.id, x]));
+  const b = Object.fromEntries(packOf(bug.pack).builds.map(x => [x.id, x]));
   const at = h => `day ${Math.floor(h / 24) + 1} ${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
   const intro = b[bug.introducedIn], fix = bug.fixedIn ? b[bug.fixedIn] : null;
   return { from: { build: intro.id, label: intro.label, at: at(intro.deployedAt) }, to: fix ? { build: fix.id, label: fix.label, at: at(fix.deployedAt) } : null };
@@ -184,6 +191,10 @@ export function impactWindow(payload) {
 // A notice a support team could send, in plain words (drafted, never sent by the app).
 export function noticeText(v, payload) {
   const where = bugOf(payload).screenWords;
+  if (bugOf(payload).rule === "roundDose") {
+    const day = Math.floor(v.firstSeen / 86400) + 1, hh = String(Math.floor((v.firstSeen % 86400) / 3600)).padStart(2, "0");
+    return `On day ${day} around ${hh}:00 the medication list in your patient portal showed ${v.productName} as ${v.shown}. Your prescribed dose is ${v.right}, and your prescription itself was never changed. Please keep taking ${v.right} as prescribed, and call your pharmacy or care team if you changed what you took. We have fixed the display.`;
+  }
   const day = Math.floor(v.firstSeen / 86400) + 1, hh = String(Math.floor((v.firstSeen % 86400) / 3600)).padStart(2, "0"), mm = String(Math.floor((v.firstSeen % 3600) / 60)).padStart(2, "0");
   return `On day ${day} ${hh}:${mm} your ${where} showed ${v.productName} x${v.quantity} at $${v.shown}. The right price is $${v.right}, and you were always charged the right amount. ${bugOf(payload).fixedIn ? "We've fixed the display." : "We're fixing the display now."}`;
 }

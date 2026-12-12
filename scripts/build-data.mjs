@@ -44,21 +44,30 @@ const demoData = {
 const bug2 = JSON.parse(fs.readFileSync(src("bug2.json"), "utf8"));
 demoData.bugs = {
   cart: {
-    id: "cart", title: "Cart line total rounds up to the next dollar", payload: { ...demo.payload, demoBug: "cart" },
+    id: "cart", pack: "shop", title: "Cart line total rounds up to the next dollar", payload: { ...demo.payload, demoBug: "cart" },
     introducedIn: "b2", fixedIn: "b3", rule: "ceil", screenWords: "cart", truthCount: demo.truthCount,
     patchIds: demo.patches.map(p => p.id),
   },
   checkout: {
-    id: bug2.id, title: bug2.title, payload: bug2.payload, introducedIn: bug2.introducedIn, fixedIn: bug2.fixedIn,
+    id: bug2.id, pack: "shop", title: bug2.title, payload: bug2.payload, introducedIn: bug2.introducedIn, fixedIn: bug2.fixedIn,
     rule: bug2.rule, screenWords: bug2.screenWords, truthCount: bug2.truthCount, patchIds: bug2.patches.map(p => p.id),
   },
 };
 demoData.patches.push(...bug2.patches.map(p => ({ id: p.id, title: p.title, expect: p.expect, diff: p.diff })));
+// Demo app 2: the Foo Medical patient portal (data-src/pharmacy.json, made by scripts/make-pharmacy.mjs).
+const rx = JSON.parse(fs.readFileSync(src("pharmacy.json"), "utf8"));
+demoData.bugs.pharmacy = { ...rx.bug, patchIds: rx.patches.map(p => p.id) };
+demoData.patches.push(...rx.patches.map(p => ({ id: p.id, title: p.title, expect: p.expect, diff: p.diff })));
+demoData.packs = {
+  shop: { app: demoData.app, codegraph: demoData.codegraph, catalog: demoData.catalog, builds: demoData.builds },
+  pharmacy: { app: rx.app, codegraph: rx.codegraph, catalog: rx.catalog, builds: rx.builds },
+};
 fs.mkdirSync(out(""), { recursive: true });
 fs.writeFileSync(out("demo-data.js"), header + "export default " + JSON.stringify(demoData) + ";\n");
 
 const sessions = demo.sessions.map(s => ({ id: s.id, user: s.user, startH: s.startH, endH: s.endH, build: s.build, steps: s.steps }));
 fs.writeFileSync(out("sessions.js"), header + "// SIMULATED sessions (see MISSES.md).\nexport default " + JSON.stringify(sessions) + ";\n");
+fs.writeFileSync(out("sessions-pharmacy.js"), header + "// SIMULATED patient sessions (see MISSES.md).\nexport default " + JSON.stringify(rx.sessions) + ";\n");
 
 fs.writeFileSync(out("queries.js"), header + "export default " + JSON.stringify(fs.readFileSync(src("shakefix.cypher"), "utf8")) + ";\n");
 

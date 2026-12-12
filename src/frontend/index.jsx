@@ -70,7 +70,7 @@ function Attach({ bugs, map, onDone }) {
           <Stack space="space.075">
             <Text weight="bold">{b.title}</Text>
             <Text>“{b.said}” · screen {b.route} · {b.fixedIn ? `fixed in build ${b.fixedIn}` : "still live"}</Text>
-            <Button appearance={b.id === "cart" ? "primary" : "default"} onClick={() => attach(b.id)} isDisabled={!!busy}>{busy === b.id ? "Attaching…" : `Attach demo bug: ${b.id === "cart" ? "cart" : "order confirmation"}`}</Button>
+            <Button appearance={b.id === "cart" ? "primary" : "default"} onClick={() => attach(b.id)} isDisabled={!!busy}>{busy === b.id ? "Attaching…" : `Attach demo bug: ${({ cart: "cart", checkout: "order confirmation", pharmacy: "patient portal dose" })[b.id] ?? b.id}`}</Button>
           </Stack>
         </Box>
       ))}
@@ -347,7 +347,8 @@ function VictimsTab({ state, onRefresh }) {
   }
 
   const B = state.baselines;
-  const screen = state.bug?.id === "checkout" ? "the order total" : "the cart line";
+  const rx = state.bug?.id === "pharmacy";
+  const screen = rx ? "the medication list" : state.bug?.id === "checkout" ? "the order total" : "the cart line";
   return (
     <Stack space="space.200">
       <Box xcss={card}>
@@ -368,8 +369,8 @@ function VictimsTab({ state, onRefresh }) {
             <DynamicTable
               head={{ cells: [{ key: "w", content: "Why" }, { key: "n", content: "Sessions" }] }}
               rows={[
-                ["Saw the wrong price (silent victims)", v.confirmed],
-                [`Drew ${screen}, but replaying the fix shows the right price (no cents to lose)`, v.ruledOut.replayShowedRightPrice],
+                [rx ? "Saw a wrong dose (silent victims)" : "Saw the wrong price (silent victims)", v.confirmed],
+                [rx ? `Drew ${screen}, but every dose was a whole number (rounding changes nothing)` : `Drew ${screen}, but replaying the fix shows the right price (no cents to lose)`, v.ruledOut.replayShowedRightPrice],
                 ["Reported it themselves (the shake)", v.ruledOut.reportedItThemselves],
                 [`Drew ${screen} on a build without the bug`, v.ruledOut.drewItOnABuildWithoutTheBug],
                 [`Never drew ${screen} with items`, v.ruledOut.neverDrewIt],
@@ -398,15 +399,15 @@ function VictimsTab({ state, onRefresh }) {
           <Text size="small" color="color.text.subtlest">Baselines from the measured proof run on the same {fmt(v.sessionsSearched)} sessions: log search finds everyone plus {fmt(B.logSearch.falseAlarms)} false alarms; matching the reporter misses {fmt(B.sameAsReporter.missed)}.</Text>
         </Stack>
       ) : (
-        <Text size="small" color="color.text.subtlest">True count {fmt(state.truthCount)}, counted without the graph by recomputing every order page on the bad build (npm run proof).</Text>
+        <Text size="small" color="color.text.subtlest">True count {fmt(state.truthCount)}, counted without the graph by recomputing every {rx ? "medication list" : "order page"} on the bad build (npm run proof).</Text>
       )}
       <WroteIn total={v.confirmed} />
       {v.sampleNotice && <SectionMessage appearance="information" title="Draft notice (never sent by the app)"><Text>{v.sampleNotice}</Text></SectionMessage>}
       <DynamicTable
-        head={{ cells: ["Session", "User", "Build", "Product", "Qty", "Shown", "Right"].map(c => ({ key: c, content: c })) }}
+        head={{ cells: ["Session", "User", "Build", rx ? "Medication" : "Product", "Qty", "Shown", rx ? "Prescribed" : "Right"].map(c => ({ key: c, content: c })) }}
         rows={v.victims.map(r => ({ key: r.session, cells: [
           { key: "s", content: r.session }, { key: "u", content: r.user }, { key: "b", content: r.build }, { key: "p", content: r.productName },
-          { key: "q", content: String(r.quantity) }, { key: "w", content: `$${r.shown}` }, { key: "r", content: `$${r.right}` },
+          { key: "q", content: String(r.quantity) }, { key: "w", content: rx ? r.shown : `$${r.shown}` }, { key: "r", content: rx ? r.right : `$${r.right}` },
         ] }))}
       />
       <Text size="small">Showing {v.victims.length} of {fmt(v.total)}. {v.note}</Text>
@@ -443,11 +444,11 @@ function ProofTab({ state }) {
       <SectionMessage appearance="information" title="No outbound calls, no LLM calls">
         <Text>Every verdict is a Cypher query run by Relate inside the Forge function. No outside service, no language model; the Rovo agent only explains.</Text>
       </SectionMessage>
-      <Text>Measured on a real open-source shop ({state.app.repo} {state.app.tag}, Apache-2.0) with two injected bugs on two screens. Run it yourself: <Code>npm run proof</Code> (no login, ~15 s).</Text>
+      <Text>Measured on a real open-source shop ({state.app.repo} {state.app.tag}, Apache-2.0) and on a real open-source patient portal (medplum/foomedical), with three injected bugs on three screens. Run it yourself: <Code>npm run proof</Code> (no login, ~15 s).</Text>
       <DynamicTable
         head={{ cells: [{ key: "c", content: "Claim" }, { key: "n", content: "Number" }] }}
         rows={[
-          ["Gate matches hand labels written before it ran", "15 / 15 patches (12 cart, 3 order page)"],
+          ["Gate matches hand labels written before it ran", "18 / 18 patches (12 cart, 3 order page, 3 patient portal)"],
           ["Harmful patches that pass their test and would ship without a gate", "4 (P03, P06, P07, P12) → 0 with ShakeFix"],
           ...(state.allBugs ?? []).map(b => [`Silent victims found / true count: ${b.title.toLowerCase()}`, `${fmt(b.truthCount)} / ${fmt(b.truthCount)}, 0 false alarms`]),
           ["Log search (no graph)", `${fmt(B.logSearch.found)} flagged, ${fmt(B.logSearch.falseAlarms)} false alarms`],

@@ -8,6 +8,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import * as svc from "../src/shakefix/service.js";
 import SESSIONS from "../src/data/sessions.js";
+import RX_SESSIONS from "../src/data/sessions-pharmacy.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const D = svc.demo;
@@ -93,6 +94,27 @@ check("Bug 2 silent victims = true count, 0 false alarms", vic2.confirmed === tr
 const ro2 = vic2.ruledOut, acc2 = vic2.confirmed + Object.values(ro2).reduce((a, b) => a + b, 0);
 check("Bug 2: every session accounted for", acc2 === SESSIONS.length, `${vic2.confirmed} + ${ro2.replayShowedRightPrice} + ${ro2.reportedItThemselves} + ${ro2.drewItOnABuildWithoutTheBug} + ${ro2.neverDrewIt} = ${acc2}`);
 const w2 = svc.impactWindow(pay2);
+
+// 6. Bug 3: a second app. The Foo Medical patient portal (medplum/foomedical, Apache-2.0), scanned by the same generic
+// scanner teams use (cli/scan.mjs). The medication list rounds the dose (2.5 mg shows "3 mg"). True count without the graph.
+const bug3 = D.bugs.pharmacy, rxPack = D.packs.pharmacy;
+const pay3 = svc.demoShake("RX-3", "pharmacy");
+const scope3 = svc.fixScope(pay3);
+check("Bug 3 (patient portal) scope: the medication list and the dose component only", scope3.scope.length === 2 && scope3.scope.some(s => s.file.endsWith("DoseText.tsx")),
+  scope3.scope.map(s => s.file.split("/").pop()).join(", "));
+const gate3 = D.patches.filter(p => bug3.patchIds.includes(p.id)).map(p => { const r = svc.checkPatch(pay3, p.diff); return { id: p.id, title: p.title, expect: p.expect, verdict: r.verdict, ms: r.ms, fixedSymbols: r.fixedSymbols, files: r.files }; });
+check("Bug 3 gate matches its 3 hand labels (ALLOW, HOLD, BLOCK)", gate3.every(r => r.verdict === r.expect), gate3.map(r => `${r.id} ${r.verdict}`).join(", "));
+const rxBuild = Object.fromEntries(rxPack.builds.map(b => [b.id, b.deployedAt]));
+const rxMed = Object.fromEntries(rxPack.catalog.map(m => [m.id, m]));
+const rxFrom = rxBuild[bug3.introducedIn], rxTo = rxBuild[bug3.fixedIn];
+const truth3 = RX_SESSIONS.filter(s => s.id !== pay3.session && rxBuild[s.build] >= rxFrom && rxBuild[s.build] < rxTo &&
+  s.steps.some(st => st.route === pay3.route && (st.lines ?? []).some(([id]) => rxMed[id].nanos !== 0))).length;
+check("Bug 3 true count (no graph) = the stored label", truth3 === bug3.truthCount, `${truth3}`);
+const vic3 = svc.silentVictims(pay3, { symbols: gate3.find(r => r.id === "R01").fixedSymbols, sessions: RX_SESSIONS });
+check("Bug 3 silent victims = true count, 0 false alarms", vic3.confirmed === truth3, `${vic3.confirmed} of ${truth3} (${vic3.candidates} candidates, ${vic3.droppedByReplay} dropped by replay)`);
+const ro3 = vic3.ruledOut, acc3 = vic3.confirmed + Object.values(ro3).reduce((a, b) => a + b, 0);
+check("Bug 3: every patient session accounted for", acc3 === RX_SESSIONS.length, `${vic3.confirmed} + ${ro3.replayShowedRightPrice} + ${ro3.reportedItThemselves} + ${ro3.drewItOnABuildWithoutTheBug} + ${ro3.neverDrewIt} = ${acc3}`);
+const doses = {}; for (const v of vic3.victims) doses[`${v.productName}: ${v.right} shown as ${v.shown}`] = (doses[`${v.productName}: ${v.right} shown as ${v.shown}`] ?? 0) + 1;
 
 const B = D.baselines;
 const ms = Date.now() - t0;
@@ -184,11 +206,36 @@ ${gate2.map(r => `| ${r.id} | ${r.title} | ${r.expect} | **${r.verdict}** | ${r.
 | Never drew the order page with items | ${ro2.neverDrewIt} |
 
 Sample notice: "${svc.noticeText(vic2.victims[0], pay2)}"
+
+## 6. Bug 3: a second app, a patient portal ([medplum/foomedical](https://github.com/medplum/foomedical) ${rxPack.app.tag}, Apache-2.0)
+
+Scanned by the same generic scanner a team runs in CI (\`cli/scan.mjs\`): ${rxPack.codegraph.nodes.Screen.length} screens from its React Router routes. Injected bug: the new \`DoseText\` component in the medication list rounds the dose (\`Math.round\`). ${RX_SESSIONS.length.toLocaleString("en-US")} **simulated** patient sessions; the medications are real drugs at real strengths.
+
+Shake: "${pay3.said}" (session ${pay3.session}, build ${pay3.build}).
+
+| Patch | What it does | Label | **ShakeFix gate** | Rows |
+|---|---|---|---|---|
+${gate3.map(r => `| ${r.id} | ${r.title} | ${r.expect} | **${r.verdict}** | ${r.files.map(f => `${f.verdict} ${f.file.split("/").pop()}`).join(", ")} |`).join("\n")}
+
+| | Patient sessions |
+|---|---|
+| **Saw a wrong dose (graph + replay)** | **${vic3.confirmed}** |
+| True count (no graph) | ${truth3} |
+| Drew the list, but every dose was whole (rounding changes nothing) | ${ro3.replayShowedRightPrice} |
+| Reported it themselves | ${ro3.reportedItThemselves} |
+| Drew the list on a build without the bug | ${ro3.drewItOnABuildWithoutTheBug} |
+| Never opened the medication list | ${ro3.neverDrewIt} |
+
+Wrong doses shown (first one per patient):
+
+${Object.entries(doses).sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k}: ${n}`).join("\n")}
+
+Sample notice: "${svc.noticeText(vic3.victims[0], pay3)}"
 `;
 
 fs.mkdirSync(path.join(root, "results"), { recursive: true });
 fs.writeFileSync(path.join(root, "PROOF.md"), md);
-fs.writeFileSync(path.join(root, "results", "proof.json"), JSON.stringify({ checks, scope, gate: gateRows, backtest: back, agentRun, victims: { ...vic, victims: vic.victims.slice(0, 50) }, bug2: { scope: scope2, gate: gate2, victims: { ...vic2, victims: vic2.victims.slice(0, 20) }, truth: truth2 }, ms }, null, 2));
+fs.writeFileSync(path.join(root, "results", "proof.json"), JSON.stringify({ checks, scope, gate: gateRows, backtest: back, agentRun, victims: { ...vic, victims: vic.victims.slice(0, 50) }, bug2: { scope: scope2, gate: gate2, victims: { ...vic2, victims: vic2.victims.slice(0, 20) }, truth: truth2 }, bug3: { scope: scope3, gate: gate3, victims: { ...vic3, victims: vic3.victims.slice(0, 20) }, truth: truth3, doses }, ms }, null, 2));
 const failed = checks.filter(c => !c.ok).length;
 console.log(`\n${checks.length - failed}/${checks.length} checks passed in ${(ms / 1000).toFixed(1)} s → PROOF.md`);
 process.exit(failed ? 1 : 0);

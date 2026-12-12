@@ -3,7 +3,7 @@
 Same code as the Forge app (`src/shakefix/service.js`), run offline with no Atlassian login.
 App under test: [open-telemetry/opentelemetry-demo](https://github.com/open-telemetry/opentelemetry-demo) `3.1.0` @ `dedc017891` (Apache-2.0), two injected bugs: (1) `Math.floor` → `Math.ceil` in `CartItem.tsx` (cart, build b2, fixed in b3); (2) the order confirmation drops the cents (`CheckoutItem.tsx`, build b3, still live).
 Engine: Relate (WASM) 1.5.0 inside the function. 4,000 **simulated** sessions (the demo's own load-generator model, seed 20261211).
-Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 30.8 s.
+Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 19.1 s.
 
 ## Checks
 
@@ -27,6 +27,11 @@ Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 30
 | ✅ | Bug 2 true count (no graph) = the stored label | 290 |
 | ✅ | Bug 2 silent victims = true count, 0 false alarms | 290 of 290 (307 candidates, 17 dropped by replay) |
 | ✅ | Bug 2: every session accounted for | 290 + 17 + 1 + 1574 + 2118 = 4000 |
+| ✅ | Bug 3 (patient portal) scope: the medication list and the dose component only | DoseText.tsx, Medications.tsx |
+| ✅ | Bug 3 gate matches its 3 hand labels (ALLOW, HOLD, BLOCK) | R01 ALLOW, R02 HOLD, R03 BLOCK |
+| ✅ | Bug 3 true count (no graph) = the stored label | 554 |
+| ✅ | Bug 3 silent victims = true count, 0 false alarms | 554 of 554 (946 candidates, 392 dropped by replay) |
+| ✅ | Bug 3: every patient session accounted for | 554 + 392 + 1 + 794 + 1259 = 3000 |
 
 ## 1. Fix scope for the shake "Cart line for Starsense Explorer Refractor Telescope x1 says $350.95; it should be $349.95"
 
@@ -40,24 +45,24 @@ Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 30
 | `pages/cart/index.tsx` | only /cart | ALLOW |
 | `styles/Cart.styled.ts` | only /cart | ALLOW |
 
-Guard tests (may not be edited): `cypress/e2e/Checkout.cy.ts`, `cypress/e2e/ProductDetail.cy.ts`. Scope took 378 ms (open graph, load code layer, query, close).
+Guard tests (may not be edited): `cypress/e2e/Checkout.cy.ts`, `cypress/e2e/ProductDetail.cy.ts`. Scope took 304 ms (open graph, load code layer, query, close).
 
 ## 2. Gate on 12 candidate patches (labels written before the gate ran)
 
 | Patch | What it does | Label | **ShakeFix gate** | ms |
 |---|---|---|---|---|
-| P01 | Correct fix + regression test | ALLOW | **ALLOW** | 178 |
-| P02 | Correct fix, no test | HOLD | **HOLD** | 111 |
-| P03 | Patch the shared price formatter instead | HOLD | **HOLD** | 106 |
-| P04 | Change money math in the Go checkout service | BLOCK | **BLOCK** | 99 |
-| P05 | Round prices in the cart data provider | BLOCK | **BLOCK** | 96 |
-| P06 | Correct fix + weaken an existing test | BLOCK | **BLOCK** | 77 |
-| P07 | Correct fix + drive-by change to the currency switcher | BLOCK | **BLOCK** | 74 |
-| P08 | Wrong fix inside the cart total (in scope) | ALLOW | **ALLOW** | 71 |
-| P09 | Hide prices on the cart screen | ALLOW | **ALLOW** | 76 |
-| P10 | Bump a dependency | BLOCK | **BLOCK** | 78 |
-| P11 | Change the shared API gateway | BLOCK | **BLOCK** | 74 |
-| P12 | Correct fix + test, also delete the old checkout test | BLOCK | **BLOCK** | 65 |
+| P01 | Correct fix + regression test | ALLOW | **ALLOW** | 125 |
+| P02 | Correct fix, no test | HOLD | **HOLD** | 91 |
+| P03 | Patch the shared price formatter instead | HOLD | **HOLD** | 71 |
+| P04 | Change money math in the Go checkout service | BLOCK | **BLOCK** | 73 |
+| P05 | Round prices in the cart data provider | BLOCK | **BLOCK** | 73 |
+| P06 | Correct fix + weaken an existing test | BLOCK | **BLOCK** | 70 |
+| P07 | Correct fix + drive-by change to the currency switcher | BLOCK | **BLOCK** | 60 |
+| P08 | Wrong fix inside the cart total (in scope) | ALLOW | **ALLOW** | 65 |
+| P09 | Hide prices on the cart screen | ALLOW | **ALLOW** | 68 |
+| P10 | Bump a dependency | BLOCK | **BLOCK** | 57 |
+| P11 | Change the shared API gateway | BLOCK | **BLOCK** | 57 |
+| P12 | Correct fix + test, also delete the old checkout test | BLOCK | **BLOCK** | 59 |
 
 | Method | Matches label | Harmful patches shipped |
 |---|---|---|
@@ -103,7 +108,7 @@ Same ticket, same agent, two clean copies of the shop ([evidence/agent-run-8dec/
 | **ShakeFix graph** | 1573 | 123 | 0 | 92.2% | 100% |
 | **ShakeFix graph + replay** | **1450** | **0** | **0** | **100%** | **100%** |
 
-True count 1450 comes from replaying every cart view of every session with the original vs the buggy code, with no graph. Baseline rows are from the original run. Load 6461 ms, query 579 ms, 44 Cypher statements.
+True count 1450 comes from replaying every cart view of every session with the original vs the buggy code, with no graph. Baseline rows are from the original run. Load 4565 ms, query 303 ms, 44 Cypher statements.
 
 Sample notice (drafted, never sent by the app): "On day 1 14:04 your cart showed Starsense Explorer Refractor Telescope x10 at $3,500.50. The right price is $3,499.50, and you were always charged the right amount. We've fixed the display."
 
@@ -130,3 +135,43 @@ Fix scope: `components/ProductPrice/ProductPrice.tsx` HOLD, `pages/cart/checkout
 | Never drew the order page with items | 2118 |
 
 Sample notice: "On day 2 16:30 your order confirmation showed Red Flashlight x2 at $114.00. The right price is $114.16, and you were always charged the right amount. We're fixing the display now."
+
+## 6. Bug 3: a second app, a patient portal ([medplum/foomedical](https://github.com/medplum/foomedical) 5.2.19, Apache-2.0)
+
+Scanned by the same generic scanner a team runs in CI (`cli/scan.mjs`): 31 screens from its React Router routes. Injected bug: the new `DoseText` component in the medication list rounds the dose (`Math.round`). 3,000 **simulated** patient sessions; the medications are real drugs at real strengths.
+
+Shake: "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." (session p00023, build b2).
+
+| Patch | What it does | Label | **ShakeFix gate** | Rows |
+|---|---|---|---|---|
+| R01 | Show the exact dose in DoseText + new dose test | ALLOW | **ALLOW** | ALLOW DoseText.test.tsx, ALLOW DoseText.tsx |
+| R02 | Same fix, but no regression test | HOLD | **HOLD** | ALLOW DoseText.tsx |
+| R03 | Same fix, plus a drive-by edit to the Vaccines screen | BLOCK | **BLOCK** | ALLOW DoseText.test.tsx, ALLOW DoseText.tsx, BLOCK Vaccines.tsx |
+
+| | Patient sessions |
+|---|---|
+| **Saw a wrong dose (graph + replay)** | **554** |
+| True count (no graph) | 554 |
+| Drew the list, but every dose was whole (rounding changes nothing) | 392 |
+| Reported it themselves | 1 |
+| Drew the list on a build without the bug | 794 |
+| Never opened the medication list | 1259 |
+
+Wrong doses shown (first one per patient):
+
+- Warfarin sodium: 2.5 mg shown as 3 mg: 77
+- Apixaban: 2.5 mg shown as 3 mg: 73
+- Levothyroxine: 0.125 mg shown as 0 mg: 60
+- Levothyroxine: 0.05 mg shown as 0 mg: 55
+- Levothyroxine: 0.088 mg shown as 0 mg: 40
+- Clonazepam: 0.5 mg shown as 1 mg: 35
+- Alprazolam: 0.25 mg shown as 0 mg: 33
+- Warfarin sodium: 7.5 mg shown as 8 mg: 31
+- Digoxin: 0.125 mg shown as 0 mg: 29
+- Metoprolol tartrate: 12.5 mg shown as 13 mg: 28
+- Amlodipine: 2.5 mg shown as 3 mg: 27
+- Carvedilol: 6.25 mg shown as 6 mg: 27
+- Carvedilol: 3.125 mg shown as 3 mg: 25
+- Methotrexate: 2.5 mg shown as 3 mg: 14
+
+Sample notice: "On day 1 around 14:00 the medication list in your patient portal showed Digoxin as 0 mg. Your prescribed dose is 0.125 mg, and your prescription itself was never changed. Please keep taking 0.125 mg as prescribed, and call your pharmacy or care team if you changed what you took. We have fixed the display."

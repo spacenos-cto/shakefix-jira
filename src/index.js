@@ -8,7 +8,10 @@ import * as ResolverModule from "@forge/resolver";
 // @forge/resolver is CommonJS; with "type": "module" the bundler hands us the module object, not its default export.
 const Resolver = ResolverModule.default?.default ?? ResolverModule.default ?? ResolverModule;
 import * as svc from "./shakefix/service.js";
-import SESSIONS from "./data/sessions.js";
+import SHOP_SESSIONS from "./data/sessions.js";
+import PHARMACY_SESSIONS from "./data/sessions-pharmacy.js";
+// Each demo app has its own (simulated) sessions.
+const sessionsFor = shake => (svc.bugOf(shake).pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS);
 import {
   issueKeyOrThrow, getIssue, getShake, setShake, addComment, createIssue, linkIssues, issueTypes,
   store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText,
@@ -57,7 +60,7 @@ async function wroteIn(issueKey, rows) {
   for (const i of issues) {
     const text = `${i.fields?.summary ?? ""} ${adfText(i.fields?.description)}`;
     if (text.includes("ShakeFix found")) continue; // a ShakeFix notice task (lists victims), not a customer request
-    const hit = [...new Set(text.match(/\b[su]\d{5}\b/g) ?? [])].map(id => ids.get(id)).filter(Boolean)[0];
+    const hit = [...new Set(text.match(/\b[psu]\d{5}\b/g) ?? [])].map(id => ids.get(id)).filter(Boolean)[0];
     if (hit) matches.push({ key: i.key, summary: i.fields.summary, session: hit[0], user: hit[1] });
   }
   return { searched: issues.length, matches };
@@ -83,6 +86,7 @@ async function advanceHunt(issueKey, budgetMs = BUDGET_MS) {
   const t0 = Date.now();
   const job = await store.getVictims(issueKey);
   if (job?.status !== "running") return job;
+  const SESSIONS = sessionsFor(job.shake);
   try {
     while (job.next < SESSIONS.length && Date.now() - t0 < budgetMs) {
       const part = SESSIONS.slice(job.next, job.next + CHUNK);
@@ -137,6 +141,7 @@ async function runGate(issueKey, diff, { patchId = null, as = "user" } = {}) {
 
 function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
   if (!v) return { status: "none" };
+  const SESSIONS = sessionsFor(v.shake);
   if (v.status !== "done") return { status: v.status, symbols: v.symbols, error: v.error ?? null, startedAt: v.startedAt, searched: v.next ?? 0, total: SESSIONS.length, foundSoFar: v.rows?.length ?? 0 };
   return {
     status: "done",
@@ -186,7 +191,7 @@ resolver.define("getState", async req => {
     baselines: BASELINES,
     allBugs: svc.bugs(),
     truthCount: svc.bugOf(payload).truthCount,
-    app: svc.demo.app,
+    app: payload.codeMap ? null : svc.demo.packs[svc.bugOf(payload).pack]?.app ?? svc.demo.app,
   };
 });
 
@@ -430,7 +435,8 @@ export async function findSilentVictims(payload) {
     const job = await advanceHunt(issueKey);
     if (job.status === "done") return findSilentVictims(payload);
     if (job.status === "failed") return { issueKey, status: "failed", error: job.error };
-    return { issueKey, status: "running", searched: job.next, total: SESSIONS.length, foundSoFar: job.rows.length, message: `Searched ${job.next} of ${SESSIONS.length} sessions so far. Ask again to continue.` };
+    const total = sessionsFor(job.shake).length;
+    return { issueKey, status: "running", searched: job.next, total, foundSoFar: job.rows.length, message: `Searched ${job.next} of ${total} sessions so far. Ask again to continue.` };
   } catch (e) {
     return { error: e.message };
   }
@@ -452,11 +458,13 @@ export async function draftNoticeFacts(payload) {
       audience: `${v.confirmed} customers who saw the wrong ${bug.screenWords} price and did not write in (${support.matches.length} already wrote in: ${support.matches.map(m => m.key).join(", ") || "none"})`,
       whatHappened: bug.id === "cart"
         ? "The cart showed each line $1.00 more than the real price for prices with cents. Checkout always charged the right amount."
-        : "The order confirmation showed each line total without its cents (e.g. $21.00 instead of $21.95). The card was always charged the right amount.",
+        : bug.id === "pharmacy"
+          ? "The patient portal's medication list rounded each dose to a whole number (warfarin 2.5 mg showed as 3 mg, levothyroxine 0.125 mg as 0 mg). Prescriptions themselves were never changed."
+          : "The order confirmation showed each line total without its cents (e.g. $21.00 instead of $21.95). The card was always charged the right amount.",
       impactWindow: svc.impactWindow(v.shake),
       productsAffected: byProduct,
       exampleNotice: svc.noticeText(rows[0], v.shake),
-      rules: "Write a short, plain apology draft for a person to review. Say the customer was charged the right amount. No discounts or promises. Mark it DRAFT. Never send it.",
+      rules: bug.id === "pharmacy" ? "Write a short, calm draft for a clinician to review. Say the prescription was never changed, tell the patient to keep taking the prescribed dose and to call their pharmacy or care team if they changed what they took. No other medical advice. Mark it DRAFT. Never send it." : "Write a short, plain apology draft for a person to review. Say the customer was charged the right amount. No discounts or promises. Mark it DRAFT. Never send it.",
       note: v.note,
     };
   } catch (e) {

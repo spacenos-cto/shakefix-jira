@@ -185,7 +185,7 @@ await ok("Rovo/MCP refuses a bad issue key and an issue without a shake", async 
 await ok("demo bug 2 (order confirmation): own scope, own patches, 290 victims, window open to now", async () => {
   world.issues["SHOP-98"] = { key: "SHOP-98", fields: { project: { key: "SHOP" } } };
   const empty = await R.getState(asPanel("SHOP-98"));
-  assert.deepEqual(empty.bugs.map(b => b.id), ["cart", "checkout"]);
+  assert.deepEqual(empty.bugs.map(b => b.id), ["cart", "checkout", "pharmacy"]);
   await R.attachDemoShake(asPanel("SHOP-98", { bug: "checkout" }));
   const s = await R.getState(asPanel("SHOP-98"));
   assert.equal(s.shake.route, "/cart/checkout/[orderId]");
@@ -258,6 +258,29 @@ await ok("connect your repo: key from settings, CI upload, manual report, scope 
   assert.equal(g.verdict, "ALLOW");
   assert.equal((await R.getVictims(asPanel("SHOP-95"))).status, "none", "no session data: no hunt");
   assert.equal((await app.getFixScope({ issueKey: "SHOP-95" })).allowedFiles.length, s.scope.scope.length);
+});
+
+await ok("demo bug 3 (patient portal, second app): own code graph, R03 BLOCK, R02 HOLD, R01 ALLOW, 554 patients, safe notice", async () => {
+  world.issues["MED-1"] = { key: "MED-1", fields: { project: { key: "MED" } } };
+  world.projects.MED = { key: "MED", issueTypes: [{ name: "Bug" }, { name: "Task" }] };
+  const empty = await R.getState(asPanel("MED-1"));
+  assert.ok(empty.bugs.some(b => b.id === "pharmacy"));
+  await R.attachDemoShake(asPanel("MED-1", { bug: "pharmacy" }));
+  const s = await R.getState(asPanel("MED-1"));
+  assert.equal(s.shake.route, "/health-record/medications");
+  assert.equal(s.app.repo, "medplum/foomedical");
+  assert.deepEqual(s.patches.map(p => p.id), ["R01", "R02", "R03"]);
+  assert.equal((await R.gatePatch(asPanel("MED-1", { patchId: "R03" }))).verdict, "BLOCK");
+  assert.equal((await R.gatePatch(asPanel("MED-1", { patchId: "R02" }))).verdict, "HOLD");
+  assert.equal((await R.getVictims(asPanel("MED-1"))).status, "none", "a HOLD starts no hunt");
+  assert.equal((await R.gatePatch(asPanel("MED-1", { patchId: "R01" }))).verdict, "ALLOW");
+  await drainHunt("MED-1");
+  const v = await R.getVictims(asPanel("MED-1"));
+  assert.equal(v.confirmed, 554);
+  assert.equal(v.sessionsSearched, 3000);
+  assert.ok(v.victims.every(r => /mg$/.test(r.shown) && /mg$/.test(r.right)));
+  assert.match(v.sampleNotice, /prescribed dose/);
+  assert.doesNotMatch(v.sampleNotice, /charged/);
 });
 
 await ok("panel and actions call Jira as the user; only intake uses the app identity", async () => {

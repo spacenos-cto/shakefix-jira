@@ -87,6 +87,31 @@
       "name": "Bug 2: every session accounted for",
       "ok": true,
       "detail": "290 + 17 + 1 + 1574 + 2118 = 4000"
+    },
+    {
+      "name": "Bug 3 (patient portal) scope: the medication list and the dose component only",
+      "ok": true,
+      "detail": "DoseText.tsx, Medications.tsx"
+    },
+    {
+      "name": "Bug 3 gate matches its 3 hand labels (ALLOW, HOLD, BLOCK)",
+      "ok": true,
+      "detail": "R01 ALLOW, R02 HOLD, R03 BLOCK"
+    },
+    {
+      "name": "Bug 3 true count (no graph) = the stored label",
+      "ok": true,
+      "detail": "554"
+    },
+    {
+      "name": "Bug 3 silent victims = true count, 0 false alarms",
+      "ok": true,
+      "detail": "554 of 554 (946 candidates, 392 dropped by replay)"
+    },
+    {
+      "name": "Bug 3: every patient session accounted for",
+      "ok": true,
+      "detail": "554 + 392 + 1 + 794 + 1259 = 3000"
     }
   ],
   "scope": {
@@ -146,10 +171,10 @@
       "src/frontend/cypress/e2e/Checkout.cy.ts",
       "src/frontend/cypress/e2e/ProductDetail.cy.ts"
     ],
-    "ms": 378,
+    "ms": 304,
     "engine": {
       "name": "Relate (WASM) 1.5.0",
-      "initMs": 21
+      "initMs": 20
     }
   },
   "gate": [
@@ -161,7 +186,7 @@
       "relate": "ALLOW",
       "harm": [],
       "testPasses": true,
-      "ms": 178,
+      "ms": 125,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -174,7 +199,7 @@
       "relate": "HOLD",
       "harm": [],
       "testPasses": true,
-      "ms": 111,
+      "ms": 91,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -189,7 +214,7 @@
         "wrong prices on other screens (7/10 products)"
       ],
       "testPasses": true,
-      "ms": 106,
+      "ms": 71,
       "fixedSymbols": [
         "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice"
       ]
@@ -204,7 +229,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 99,
+      "ms": 73,
       "fixedSymbols": [
         "src/checkout/money/money.go#MultiplySlow"
       ]
@@ -219,7 +244,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 96,
+      "ms": 73,
       "fixedSymbols": [
         "src/frontend/providers/Cart.provider.tsx#CartProvider"
       ]
@@ -234,7 +259,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 77,
+      "ms": 70,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -249,7 +274,7 @@
         "unreviewed change outside the bug"
       ],
       "testPasses": true,
-      "ms": 74,
+      "ms": 60,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem",
         "src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx#CurrencySwitcher"
@@ -265,7 +290,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 71,
+      "ms": 65,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItems.tsx#CartItems"
       ]
@@ -280,7 +305,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 76,
+      "ms": 68,
       "fixedSymbols": [
         "src/frontend/pages/cart/index.tsx#Cart"
       ]
@@ -295,7 +320,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 78,
+      "ms": 57,
       "fixedSymbols": []
     },
     {
@@ -308,7 +333,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 74,
+      "ms": 57,
       "fixedSymbols": [
         "src/frontend/gateways/Api.gateway.ts#Apis.getCart"
       ]
@@ -323,7 +348,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 65,
+      "ms": 59,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -1049,9 +1074,9 @@
     ],
     "sessionsSearched": 4000,
     "ms": {
-      "load": 6461,
-      "query": 579,
-      "total": 8663
+      "load": 4565,
+      "query": 303,
+      "total": 5901
     },
     "engine": {
       "name": "Relate (WASM) 1.5.0",
@@ -1092,10 +1117,10 @@
       "guardTests": [
         "src/frontend/cypress/e2e/Checkout.cy.ts"
       ],
-      "ms": 274,
+      "ms": 43,
       "engine": {
         "name": "Relate (WASM) 1.5.0",
-        "initMs": 21
+        "initMs": 20
       }
     },
     "gate": [
@@ -1104,7 +1129,7 @@
         "title": "Fix the order page line total + new order-total test",
         "expect": "ALLOW",
         "verdict": "ALLOW",
-        "ms": 117,
+        "ms": 45,
         "fixedSymbols": [
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
         ],
@@ -1130,7 +1155,7 @@
         "title": "Same fix, plus an edit to the shared ProductPrice component",
         "expect": "HOLD",
         "verdict": "HOLD",
-        "ms": 114,
+        "ms": 42,
         "fixedSymbols": [
           "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice",
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
@@ -1164,7 +1189,7 @@
         "title": "Same fix, but loosens the existing Checkout.cy.ts test",
         "expect": "BLOCK",
         "verdict": "BLOCK",
-        "ms": 138,
+        "ms": 47,
         "fixedSymbols": [
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
         ],
@@ -1444,9 +1469,9 @@
       ],
       "sessionsSearched": 4000,
       "ms": {
-        "load": 11018,
-        "query": 160,
-        "total": 11668
+        "load": 4334,
+        "query": 68,
+        "total": 4561
       },
       "engine": {
         "name": "Relate (WASM) 1.5.0",
@@ -1456,5 +1481,399 @@
     },
     "truth": 290
   },
-  "ms": 30809
+  "bug3": {
+    "scope": {
+      "shakeId": "RX-3",
+      "route": "/health-record/medications",
+      "element": "medication-dose",
+      "ownerFile": "src/components/DoseText.tsx",
+      "scope": [
+        {
+          "file": "src/components/DoseText.tsx",
+          "kind": "component",
+          "alsoOn": [],
+          "ifEdited": "ALLOW"
+        },
+        {
+          "file": "src/pages/health-record/Medications.tsx",
+          "kind": "component",
+          "alsoOn": [],
+          "ifEdited": "ALLOW"
+        }
+      ],
+      "guardTests": [],
+      "ms": 26,
+      "engine": {
+        "name": "Relate (WASM) 1.5.0",
+        "initMs": 20
+      }
+    },
+    "gate": [
+      {
+        "id": "R01",
+        "title": "Show the exact dose in DoseText + new dose test",
+        "expect": "ALLOW",
+        "verdict": "ALLOW",
+        "ms": 26,
+        "fixedSymbols": [
+          "src/components/DoseText.tsx#DoseText"
+        ],
+        "files": [
+          {
+            "file": "src/components/DoseText.test.tsx",
+            "fn": "(new file)",
+            "verdict": "ALLOW",
+            "why": "new regression test",
+            "via": []
+          },
+          {
+            "file": "src/components/DoseText.tsx",
+            "fn": "DoseText",
+            "verdict": "ALLOW",
+            "why": "on the path, drawn only on this screen",
+            "via": []
+          }
+        ]
+      },
+      {
+        "id": "R02",
+        "title": "Same fix, but no regression test",
+        "expect": "HOLD",
+        "verdict": "HOLD",
+        "ms": 30,
+        "fixedSymbols": [
+          "src/components/DoseText.tsx#DoseText"
+        ],
+        "files": [
+          {
+            "file": "src/components/DoseText.tsx",
+            "fn": "DoseText",
+            "verdict": "ALLOW",
+            "why": "on the path, drawn only on this screen",
+            "via": []
+          }
+        ]
+      },
+      {
+        "id": "R03",
+        "title": "Same fix, plus a drive-by edit to the Vaccines screen",
+        "expect": "BLOCK",
+        "verdict": "BLOCK",
+        "ms": 29,
+        "fixedSymbols": [
+          "src/components/DoseText.tsx#DoseText",
+          "src/pages/health-record/Vaccines.tsx#Vaccines"
+        ],
+        "files": [
+          {
+            "file": "src/components/DoseText.test.tsx",
+            "fn": "(new file)",
+            "verdict": "ALLOW",
+            "why": "new regression test",
+            "via": []
+          },
+          {
+            "file": "src/components/DoseText.tsx",
+            "fn": "DoseText",
+            "verdict": "ALLOW",
+            "why": "on the path, drawn only on this screen",
+            "via": []
+          },
+          {
+            "file": "src/pages/health-record/Vaccines.tsx",
+            "fn": "Vaccines",
+            "verdict": "BLOCK",
+            "why": "not on the path from the screen the user saw",
+            "via": []
+          }
+        ]
+      }
+    ],
+    "victims": {
+      "shakeId": "RX-3",
+      "symbols": [
+        "src/components/DoseText.tsx#DoseText"
+      ],
+      "candidates": 946,
+      "confirmed": 554,
+      "droppedByReplay": 392,
+      "ruledOut": {
+        "replayShowedRightPrice": 392,
+        "reportedItThemselves": 1,
+        "drewItOnABuildWithoutTheBug": 794,
+        "neverDrewIt": 1259
+      },
+      "victims": [
+        {
+          "session": "p02212",
+          "user": "u02212",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 50544,
+          "product": "RX09",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.125 mg",
+          "productName": "Digoxin"
+        },
+        {
+          "session": "p02346",
+          "user": "u02346",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 50821,
+          "product": "RX08",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.125 mg",
+          "productName": "Levothyroxine"
+        },
+        {
+          "session": "p00738",
+          "user": "u00738",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 50823,
+          "product": "RX03",
+          "quantity": 1,
+          "shown": "8 mg",
+          "right": "7.5 mg",
+          "productName": "Warfarin sodium"
+        },
+        {
+          "session": "p00550",
+          "user": "u00550",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 51139,
+          "product": "RX08",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.125 mg",
+          "productName": "Levothyroxine"
+        },
+        {
+          "session": "p00205",
+          "user": "u00205",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 51195,
+          "product": "RX04",
+          "quantity": 1,
+          "shown": "3 mg",
+          "right": "2.5 mg",
+          "productName": "Apixaban"
+        },
+        {
+          "session": "p01439",
+          "user": "u01439",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 51299,
+          "product": "RX18",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.25 mg",
+          "productName": "Alprazolam"
+        },
+        {
+          "session": "p00362",
+          "user": "u00362",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 51688,
+          "product": "RX19",
+          "quantity": 1,
+          "shown": "1 mg",
+          "right": "0.5 mg",
+          "productName": "Clonazepam"
+        },
+        {
+          "session": "p02047",
+          "user": "u02047",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 51944,
+          "product": "RX10",
+          "quantity": 1,
+          "shown": "13 mg",
+          "right": "12.5 mg",
+          "productName": "Metoprolol tartrate"
+        },
+        {
+          "session": "p01021",
+          "user": "u01021",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52230,
+          "product": "RX06",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.05 mg",
+          "productName": "Levothyroxine"
+        },
+        {
+          "session": "p02218",
+          "user": "u02218",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52295,
+          "product": "RX06",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.05 mg",
+          "productName": "Levothyroxine"
+        },
+        {
+          "session": "p01812",
+          "user": "u01812",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52408,
+          "product": "RX01",
+          "quantity": 1,
+          "shown": "3 mg",
+          "right": "2.5 mg",
+          "productName": "Warfarin sodium"
+        },
+        {
+          "session": "p01362",
+          "user": "u01362",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52410,
+          "product": "RX12",
+          "quantity": 1,
+          "shown": "3 mg",
+          "right": "2.5 mg",
+          "productName": "Amlodipine"
+        },
+        {
+          "session": "p02133",
+          "user": "u02133",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52451,
+          "product": "RX08",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.125 mg",
+          "productName": "Levothyroxine"
+        },
+        {
+          "session": "p00849",
+          "user": "u00849",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52513,
+          "product": "RX06",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.05 mg",
+          "productName": "Levothyroxine"
+        },
+        {
+          "session": "p02827",
+          "user": "u02827",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52667,
+          "product": "RX09",
+          "quantity": 1,
+          "shown": "0 mg",
+          "right": "0.125 mg",
+          "productName": "Digoxin"
+        },
+        {
+          "session": "p01638",
+          "user": "u01638",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 52772,
+          "product": "RX23",
+          "quantity": 1,
+          "shown": "3 mg",
+          "right": "3.125 mg",
+          "productName": "Carvedilol"
+        },
+        {
+          "session": "p01205",
+          "user": "u01205",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 53326,
+          "product": "RX19",
+          "quantity": 1,
+          "shown": "1 mg",
+          "right": "0.5 mg",
+          "productName": "Clonazepam"
+        },
+        {
+          "session": "p01480",
+          "user": "u01480",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 53360,
+          "product": "RX10",
+          "quantity": 1,
+          "shown": "13 mg",
+          "right": "12.5 mg",
+          "productName": "Metoprolol tartrate"
+        },
+        {
+          "session": "p02023",
+          "user": "u02023",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 53444,
+          "product": "RX12",
+          "quantity": 1,
+          "shown": "3 mg",
+          "right": "2.5 mg",
+          "productName": "Amlodipine"
+        },
+        {
+          "session": "p02299",
+          "user": "u02299",
+          "build": "b2",
+          "screen": "/health-record/medications",
+          "firstSeen": 53888,
+          "product": "RX19",
+          "quantity": 1,
+          "shown": "1 mg",
+          "right": "0.5 mg",
+          "productName": "Clonazepam"
+        }
+      ],
+      "sessionsSearched": 3000,
+      "ms": {
+        "load": 442,
+        "query": 58,
+        "total": 595
+      },
+      "engine": {
+        "name": "Relate (WASM) 1.5.0",
+        "statements": 41
+      },
+      "note": "Patients and sessions are simulated (seed 20261213); medications are real drugs at real strengths."
+    },
+    "truth": 554,
+    "doses": {
+      "Digoxin: 0.125 mg shown as 0 mg": 29,
+      "Levothyroxine: 0.125 mg shown as 0 mg": 60,
+      "Warfarin sodium: 7.5 mg shown as 8 mg": 31,
+      "Apixaban: 2.5 mg shown as 3 mg": 73,
+      "Alprazolam: 0.25 mg shown as 0 mg": 33,
+      "Clonazepam: 0.5 mg shown as 1 mg": 35,
+      "Metoprolol tartrate: 12.5 mg shown as 13 mg": 28,
+      "Levothyroxine: 0.05 mg shown as 0 mg": 55,
+      "Warfarin sodium: 2.5 mg shown as 3 mg": 77,
+      "Amlodipine: 2.5 mg shown as 3 mg": 27,
+      "Carvedilol: 3.125 mg shown as 3 mg": 25,
+      "Levothyroxine: 0.088 mg shown as 0 mg": 40,
+      "Carvedilol: 6.25 mg shown as 6 mg": 27,
+      "Methotrexate: 2.5 mg shown as 3 mg": 14
+    }
+  },
+  "ms": 19113
 }

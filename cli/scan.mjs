@@ -67,7 +67,11 @@ export function scanApp({ repoRoot, appRoot, ignore = [], excludeFiles = [] }) {
   const local = a => rel(a).slice(appRel.length); // path inside the app
   const provCache = new Map(); // a .tsx file that creates a React context is a provider: wiring, not drawing
   const isProvider = a => { if (!provCache.has(a)) provCache.set(a, /\.[jt]sx$/.test(a) && /createContext\s*[<(]/.test(fs.readFileSync(a, "utf8"))); return provCache.get(a); };
+  // Next.js file routing only applies to Next.js apps (a src/pages/ folder alone is just a folder name).
+  const pkg = readJson(path.join(appRoot, "package.json")) ?? {};
+  const isNext = !!(pkg.dependencies?.next || pkg.devDependencies?.next) || !fs.existsSync(path.join(appRoot, "package.json"));
   const routeOf = f => {
+    if (!isNext) return null;
     const l = local(f);
     let m = l.match(/^(?:src\/)?pages\/(.+)\.[jt]sx?$/);
     if (m && !m[1].startsWith("api/")) {
@@ -152,6 +156,42 @@ export function scanApp({ repoRoot, appRoot, ignore = [], excludeFiles = [] }) {
       testTexts.push({ f, src });
     } else for (const e of new Set(emitted)) { elements.add(e); edge("EMITS", f, e); }
   }
+  // React Router apps: <Route path="..." element={<Page />}> (nested routes join their paths; a parent route's
+  // element wraps its children like a layout). Used when the app has no Next.js pages/ or app/ routes.
+  const rrScreens = [], rrWraps = [];
+  if (!files.some(a => routeOf(a))) {
+    for (const abs of files) {
+      const src = fs.readFileSync(abs, "utf8");
+      if (!/from ['"]react-router(-dom)?['"]/.test(src) || !src.includes("<Route")) continue;
+      const sf = ts.createSourceFile(abs, src, ts.ScriptTarget.Latest, true, /x$/.test(abs) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+      const importOf = new Map();
+      for (const st of sf.statements) if (ts.isImportDeclaration(st) && st.importClause) {
+        const t = resolve(abs, st.moduleSpecifier.text); if (!t) continue;
+        const ic = st.importClause;
+        if (ic.name) importOf.set(ic.name.text, barrel(t));
+        if (ic.namedBindings && !ts.isNamespaceImport(ic.namedBindings)) for (const e of ic.namedBindings.elements) importOf.set(e.name.text, barrel(t));
+      }
+      const attr = (el, name) => el.attributes.properties.find(p => ts.isJsxAttribute(p) && p.name.getText(sf) === name);
+      const walkRoute = (node, base, parentFile) => {
+        const open = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : null;
+        if (open && open.tagName.getText(sf) === "Route") {
+          const pa = attr(open, "path"), el = attr(open, "element");
+          const p = pa?.initializer && ts.isStringLiteral(pa.initializer) ? pa.initializer.text : "";
+          const full = p.startsWith("/") ? p : (base.replace(/\/$/, "") + "/" + p).replace(/\/+/g, "/");
+          let file = null;
+          const ex = el?.initializer && ts.isJsxExpression(el.initializer) ? el.initializer.expression : null;
+          const tag = ex && (ts.isJsxSelfClosingElement(ex) ? ex.tagName : ts.isJsxElement(ex) ? ex.openingElement.tagName : null);
+          if (tag && tag.getText(sf) !== "Navigate") file = importOf.get(tag.getText(sf)) ?? null;
+          if (file && !attr(open, "index")) rrScreens.push({ route: full || "/", file });
+          if (file && parentFile) rrWraps.push({ from: parentFile, to: file });
+          if (ts.isJsxElement(node)) for (const c of node.children) walkRoute(c, full || base, file ?? parentFile);
+          return;
+        }
+        ts.forEachChild(node, c => walkRoute(c, base, parentFile));
+      };
+      walkRoute(sf, "/", null);
+    }
+  }
   // screens and which tests visit them (a route literal, or its last static segment inside a URL/regex)
   const shell = files.find(a => /^(src\/)?pages\/_app\.[jt]sx?$/.test(local(a)));
   const layouts = files.filter(a => /^(src\/)?app\/(.*\/)?layout\.[jt]sx?$/.test(local(a)));
@@ -177,6 +217,13 @@ export function scanApp({ repoRoot, appRoot, ignore = [], excludeFiles = [] }) {
         || (stat.length > 0 && new RegExp(`(\\\\?/)${stat[stat.length - 1]}(\\$|\\\\?/|['"\`?])`).test(src));
     if (hit) edge("VISITS", f, s.route);
   }
+  for (const { route, file } of rrScreens) {
+    if (nodes.Screen.some(s => s.route === route)) continue;
+    const name = route === "/" ? "Home" : route.split("/").filter(x => x && !x.startsWith(":")).pop() ?? route;
+    nodes.Screen.push({ route, file: rel(file), name });
+    edge("ENTRY", route, rel(file));
+  }
+  for (const w of rrWraps) edge("WRAPS", rel(w.from), rel(w.to));
   for (const e of elements) nodes.Element.push({ cy: e });
   // API routes (pages/api/** and app/**/route.ts) and the files that call them by URL
   const escRe = s => s.replace(/[.*+?^$()|\\]/g, "\\$&");

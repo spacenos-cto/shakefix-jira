@@ -16,17 +16,18 @@ Before an AI fix merges, ShakeFix proves it only touches the broken screen, and 
 
 | Step | Do this | You should see |
 |---|---|---|
-| 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: cart** | "Cart line … says $350.95; it should be $349.95" |
-| 2 | **Fix scope** tab | 7 files a fix may touch, 2 guard tests it may not |
-| 3 | **Gate a patch** → P07, then P03, then P01 | **BLOCK** (drive-by edit, with the code path) → **HOLD** (shared component, a person decides) → **ALLOW** |
-| 4 | **Silent victims** (about 30–60 s after P01) | **1,450** silent victims, 0 false alarms, and all 4,000 sessions accounted for |
-| 5 | **Create a task to tell 1,450 customers** | A linked Jira task with a draft notice (never sent) |
-| 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (what you see depends on your site) |
-| 7 | Open a second issue → **Attach demo bug: order confirmation** → Q03, Q02, Q01 | A different screen and different files: **BLOCK → HOLD → ALLOW**, then **290** silent victims, window "build b3 → now" (still live) |
+| 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
+| 2 | **Fix scope** tab | 2 files a fix may touch: the medication list and its dose component |
+| 3 | **Gate a patch** → R03, then R02, then R01 | **BLOCK** (a drive-by edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW** |
+| 4 | **Silent victims** (about 30 s after R01) | **554** patients saw a wrong dose (77 saw warfarin "3 mg", 60 saw levothyroxine "0 mg"), 0 false alarms, all 3,000 sessions accounted for |
+| 5 | **Create a task to tell 554 patients** | A linked Jira task with a draft notice for a clinician to review ("keep taking your prescribed dose"; never sent by the app) |
+| 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (depends on your site) |
+| 7 | Second issue → **Attach demo bug: cart** → P07, P03, P01 | The same engine on a shop: **BLOCK → HOLD → ALLOW**, **1,450** silent customers |
+| 8 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
 
-Optional: Rovo chat → **ShakeFix** agent → "Who else hit KAN-1?". MCP and Bitbucket steps are under "Testing instructions" below.
+Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and Bitbucket steps are under "Testing instructions" below.
 
-Two bugs, 15 hand-labelled patches, two true counts computed without the graph: `npm run proof` checks every number above (no login).
+Two real open-source apps, three bugs, 18 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (23 checks, no login).
 
 ## Inspiration
 

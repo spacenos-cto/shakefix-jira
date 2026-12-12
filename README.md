@@ -2,7 +2,14 @@
 
 **Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.**
 
-Two demo bugs on two screens of a real open-source shop: a cart line rounded up (1,450 silent victims, fixed in build b3) and an order confirmation that drops the cents (290 silent victims, still live). Both counts are found with 0 missed and 0 false alarms.
+Proven on two real open-source apps with three injected bugs:
+
+- **A patient portal** ([medplum/foomedical](https://github.com/medplum/foomedical), Apache-2.0): the medication list rounds the dose, so warfarin 2.5 mg shows as "3 mg" and levothyroxine 0.125 mg as "0 mg". **554 of 554** patients who saw a wrong dose found.
+- **A shop** (OpenTelemetry Astronomy Shop): a cart line rounded up (**1,450 of 1,450**) and an order confirmation that drops the cents (**290 of 290**).
+
+0 missed and 0 false alarms in every case; patients and sessions are simulated, the code is real.
+
+**Use it on your own app:** Jira → Apps → ShakeFix settings → *Connect your repo*. One CI step scans your Next.js or React TypeScript app and uploads its code map (no source code leaves your CI). See [cli/](cli/).
 
 A Forge app for Jira: an issue panel, a Rovo agent, and a `rovo:mcp` server that coding agents call before they push. Every verdict is a Cypher query on a code graph (Relate, running inside the Forge function). The AI proposes, the graph decides, a person approves anything on HOLD.
 
