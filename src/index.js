@@ -346,7 +346,7 @@ resolver.define("createNoticeTask", async req => {
   const created = await createIssue({
     project: { key: projectKey },
     issuetype: { name: type },
-    summary: `Tell ${v.confirmed.toLocaleString("en-US")} customers who saw the ${issueKey} bug`,
+    summary: `Tell ${v.confirmed.toLocaleString("en-US")} ${svc.bugOf(v.shake).id === "pharmacy" ? "patients" : "customers"} who saw the ${issueKey} bug`,
     labels: ["shakefix-notice"],
     description: adf.doc(
       adf.p(`ShakeFix found `, adf.b(`${v.confirmed.toLocaleString("en-US")} sessions`), ` that saw the bug in ${issueKey} (${v.candidates} graph candidates, ${v.candidates - v.confirmed} dropped by replaying the fix).`),
@@ -455,7 +455,7 @@ export async function draftNoticeFacts(payload) {
     const support = await wroteIn(issueKey, v.rows);
     return {
       issueKey,
-      audience: `${v.confirmed} customers who saw the wrong ${bug.screenWords} price and did not write in (${support.matches.length} already wrote in: ${support.matches.map(m => m.key).join(", ") || "none"})`,
+      audience: `${v.confirmed} ${bug.id === "pharmacy" ? "patients who saw a wrong dose on their" : "customers who saw the wrong"} ${bug.screenWords}${bug.id === "pharmacy" ? "" : " price"} and did not write in (${support.matches.length} already wrote in: ${support.matches.map(m => m.key).join(", ") || "none"})`,
       whatHappened: bug.id === "cart"
         ? "The cart showed each line $1.00 more than the real price for prices with cents. Checkout always charged the right amount."
         : bug.id === "pharmacy"

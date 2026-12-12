@@ -216,7 +216,7 @@ function Header({ state }) {
         <Stat label="Files a fix may touch"><Heading size="medium">{state.scope.scope.length}</Heading></Stat>
         <Stat label="Gate">{g ? <Verdict v={g.verdict} /> : <Heading size="medium">–</Heading>}</Stat>
         <Stat label="Silent victims"><Heading size="medium">{victims}</Heading></Stat>
-        <Stat label="Customers told">{v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>{v.noticeKey}</Link> : <Heading size="medium">–</Heading>}</Stat>
+        <Stat label={state.bug?.id === "pharmacy" ? "Patients told" : "Customers told"}>{v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>{v.noticeKey}</Link> : <Heading size="medium">–</Heading>}</Stat>
       </Inline>
       <ProgressTracker items={[
         { id: "scope", label: "Scope", percentageComplete: 100, status: "visited" },
@@ -412,7 +412,7 @@ function VictimsTab({ state, onRefresh }) {
       />
       <Text size="small">Showing {v.victims.length} of {fmt(v.total)}. {v.note}</Text>
       <ButtonGroup>
-        <Button appearance="primary" onClick={notice} isDisabled={busy || !!task || !!v.noticeKey}>{task || v.noticeKey ? `Task ${task?.key ?? v.noticeKey} created` : `Create a task to tell ${fmt(v.confirmed)} customers`}</Button>
+        <Button appearance="primary" onClick={notice} isDisabled={busy || !!task || !!v.noticeKey}>{task || v.noticeKey ? `Task ${task?.key ?? v.noticeKey} created` : `Create a task to tell ${fmt(v.confirmed)} ${rx ? "patients" : "customers"}`}</Button>
         <Button onClick={confirm} isDisabled={busy || recorded}>{recorded ? "Evidence recorded on the issue" : "I checked this: record the evidence"}</Button>
         <Button onClick={() => hunt(true)} isDisabled={busy}>Search again</Button>
       </ButtonGroup>

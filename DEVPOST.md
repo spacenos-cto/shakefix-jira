@@ -12,7 +12,9 @@ Before an AI fix merges, ShakeFix proves it only touches the broken screen, and 
 
 ## Judges: start here (2 minutes)
 
-**Install:** the installation link above (production, Jira only). No API keys, no outside services, no LLM calls.
+**Install:** the installation link above (production, **Jira only**). Requires an Atlassian Cloud site with **Rovo enabled** (for the Rovo agent and the MCP tools) and the **Teamwork Graph API** (for Who to call); the panel, gate and victim search work without them. No API keys, no outside services, no LLM calls.
+
+**MCP note:** the known Atlassian bug that blocks `rovo:mcp` tools for apps installed in Jira **and** Confluence does not affect ShakeFix: it installs in Jira only, and our MCP run (evidence/mcp-run-10dec) used that install.
 
 | Step | Do this | You should see |
 |---|---|---|
@@ -120,6 +122,10 @@ It is a Forge app (manifest with 6 module types: issue panel, action, rovo:agent
 ## No outbound calls, no LLM calls
 
 The app makes no outbound calls and no language-model calls; every verdict is a Cypher query inside the Forge function, and the Rovo agent only explains. Forge's own eligibility check says the only thing keeping it out of the Runs on Atlassian program is the web trigger that receives shake reports; without the intake, it would qualify.
+
+## Which AI tools have you leveraged while working on this project? (required form question)
+
+Claude Code (Anthropic) helped write and test the code and the docs, under our direction. The design, the labels on every test patch (written before the gate ran), the proof and every number in this entry are checked by `npm run proof` and `npm run smoke`, which anyone can run. The app itself calls no AI model: every verdict is a Cypher query run by Relate inside the Forge function.
 
 ## Built with
 
