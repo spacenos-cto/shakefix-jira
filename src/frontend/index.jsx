@@ -100,7 +100,9 @@ function ScopeTab({ scope }) {
       <Box xcss={card}>
         <Stack space="space.050">
           <Heading size="xsmall">Guard tests: a fix may not edit these, and they must stay green</Heading>
-          {scope.guardTests.map(t => <Code key={t}>{short(t)}</Code>)}
+          {scope.guardTests.length
+            ? scope.guardTests.map(t => <Code key={t}>{short(t)}</Code>)
+            : <Text size="small">No end-to-end test covers this screen yet, so a fix must bring its own test.</Text>}
         </Stack>
       </Box>
       <Text size="small" color="color.text.subtlest">Computed in {scope.ms} ms by {scope.engine.name}: a throwaway graph per issue, Cypher decides.</Text>
@@ -222,7 +224,7 @@ function Header({ state }) {
         { id: "scope", label: "Scope", percentageComplete: 100, status: "visited" },
         { id: "gate", label: "Gate the fix", percentageComplete: stage > 1 ? 100 : 0, status: st(1) },
         { id: "victims", label: "Find victims", percentageComplete: stage > 2 ? 100 : 0, status: st(2) },
-        { id: "tell", label: "Tell customers", percentageComplete: stage > 3 ? 100 : 0, status: st(3) },
+        { id: "tell", label: state.bug?.id === "pharmacy" ? "Tell patients" : "Tell customers", percentageComplete: stage > 3 ? 100 : 0, status: st(3) },
       ]} />
     </Stack>
   );
@@ -425,7 +427,7 @@ function WroteIn({ total }) {
   const [w, setW] = useState(null);
   useEffect(() => { invoke("getWroteIn").then(setW).catch(() => setW(null)); }, [total]);
   if (!w) return null;
-  if (!w.matches.length) return <Text size="small">Checked the last {w.searched} work items for support requests from these customers: none has written in.</Text>;
+  if (!w.matches.length) return <Text size="small">Checked the last {w.searched} work items for support requests from these people: none has written in.</Text>;
   return (
     <SectionMessage appearance="success" title={`${w.matches.length} of ${fmt(total)} already wrote in`}>
       <Stack space="space.050">

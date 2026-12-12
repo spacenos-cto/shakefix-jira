@@ -84,7 +84,7 @@ function Settings() {
         <Stack space="space.200">
           <Heading size="small">Who to call: code owners</Heading>
           <Text>When a fix may touch a file, or a file is also drawn on other screens, the ShakeFix panel names the owner of the longest matching path prefix.</Text>
-          <Textfield label="Path prefix" name="prefix" value={prefix} onChange={e => setPrefix(e.target.value)} />
+          <Textfield label="Path prefix" name="prefix" defaultValue="src/frontend/" onChange={e => setPrefix(e.target.value)} />
           <UserPicker label="Owner" name="owner" placeholder="Pick a person" onChange={setUser} />
           <ButtonGroup>
             <Button appearance="primary" onClick={add} isDisabled={!prefix.trim() || !user}>Add owner</Button>

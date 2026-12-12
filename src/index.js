@@ -343,10 +343,11 @@ resolver.define("createNoticeTask", async req => {
   const type = types.includes("Task") ? "Task" : types[0];
   const rows = v.rows.map(unpackVictim);
   const support = await wroteIn(issueKey, v.rows);
+  const rx = svc.bugOf(v.shake).id === "pharmacy";
   const created = await createIssue({
     project: { key: projectKey },
     issuetype: { name: type },
-    summary: `Tell ${v.confirmed.toLocaleString("en-US")} ${svc.bugOf(v.shake).id === "pharmacy" ? "patients" : "customers"} who saw the ${issueKey} bug`,
+    summary: `Tell ${v.confirmed.toLocaleString("en-US")} ${rx ? "patients" : "customers"} who saw the ${issueKey} bug`,
     labels: ["shakefix-notice"],
     description: adf.doc(
       adf.p(`ShakeFix found `, adf.b(`${v.confirmed.toLocaleString("en-US")} sessions`), ` that saw the bug in ${issueKey} (${v.candidates} graph candidates, ${v.candidates - v.confirmed} dropped by replaying the fix).`),
@@ -354,7 +355,9 @@ resolver.define("createNoticeTask", async req => {
       adf.h(3, "Draft notice (review before sending)"),
       adf.p(svc.noticeText(rows[0], v.shake)),
       adf.h(3, `First ${Math.min(50, rows.length)} of ${rows.length}`),
-      adf.table(["Session", "User", "Build", "Product", "Qty", "Shown", "Right"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, r.quantity, `$${r.shown}`, `$${r.right}`])),
+      rx
+        ? adf.table(["Session", "Patient", "Build", "Medication", "Shown", "Prescribed"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, r.shown, r.right]))
+        : adf.table(["Session", "User", "Build", "Product", "Qty", "Shown", "Right"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, r.quantity, `$${r.shown}`, `$${r.right}`])),
       adf.p("The full list is available from the ShakeFix panel or the find_silent_victims tool. Sessions in the demo are simulated."),
     ),
   });
