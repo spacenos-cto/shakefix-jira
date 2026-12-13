@@ -8,30 +8,34 @@
 <meta property="og:title" content="ShakeFix for Jira">
 <meta property="og:description" content="Gate AI-written fixes. Find everyone who silently hit the bug. Decided by your code graph, not an AI.">
 <meta property="og:image" content="img/og.png">
-<link rel="icon" href="img/logo.png">
+<link rel="icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#172B4D;--sub:#44546F;--mute:#626F86;--line:#DCDFE4;--bg:#F7F8F9;--blue:#0C66E4;--blue-d:#0055CC;--green:#22A06B;--amber:#E2B203;--red:#C9372C;--hl:#FFE380;--dark:#101214;}
+:root{--display:"Plus Jakarta Sans",Inter,ui-sans-serif,sans-serif;--mint:#3DDC97;--amber:#FFB020;--navy:#0B1F4B;--ink:#091E42;--sub:#44546F;--mute:#626F86;--line:#DCDFE4;--bg:#F7F8F9;--blue:#0C66E4;--blue-d:#0055CC;--green:#22A06B;--amber:#E2B203;--red:#C9372C;--hl:#FFE380;--dark:#101214;}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;font-family:Inter,"Atlassian Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased;line-height:1.55}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .wrap{max-width:1160px;margin:0 auto;padding:0 24px}
 nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;align-items:center;gap:28px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;color:var(--ink)}.brand img{width:30px;height:30px;border-radius:7px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:21px;letter-spacing:-.03em;color:var(--ink)}.brand img{width:32px;height:32px}.brand:hover{text-decoration:none}
 nav .links{display:flex;gap:22px;font-size:15px;font-weight:500}nav .links a{color:var(--sub)}
 nav .cta{margin-left:auto}
 .btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:16px;border-radius:8px;padding:12px 20px;border:1px solid transparent;cursor:pointer}
 .btn:hover{text-decoration:none}
-.btn.primary{background:var(--blue);color:#fff;box-shadow:0 1px 0 #0055CC,0 4px 14px rgba(12,102,228,.25)}.btn.primary:hover{background:var(--blue-d)}
+.btn.primary{background:linear-gradient(180deg,#1D7AFC,#0C66E4);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 #0B1F4B,0 8px 20px -6px rgba(12,102,228,.55)}.btn.primary:hover{background:#0055CC}
 .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}.btn.ghost:hover{background:var(--bg)}
 .btn.small{font-size:14px;padding:8px 14px}
-.hero{background:radial-gradient(#E9EBEE 1px,transparent 1px) 0 0/22px 22px,linear-gradient(#fff,#F7F8F9);padding:84px 0 40px;text-align:center;overflow:hidden}
+.hero{position:relative;padding:96px 0 40px;text-align:center;overflow:hidden;background:#FAFBFC}
+.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(#C7CDD6 1.2px,transparent 1.3px) 0 0/24px 24px;-webkit-mask-image:radial-gradient(ellipse 75% 70% at 50% 40%,#000 30%,transparent 85%);mask-image:radial-gradient(ellipse 75% 70% at 50% 40%,#000 30%,transparent 85%);opacity:.75}
+.hero:after{content:"";position:absolute;left:50%;top:-6%;width:1100px;height:760px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(61,220,151,.20),rgba(24,104,219,.10) 55%,transparent);filter:blur(10px);pointer-events:none}
+.hero .wrap{position:relative;z-index:1}
 .eyebrow{display:inline-block;font-size:14px;font-weight:600;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;margin-bottom:22px}
 .eyebrow b{color:var(--blue)}
+h1,h2,h3,h4,.stat b,.plan .amt{font-family:var(--display)}
 h1{font-size:clamp(38px,6vw,68px);line-height:1.04;letter-spacing:-.035em;margin:0 auto 22px;max-width:960px;font-weight:800}
-.mark{background:linear-gradient(transparent 58%,var(--hl) 58%,var(--hl) 92%,transparent 92%);padding:0 .08em}
+.mark{position:relative;white-space:nowrap;z-index:0}.mark:after{content:"";position:absolute;left:-.06em;right:-.06em;bottom:.04em;height:.36em;background:var(--mint);border-radius:3px;transform:skewX(-8deg) rotate(-1deg);z-index:-1;opacity:.85}
 .lead{font-size:20px;color:var(--sub);max-width:720px;margin:0 auto 32px}
 .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
 .fine{font-size:14px;color:var(--mute)}
@@ -39,17 +43,17 @@ h1{font-size:clamp(38px,6vw,68px);line-height:1.04;letter-spacing:-.035em;margin
 .shot img{display:block;width:100%}
 .float{position:absolute;background:#fff;border-radius:10px;box-shadow:0 12px 28px -8px rgba(9,30,66,.35),0 0 1px rgba(9,30,66,.3);padding:12px 14px;font-size:14px;text-align:left;max-width:250px}
 .float b{display:block;font-size:22px;letter-spacing:-.02em}
-.f1{left:-14px;bottom:60px}.f2{right:-14px;top:70px}
+.f1{left:20px;bottom:28px}.f2{right:20px;top:110px}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;letter-spacing:.02em}
 .allow{background:#DCFFF1;color:#216E4E}.hold{background:#FFF7D6;color:#7F5F01}.block{background:#FFECEB;color:#AE2E24}
 .logos{padding:36px 0 10px;text-align:center;color:var(--mute);font-size:14px}
 .logos .row{display:flex;justify-content:center;gap:34px;flex-wrap:wrap;margin-top:12px;font-weight:700;color:#8590A2;font-size:16px}
 section{padding:96px 0}
-.kicker{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--blue);margin-bottom:12px}
+.kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);background:#E9F2FF;border-radius:999px;padding:5px 12px;margin-bottom:16px}.dark .kicker{background:rgba(61,220,151,.12)}
 h2{font-size:clamp(30px,4vw,46px);line-height:1.1;letter-spacing:-.03em;margin:0 0 18px;font-weight:800}
 .sub2{font-size:19px;color:var(--sub);max-width:720px;margin:0}
 .center{text-align:center}.center .sub2{margin:0 auto}
-.dark{background:var(--dark);color:#fff}.dark .sub2{color:#B6C2CF}.dark .kicker{color:#4BCE97}
+.dark{position:relative;overflow:hidden;color:#fff;background:radial-gradient(rgba(255,255,255,.09) 1.2px,transparent 1.3px) 0 0/24px 24px,radial-gradient(ellipse 60% 55% at 50% 55%,rgba(61,220,151,.16),transparent 70%),radial-gradient(ellipse 50% 50% at 85% 10%,rgba(24,104,219,.25),transparent 70%),var(--dark)}.dark .sub2{color:#B6C2CF}.dark .kicker{color:#3DDC97}
 .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:18px;align-items:center;margin-top:56px}
 .node{background:#1D2125;border:1px solid #2C333A;border-radius:14px;padding:22px}
 .node h3{margin:6px 0 6px;font-size:19px}.node p{margin:0;color:#B6C2CF;font-size:15px}
@@ -72,7 +76,7 @@ h2{font-size:clamp(30px,4vw,46px);line-height:1.1;letter-spacing:-.03em;margin:0
 .card{border:1px solid var(--line);border-radius:14px;padding:26px;background:#fff}
 .card h4{margin:12px 0 6px;font-size:18px}.card p{margin:0;color:var(--sub);font-size:15px}
 .ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:#E9F2FF;color:var(--blue);font-weight:800}
-.soft{background:var(--bg)}
+.soft{background:radial-gradient(#DCDFE4 1px,transparent 1.2px) 0 0/24px 24px,var(--bg)}
 .trust{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
 .trust .card{padding:22px}.trust b{display:block;font-size:16px;margin-bottom:4px}
 .price{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:860px;margin:48px auto 0}
@@ -84,7 +88,7 @@ h2{font-size:clamp(30px,4vw,46px);line-height:1.1;letter-spacing:-.03em;margin:0
 details{border-bottom:1px solid var(--line);padding:18px 0}summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none}summary::-webkit-details-marker{display:none}
 summary:after{content:"+";float:right;color:var(--mute);font-weight:400}details[open] summary:after{content:"–"}
 details p{color:var(--sub);margin:10px 0 0}
-.final{background:var(--dark);color:#fff;text-align:center;border-radius:24px;padding:72px 24px;margin:0 24px}
+.final{color:#fff;text-align:center;border-radius:24px;padding:80px 24px;margin:0 24px;background:radial-gradient(rgba(255,255,255,.08) 1.2px,transparent 1.3px) 0 0/24px 24px,radial-gradient(ellipse 55% 70% at 50% 100%,rgba(61,220,151,.28),transparent 70%),linear-gradient(135deg,#0B1F4B,#101214 60%)}
 .final h2{max-width:780px;margin:0 auto 16px}.final p{color:#B6C2CF;font-size:18px;margin:0 0 30px}
 footer{padding:48px 0;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
@@ -95,7 +99,7 @@ footer a{color:var(--sub)}
 <body>
 
 <nav><div class="wrap">
-  <a class="brand" href="#"><img src="img/logo.png" alt="">ShakeFix</a>
+  <a class="brand" href="#"><img src="img/logo.png" alt="ShakeFix logo">ShakeFix</a>
   <div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#trust">Security</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
   <div class="cta"><a class="btn primary small" href="https://marketplace.atlassian.com/apps/1264161343">Get it for Jira</a></div>
 </div></nav>
@@ -240,7 +244,7 @@ footer a{color:var(--sub)}
 </div></section>
 
 <footer><div class="wrap">
-  <div>© 2026 Spacenos · ShakeFix for Jira</div>
+  <div class="brand" style="font-size:17px"><img src="img/logo.png" alt="" style="width:24px;height:24px">ShakeFix <span style="font:500 14px Inter,sans-serif;color:var(--mute);letter-spacing:0">© 2026 Spacenos</span></div>
   <div><a href="https://github.com/spacenos-cto/shakefix-jira/blob/main/marketplace/PRIVACY.md">Privacy</a> · <a href="https://github.com/spacenos-cto/shakefix-jira/blob/main/marketplace/TERMS.md">Terms</a> · <a href="https://github.com/spacenos-cto/shakefix-jira/issues">Support</a> · <a href="https://github.com/spacenos-cto/shakefix-jira">GitHub</a></div>
   <div style="width:100%;font-size:12px">Jira, Rovo, Bitbucket and Atlassian are trademarks of Atlassian. ShakeFix is an independent app and is not made or endorsed by Atlassian.</div>
 </div></footer>

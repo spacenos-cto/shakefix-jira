@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1868DB"/>
+      <stop offset="1" stop-color="#0B1F4B"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".18"/>
+      <stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <rect width="256" height="256" rx="58" fill="url(#sheen)"/>
+  <!-- the code path: from the bug (amber) to the fix (green), drawn as an S -->
+  <path d="M178 72 H108 A28 28 0 0 0 108 128 H148 A28 28 0 0 1 148 184 H78" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="190" cy="72" r="15" fill="#FFB020" stroke="#0E2A63" stroke-width="5"/>
+  <circle cx="66" cy="184" r="15" fill="#3DDC97" stroke="#0E2A63" stroke-width="5"/>
+</svg>
