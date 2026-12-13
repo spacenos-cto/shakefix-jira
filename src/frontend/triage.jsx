@@ -1,15 +1,18 @@
 // ShakeFix Triage: a project page in Jira. Every bug that carries a shake, ranked worst first by a fixed
 // rule (severity, then people not yet told, then fixes waiting on a person), with the numbers a lead needs.
+// Layout v2: masthead → "do this next" spotlight → 5 stat tiles → queue → map + pipeline (frame) → charts → the rule.
 import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, DynamicTable, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState, Frame, Tag, DonutChart, StackBarChart,
+  Box, Button, ButtonGroup, DynamicTable, Icon, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState, Frame, Tag, DonutChart, StackBarChart,
 } from "@forge/react";
 import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
-import { Badge, Card, PageHeader, Section, Stat, StatRow, SEV, VERDICT, fmt } from "./ui.jsx";
+import { Badge, Card, Kicker, PageHeader, Panel, Section, Spotlight, Stat, StatRow, Verdict, SEV, fmt } from "./ui.jsx";
 
-const ruleCard = xcss({ padding: "space.150", backgroundColor: "color.background.neutral.subtle", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", minWidth: "260px" });
 const NEXT = { tell: "removed", approve: "moved", rework: "removed", gate: "new", victims: "inprogress", running: "inprogress", failed: "removed", done: "success" };
+const NEXT_TONE = { tell: "danger", approve: "warning", rework: "danger", failed: "danger", gate: "brand", victims: "discovery", running: "discovery", done: "success" };
+const NEXT_ICON = { tell: "error", approve: "warning", rework: "cross-circle", failed: "error", gate: "search", victims: "people-group", running: "refresh", done: "check-circle" };
+const ruleBox = xcss({ minWidth: "280px", flexGrow: 1, flexBasis: "0" });
 
 function App() {
   const [t, setT] = useState(null);
@@ -31,35 +34,43 @@ function App() {
   if (error && !t) return <SectionMessage appearance={/licence isn.t active/.test(error) ? "discovery" : "error"} title={/licence isn.t active/.test(error) ? "Start your ShakeFix subscription" : "ShakeFix could not load"}><Text>{error}</Text></SectionMessage>;
   if (!t) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Ranking every reported bug…</Text></Inline>;
   const { totals, rows } = t;
+  const top = rows[0];
+  const neck = t.pipeline?.bottleneck;
+  const activeMap = mapKey ?? top?.key;
 
   return (
     <Stack space="space.300">
       <PageHeader
+        eyebrow={`SHAKEFIX TRIAGE · ${t.project}`}
         title={`Every reported bug in ${t.project}, worst first`}
         description="Each fix is gated before it merges, and nobody who silently saw the bug is forgotten."
-        actions={rows.length > 0 && <ButtonGroup><Button onClick={load}>Refresh</Button><Button appearance="subtle" onClick={loadDemo} isDisabled={busy}>Load the demo bugs</Button></ButtonGroup>}
+        actions={rows.length > 0 && <ButtonGroup><Button iconBefore="refresh" onClick={load}>Refresh</Button><Button appearance="subtle" onClick={loadDemo} isDisabled={busy}>Load the demo bugs</Button></ButtonGroup>}
       />
 
-      <StatRow>
-        <Stat label="Open reported bugs" value={fmt(totals.open)} sub="carry a shake or a report" look="brand" />
-        <Stat label="People not yet told" value={fmt(totals.untold)} sub="saw a bug, no notice yet" look={totals.untold > 0 ? "alarm" : "good"} />
-        <Stat label="Fixes waiting on a person" value={fmt(totals.waiting)} sub="HOLD: a person approves" look={totals.waiting > 0 ? "warn" : "neutral"} />
-        <Stat label="Fixes blocked" value={fmt(totals.blocked)} sub="missed the reported screen" />
-        <Stat label="People with a notice task" value={fmt(totals.told)} sub="drafted for review"  />
-      </StatRow>
-
-      {rows.length > 0 && (
-        <Inline space="space.200" shouldWrap alignBlock="stretch">
-          <Card title="Open bugs by severity" description="Fixed rule: a wrong dose, then a wrong amount, then other wrong info">
-            <DonutChart data={t.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" showMarkLabels height={220} width={320} />
-          </Card>
-          {t.people.length > 0 && (
-            <Card title="People who saw each bug" description="Covered by a notice task vs not yet told">
-              <StackBarChart data={t.people} xAccessor="bug" yAccessor="people" colorAccessor="kind" height={220} width={520} />
-            </Card>
-          )}
-        </Inline>
+      {top && (
+        <Spotlight
+          tone={NEXT_TONE[top.next.step] ?? "brand"}
+          icon={NEXT_ICON[top.next.step] ?? "lightbulb"}
+          kicker={`DO THIS NEXT · #1 IN THE QUEUE · ${top.severity.toUpperCase()}`}
+          title={`${top.key}: ${top.next.text}`}
+          body={neck ? `${top.summary} · Pipeline bottleneck: ${neck.action}` : top.summary}
+          aside={<Inline space="space.150" alignBlock="center">{top.verdict && <Verdict v={top.verdict} />}<Link href={`/browse/${top.key}`}>{`Open ${top.key}`}</Link></Inline>}
+          action={
+            <ButtonGroup>
+              <Button appearance="primary" onClick={() => showMap(top.key)}>Show its blast radius</Button>
+              {hasRovo && <Button onClick={() => askShakeFix(questionFor(top.key, top.next.step))}>Ask ShakeFix</Button>}
+            </ButtonGroup>
+          }
+        />
       )}
+
+      <StatRow>
+        <Stat label="Open reported bugs" value={fmt(totals.open)} sub="carry a shake or a report" look="brand" icon="issues" />
+        <Stat label="People not yet told" value={fmt(totals.untold)} sub="saw a bug, no notice yet" look={totals.untold > 0 ? "alarm" : "good"} />
+        <Stat label="Fixes waiting on a person" value={fmt(totals.waiting)} sub="HOLD: a person approves" look={totals.waiting > 0 ? "warn" : "neutral"} icon={totals.waiting > 0 ? undefined : "person"} />
+        <Stat label="Fixes blocked" value={fmt(totals.blocked)} sub="missed the reported screen" icon="cross-circle" />
+        <Stat label="People with a notice task" value={fmt(totals.told)} sub="drafted for review" icon="people-group" />
+      </StatRow>
 
       {rows.length === 0 ? (
         <Card>
@@ -70,48 +81,74 @@ function App() {
           />
         </Card>
       ) : (
-        <Card title="Triage queue" description="Ranked by severity, then people not yet told, then fixes waiting on a person, then oldest first">
+        <Card
+          kicker="QUEUE"
+          title="Triage queue"
+          description="Ranked by severity, then people not yet told, then fixes waiting on a person, then oldest first"
+          actions={<Lozenge appearance="inprogress">{`${rows.length} open`}</Lozenge>}
+        >
           <DynamicTable
             head={{ cells: ["#", "Bug", "Severity", "App", "Fix gate", "Saw it, silent", "Next step", ""].map(c => ({ key: c, content: c })) }}
             rows={rows.map(r => ({
               key: r.key,
               cells: [
-                { key: "n", content: <Text weight="bold">{r.rank}</Text> },
+                { key: "n", content: <Text weight="bold" color={r.rank === 1 ? "color.text.brand" : "color.text.subtle"}>{String(r.rank).padStart(2, "0")}</Text> },
                 { key: "b", content: <Stack space="space.025"><Link href={`/browse/${r.key}`}>{r.key}</Link><Text size="small">{r.summary}</Text></Stack> },
                 { key: "s", content: <Stack space="space.050" alignInline="start"><Badge appearance={SEV[r.severity]}>{r.severity}</Badge><Text size="small" color="color.text.subtle">{r.severityWhy}</Text></Stack> },
                 { key: "a", content: <Text size="small">{r.app}</Text> },
-                { key: "g", content: r.verdict ? <Badge appearance={VERDICT[r.verdict]}>{r.verdict}</Badge> : <Text size="small" color="color.text.subtlest">not checked</Text> },
-                { key: "v", content: r.victims == null ? <Text size="small" color="color.text.subtlest">{r.victimStatus === "running" ? "searching…" : "–"}</Text> : <Text weight="bold">{fmt(r.victims)} {r.audience}</Text> },
-                { key: "x", content: r.noticeKey ? <Link href={`/browse/${r.noticeKey}`}>{r.next.text}</Link> : <Badge appearance={NEXT[r.next.step] ?? "default"} bold={false}>{r.next.text}</Badge> },
-                { key: "m", content: <ButtonGroup><Button spacing="compact" appearance={(mapKey ?? rows[0]?.key) === r.key ? "primary" : "default"} onClick={() => showMap(r.key)}>Map</Button>{hasRovo && <Button spacing="compact" appearance="subtle" onClick={() => askShakeFix(questionFor(r.key, r.next.step))}>Ask</Button>}</ButtonGroup> },
+                { key: "g", content: r.verdict ? <Verdict v={r.verdict} /> : <Text size="small" color="color.text.subtlest">not checked</Text> },
+                { key: "v", content: r.victims == null ? <Text size="small" color="color.text.subtlest">{r.victimStatus === "running" ? "searching…" : "–"}</Text> : <Stack space="space.0"><Text weight="bold">{fmt(r.victims)}</Text><Text size="small" color="color.text.subtle">{r.audience}</Text></Stack> },
+                { key: "x", content: r.noticeKey ? <Inline space="space.050" alignBlock="center"><Icon glyph="check-circle" label="" size="small" /><Link href={`/browse/${r.noticeKey}`}>{r.next.text}</Link></Inline> : <Badge appearance={NEXT[r.next.step] ?? "default"} bold={false}>{r.next.text}</Badge> },
+                { key: "m", content: <ButtonGroup><Button spacing="compact" appearance={activeMap === r.key ? "primary" : "default"} onClick={() => showMap(r.key)}>{activeMap === r.key ? "On map" : "Map"}</Button>{hasRovo && <Button spacing="compact" appearance="subtle" onClick={() => askShakeFix(questionFor(r.key, r.next.step))}>Ask</Button>}</ButtonGroup> },
               ],
             }))}
           />
         </Card>
       )}
 
-      {rows.length > 0 && <Frame resource="map" />}
+      {rows.length > 0 && (
+        <Section kicker="BLAST RADIUS" title={`What a fix for ${activeMap} can reach`} note="From the screen the user saw, along the render path, to every other screen that draws the same code. Pick any row's Map button to switch bug.">
+          <Frame resource="map" />
+        </Section>
+      )}
+
+      {rows.length > 0 && (
+        <Inline space="space.200" shouldWrap alignBlock="stretch">
+          <Card kicker="MIX" title="Open bugs by severity" description="Fixed rule: a wrong dose, then a wrong amount, then other wrong info">
+            <DonutChart data={t.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" showMarkLabels height={220} width={320} />
+          </Card>
+          {t.people.length > 0 && (
+            <Card kicker="REACH" title="People who saw each bug" description="Covered by a notice task vs not yet told">
+              <StackBarChart data={t.people} xAccessor="bug" yAccessor="people" colorAccessor="kind" height={220} width={520} />
+            </Card>
+          )}
+        </Inline>
+      )}
 
       {made && <SectionMessage appearance="success" title={made.made.length ? `Created ${made.made.join(", ")}` : "The demo bugs are already here"}><Text>Open one. On a new issue, click the apps button next to the title (View app actions) → ShakeFix once; then follow the panel's tabs: scope, gate a fix, silent victims, who to call.</Text></SectionMessage>}
       {error && <SectionMessage appearance="error" title="Something went wrong"><Text>{error}</Text></SectionMessage>}
 
-      <Section title="How the queue is ranked" note="A fixed rule you can read, not an AI">
-        <Inline space="space.150" shouldWrap>
+      <Section kicker="THE RULE" title="How the queue is ranked" note="A fixed rule you can read, not an AI">
+        <Inline space="space.150" shouldWrap alignBlock="stretch">
           {t.rules.map(r => (
-            <Box key={r.level} xcss={ruleCard}>
-              <Stack space="space.075">
-                <Text size="small" weight="bold" color="color.text.subtlest">SEVERITY RULE</Text>
-                <Inline space="space.075" alignBlock="center" shouldWrap>
-                  <Text weight="bold">If</Text><Text>the bug shows</Text><Tag text={r.chip} color={r.level === "critical" ? "redLight" : r.level === "high" ? "yellowLight" : "greyLight"} />
-                  <Text weight="bold">→</Text><Lozenge appearance={SEV[r.level]} isBold>{r.level}</Lozenge>
-                </Inline>
-              </Stack>
+            <Box key={r.level} xcss={ruleBox}>
+              <Panel accent={r.level === "critical" ? "danger" : r.level === "high" ? "warning" : "neutral"}>
+                <Stack space="space.100">
+                  <Kicker>SEVERITY RULE</Kicker>
+                  <Inline space="space.075" alignBlock="center" shouldWrap>
+                    <Text weight="bold">If</Text><Text>the bug shows</Text><Tag text={r.chip} color={r.level === "critical" ? "redLight" : r.level === "high" ? "yellowLight" : "greyLight"} />
+                    <Text weight="bold">→</Text><Lozenge appearance={SEV[r.level]} isBold>{r.level}</Lozenge>
+                  </Inline>
+                </Stack>
+              </Panel>
             </Box>
           ))}
         </Inline>
-        <Inline space="space.075" alignBlock="center" shouldWrap>
-          <Text weight="bold">Then</Text><Text>rank by</Text><Tag text="severity" /><Text>→</Text><Tag text="people not yet told" /><Text>→</Text><Tag text="fixes waiting on a person" /><Text>→</Text><Tag text="oldest first" />
-        </Inline>
+        <Panel>
+          <Inline space="space.075" alignBlock="center" shouldWrap>
+            <Text weight="bold">Then rank by</Text><Tag text="1 · severity" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="2 · people not yet told" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="3 · fixes waiting on a person" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="4 · oldest first" color="blueLight" />
+          </Inline>
+        </Panel>
       </Section>
     </Stack>
   );

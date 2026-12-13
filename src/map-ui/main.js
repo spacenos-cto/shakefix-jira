@@ -59,8 +59,9 @@ function draw(m) {
   }
   for (const n of m.nodes) {
     const p = pos.get(n.id);
-    const g = el("g", { transform: `translate(${p.x},${p.y})`, class: `node ${n.state}${n.edited ? " edited" : ""}` }, svg);
-    el("rect", { width: NODE_W, height: NODE_H, rx: 8 }, g);
+    const g = el("g", { transform: `translate(${p.x},${p.y})`, class: `node ${n.state}${n.edited ? " edited" : ""}${n.pointed ? " pointed" : ""}` }, svg);
+    el("title", {}, g).textContent = `${n.label}${n.sub ? ` · ${n.sub}` : ""} · ${n.pointed ? "pointed here" : STATE_LABEL[n.state]}`;
+    el("rect", { width: NODE_W, height: NODE_H, rx: 10 }, g);
     el("text", { x: 12, y: 22, class: "label" }, g).textContent = clip(n.label, 26);
     el("text", { x: 12, y: 42, class: "sub" }, g).textContent = clip(n.fn ? `fix edits ${n.fn}()` : n.sub, 30);
     const tag = el("g", { transform: `translate(${NODE_W - 8},-9)` }, g);
@@ -105,7 +106,7 @@ function drawPipeline(t) {
       }
     }
     const g = el("g", { transform: `translate(${x},${y})`, class: `pstage ${s.key === neck ? "neck" : s.bugs === total ? "full" : ""}` }, svg);
-    el("rect", { width: BW, height: BH, rx: 10 }, g);
+    el("rect", { width: BW, height: BH, rx: 12 }, g);
     el("text", { x: 14, y: 22, class: "plabel" }, g).textContent = s.label;
     el("text", { x: 14, y: 52, class: "pnum" }, g).textContent = `${s.bugs}/${total}`;
     if (s.people != null) el("text", { x: 14, y: 72, class: "ppeople" }, g).textContent = `${s.people.toLocaleString("en-US")} people`;

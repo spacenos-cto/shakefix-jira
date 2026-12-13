@@ -29,7 +29,10 @@ function radar(root, r) {
     el("text", { x: lx, y: ly + 10, "text-anchor": anchor, class: "raw" }, svg).textContent = a.raw;
   });
   el("polygon", { points: r.axes.map((a, i) => pt(i, Math.max(0.04, a.value)).join(",")).join(" "), class: `area ${scoreClass(r.score)}` }, svg);
-  r.axes.forEach((a, i) => { const [x, y] = pt(i, Math.max(0.04, a.value)); el("circle", { cx: x, cy: y, r: 3.5, class: `dot ${scoreClass(r.score)}` }, svg); });
+  r.axes.forEach((a, i) => { const [x, y] = pt(i, Math.max(0.04, a.value)); el("circle", { cx: x, cy: y, r: 4, class: `dot ${scoreClass(r.score)}` }, svg); });
+  // The score sits in the centre of the radar, with a word so it never relies on colour.
+  el("text", { x: cx, y: cy + 4, "text-anchor": "middle", class: `score ${scoreClass(r.score)}` }, svg).textContent = String(r.score);
+  el("text", { x: cx, y: cy + 18, "text-anchor": "middle", class: "scorecap" }, svg).textContent = `${{ high: "HIGH", mid: "MEDIUM", low: "LOW" }[scoreClass(r.score)]} RISK`;
 
 }
 
@@ -50,7 +53,7 @@ function flow(root, r) {
   r.steps.forEach((s, i) => {
     const [x, y] = pos(i);
     const g = el("g", { transform: `translate(${x},${y})`, class: `step ${s.state}` }, svg);
-    el("rect", { width: BW, height: BH, rx: 10 }, g);
+    el("rect", { width: BW, height: BH, rx: 12 }, g);
     el("circle", { cx: 16, cy: 18, r: 9, class: "badge" }, g);
     el("text", { x: 16, y: 22, "text-anchor": "middle", class: "num" }, g).textContent = s.state === "done" ? "✓" : s.state === "warn" ? "!" : String(i + 1);
     el("text", { x: 32, y: 23, class: "slabel" }, g).textContent = s.label;

@@ -1,30 +1,76 @@
-body { margin: 0; font-family: var(--ds-font-family-body, "Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif); color: var(--ds-text, #172B4D); -webkit-font-smoothing: antialiased; background: transparent; }
-.frame { border-radius: 8px; padding: 16px; background: var(--ds-surface-raised, #fff); box-shadow: var(--ds-shadow-raised, 0 1px 1px #091E4240, 0 0 1px #091E424F); margin: 2px; }
-.title { font-weight: 653; font-size: 16px; line-height: 20px; color: var(--ds-text, #172B4D); }
-.head { font-size: 13px; color: #44546F; margin: 4px 0 6px; }
-.pill { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
-.pill.high { background: #FFECEB; color: #AE2E24; } .pill.mid { background: #FFF7D6; color: #7F5F01; } .pill.low { background: #DCFFF1; color: #216E4E; }
-.body { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+/* ShakeFix risk radar + lifecycle (inside a UI Kit Frame in the issue panel).
+   v2: same Marker-style stage as the map (dot grid + soft glows), a glowing radar with the score in its centre,
+   lifecycle steps as floating cards, the current step gently pulsing. Tokens with fallbacks; reduced motion respected. */
+:root {
+  --sf-brand: var(--ds-border-brand, #0C66E4);
+  --sf-ink: var(--ds-text, #172B4D);
+  --sf-sub: var(--ds-text-subtle, #44546F);
+  --sf-mute: var(--ds-text-subtlest, #626F86);
+  --sf-line: var(--ds-border, #091E4224);
+  --sf-dot: var(--ds-border, #091E421F);
+  --sf-surface: var(--ds-surface-raised, #FFFFFF);
+  --sf-sunken: var(--ds-surface-sunken, #F7F8F9);
+  --sf-ok: var(--ds-border-success, #22A06B);   --sf-ok-bg: var(--ds-background-success, #DCFFF1);   --sf-ok-tx: var(--ds-text-success, #216E4E);
+  --sf-warn: var(--ds-border-warning, #E2B203); --sf-warn-bg: var(--ds-background-warning, #FFF7D6); --sf-warn-tx: var(--ds-text-warning, #7F5F01);
+  --sf-bad: var(--ds-border-danger, #C9372C);   --sf-bad-bg: var(--ds-background-danger, #FFECEB);   --sf-bad-tx: var(--ds-text-danger, #AE2E24);
+  --sf-info-bg: var(--ds-background-information, #E9F2FF);
+}
+body { margin: 0; font-family: var(--ds-font-family-body, "Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif); color: var(--sf-ink); -webkit-font-smoothing: antialiased; background: transparent; }
+
+.frame { position: relative; isolation: isolate; overflow: hidden; border-radius: 12px; padding: 20px 20px 14px; margin: 2px;
+  background: var(--sf-surface); box-shadow: var(--ds-shadow-raised, 0 1px 1px #091E4240, 0 0 1px #091E424F); }
+.frame::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(var(--sf-dot) 1.1px, transparent 1.2px) 0 0 / 18px 18px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 40%, transparent 95%);
+          mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 40%, transparent 95%); }
+.frame::after { content: ""; position: absolute; inset: -20% -10%; z-index: -2; pointer-events: none; filter: blur(6px);
+  background:
+    radial-gradient(34% 50% at 22% 50%, color-mix(in srgb, var(--sf-brand) 13%, transparent), transparent 70%),
+    radial-gradient(36% 50% at 85% 30%, color-mix(in srgb, #3DDC97 14%, transparent), transparent 70%); }
+
+.title { display: flex; align-items: center; gap: 8px; font-weight: 653; font-size: 16px; line-height: 20px; color: var(--sf-ink); letter-spacing: -.005em; }
+.title::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #FFB020; box-shadow: 0 0 0 3px color-mix(in srgb, #FFB020 25%, transparent); }
+.head { font-size: 13px; color: var(--sf-sub); margin: 6px 0 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.high { background: var(--sf-bad-bg); color: var(--sf-bad-tx); } .pill.mid { background: var(--sf-warn-bg); color: var(--sf-warn-tx); } .pill.low { background: var(--sf-ok-bg); color: var(--sf-ok-tx); }
+.body { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
 .col { flex: 1 1 260px; min-width: 240px; } .col.wide { flex: 2 1 380px; }
-.rules { font-size: 11px; color: #626F86; margin-top: 4px; }
-svg .ring { fill: none; stroke: #DCDFE4; stroke-width: 1; }
-svg .spoke { stroke: #DCDFE4; stroke-width: 1; }
-svg .axis { font-size: 11px; font-weight: 653; fill: #172B4D; }
-svg .raw { font-size: 10px; fill: #626F86; }
-svg .area { stroke-width: 2; fill-opacity: .28; }
-svg .area.high { fill: #E2483D; stroke: #C9372C; } svg .area.mid { fill: #E2B203; stroke: #B38600; } svg .area.low { fill: #22A06B; stroke: #216E4E; }
-svg .dot.high { fill: #C9372C; } svg .dot.mid { fill: #B38600; } svg .dot.low { fill: #216E4E; }
-svg .score { font-size: 26px; font-weight: 800; } svg .score.high { fill: #AE2E24; } svg .score.mid { fill: #7F5F01; } svg .score.low { fill: #216E4E; }
-svg .cap { font-size: 10px; letter-spacing: .08em; fill: #626F86; }
-svg .link { stroke: #8590A2; stroke-width: 2; fill: none; } svg .link.todo { stroke-dasharray: 5 4; stroke: #B3B9C4; }
-svg .arrowhead { fill: #8590A2; }
-svg .step rect { stroke-width: 1.5; }
-svg .step.done rect { fill: #F3FFF9; stroke: #22A06B; } svg .step.done .badge { fill: #22A06B; }
-svg .step.current rect { fill: #E9F2FF; stroke: #0C66E4; stroke-width: 2.5; } svg .step.current .badge { fill: #0C66E4; }
-svg .step.warn rect { fill: #FFF7D6; stroke: #E2B203; stroke-width: 2.5; } svg .step.warn .badge { fill: #B38600; }
-svg .step.todo rect { fill: #F7F8F9; stroke: #DCDFE4; stroke-dasharray: 4 3; } svg .step.todo .badge { fill: #8590A2; }
-svg .num { font-size: 11px; font-weight: 700; fill: #fff; }
-svg .slabel { font-size: 13px; font-weight: 653; fill: #172B4D; }
-svg .sdetail { font-size: 10.5px; fill: #44546F; }
+.col { border-radius: 10px; background: color-mix(in srgb, var(--sf-surface) 70%, transparent); }
+.rules { font-size: 11px; color: var(--sf-mute); margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--sf-line); }
 
 svg text { font-family: inherit; }
+/* radar */
+svg .ring { fill: none; stroke: var(--sf-line); stroke-width: 1; }
+svg .ring:last-of-type { stroke-dasharray: none; }
+svg .spoke { stroke: var(--sf-line); stroke-width: 1; stroke-dasharray: 2 3; }
+svg .axis { font-size: 11px; font-weight: 700; fill: var(--sf-ink); }
+svg .raw { font-size: 10px; fill: var(--sf-mute); }
+svg .area { stroke-width: 2; fill-opacity: .22; stroke-linejoin: round; animation: sf-grow .7s cubic-bezier(.2,.8,.2,1) both; transform-origin: 230px 150px; }
+svg .area.high { fill: var(--sf-bad); stroke: var(--sf-bad); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--sf-bad) 40%, transparent)); }
+svg .area.mid  { fill: var(--sf-warn); stroke: #B38600;   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--sf-warn) 45%, transparent)); }
+svg .area.low  { fill: var(--sf-ok); stroke: var(--sf-ok-tx); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--sf-ok) 40%, transparent)); }
+svg .dot { stroke: var(--sf-surface); stroke-width: 1.5; }
+svg .dot.high { fill: var(--sf-bad); } svg .dot.mid { fill: #B38600; } svg .dot.low { fill: var(--sf-ok-tx); }
+svg .score { font-size: 24px; font-weight: 800; letter-spacing: -.03em; paint-order: stroke; stroke: var(--sf-surface); stroke-width: 4px; }
+svg .score.high { fill: var(--sf-bad-tx); } svg .score.mid { fill: var(--sf-warn-tx); } svg .score.low { fill: var(--sf-ok-tx); }
+svg .scorecap { font-size: 9px; font-weight: 700; letter-spacing: .12em; fill: var(--sf-mute); paint-order: stroke; stroke: var(--sf-surface); stroke-width: 3px; }
+@keyframes sf-grow { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* lifecycle */
+svg .cap { font-size: 10px; font-weight: 700; letter-spacing: .1em; fill: var(--sf-mute); }
+svg .link { stroke: color-mix(in srgb, var(--sf-ink) 40%, transparent); stroke-width: 2; fill: none; }
+svg .link.todo { stroke: var(--sf-line); stroke-dasharray: 4 4; }
+svg .arrowhead { fill: color-mix(in srgb, var(--sf-ink) 45%, transparent); }
+svg .step > rect { stroke-width: 1.5; fill: var(--sf-surface); filter: drop-shadow(0 1px 1px #091E421F) drop-shadow(0 6px 12px #091E4214); }
+svg .step.done > rect { stroke: var(--sf-ok); } svg .step.done .badge { fill: var(--sf-ok); }
+svg .step.current > rect { fill: var(--sf-info-bg); stroke: var(--sf-brand); stroke-width: 2.5; }
+svg .step.current .badge { fill: var(--sf-brand); animation: sf-pulse 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+svg .step.warn > rect { fill: var(--sf-warn-bg); stroke: var(--sf-warn); stroke-width: 2.5; } svg .step.warn .badge { fill: #B38600; }
+svg .step.todo > rect { fill: var(--sf-sunken); stroke: var(--sf-line); stroke-dasharray: 4 3; filter: none; } svg .step.todo .badge { fill: var(--ds-icon-subtle, #8590A2); }
+svg .num { font-size: 11px; font-weight: 700; fill: #fff; }
+svg .slabel { font-size: 13px; font-weight: 653; fill: var(--sf-ink); }
+svg .sdetail { font-size: 10.5px; fill: var(--sf-sub); }
+@keyframes sf-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+
+@media (prefers-reduced-motion: reduce) { svg .area, svg .step.current .badge { animation: none; } }

@@ -94,6 +94,79 @@ footer{padding:48px 0;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 footer a{color:var(--sub)}
 @media (max-width:900px){nav .links{display:none}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}.stats,.grid3,.price{grid-template-columns:1fr}.trust{grid-template-columns:1fr 1fr}.feature,.feature.rev{grid-template-columns:1fr;gap:28px}.feature.rev .txt{order:0}.float{display:none}}
+/* ===== v2 polish ===== */
+::selection{background:#3DDC9755}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:6px}
+nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30,66,.25)}
+.brand img{border-radius:8px;box-shadow:0 4px 12px -4px rgba(11,31,75,.5)}
+.eyebrow{box-shadow:0 1px 0 rgba(9,30,66,.04),0 6px 16px -10px rgba(9,30,66,.25)}
+.eyebrow b{display:inline-flex;align-items:center;gap:6px}.eyebrow b:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 0 rgba(61,220,151,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 8px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
+.hero:after{animation:breathe 9s ease-in-out infinite}
+@keyframes breathe{50%{transform:translateX(-50%) scale(1.06);opacity:.85}}
+.mark:after{transform-origin:left;animation:hl .9s .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes hl{from{transform:skewX(-8deg) rotate(-1deg) scaleX(0)}to{transform:skewX(-8deg) rotate(-1deg) scaleX(1)}}
+.btn{transition:transform .15s,box-shadow .15s,background .15s}.btn.primary:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 #0B1F4B,0 14px 28px -8px rgba(12,102,228,.6)}
+/* hero stage: live gate console in front of a screenshot collage */
+.stage{position:relative;max-width:1100px;margin:58px auto 0;min-height:560px}
+.stage .shot{position:absolute;margin:0;width:78%;left:0;top:0;transform:perspective(1600px) rotateY(9deg) rotateX(2deg);transform-origin:left center}
+.stage .back{position:absolute;right:0;top:70px;width:46%;border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 48px -20px rgba(9,30,66,.35);transform:rotate(2.2deg);opacity:.95}
+.stage .back img{display:block;width:100%}
+.chrome{display:flex;gap:6px;align-items:center;padding:9px 12px;background:#F4F5F7;border-bottom:1px solid var(--line)}
+.chrome i{width:9px;height:9px;border-radius:50%;background:#DCDFE4;display:block}.chrome span{margin-left:10px;font:500 12px Inter,sans-serif;color:var(--mute)}
+.console{position:absolute;right:4%;bottom:-6px;width:min(460px,92%);text-align:left;color:#DCE3EA;border-radius:14px;overflow:hidden;
+  background:radial-gradient(ellipse 80% 60% at 100% 0%,rgba(61,220,151,.14),transparent 60%),linear-gradient(180deg,#14213D,#0B1428);
+  box-shadow:0 40px 80px -24px rgba(9,30,66,.6),0 0 0 1px rgba(255,255,255,.06) inset;font:500 13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;z-index:3}
+.console .bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08);font-family:Inter,sans-serif;font-size:13px;color:#fff;font-weight:600}
+.console .bar img{width:22px;height:22px;border-radius:6px}.console .bar small{margin-left:auto;color:#8C9BAB;font-weight:500}
+.console ol{list-style:none;margin:0;padding:10px 0}
+.console li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;padding:7px 16px;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.console li.on{opacity:1;transform:none}
+.console li .f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.console li .f em{color:#8C9BAB;font-style:normal}
+.console li:before{content:"";width:8px;height:8px;border-radius:50%;background:#3B4A63}
+.console li.on.g-allow:before{background:#3DDC97}.console li.on.g-hold:before{background:#FFB020}.console li.on.g-block:before{background:#F87168}
+.console .v{font:700 11px Inter,sans-serif;letter-spacing:.04em;padding:3px 8px;border-radius:999px;opacity:0;transition:opacity .25s .25s}
+.console li.on .v{opacity:1}.console .v.allow{background:rgba(61,220,151,.16);color:#7EE2B8}.console .v.hold{background:rgba(255,176,32,.16);color:#FFCF70}.console .v.block{background:rgba(248,113,104,.16);color:#FDA29B}
+.console .sum{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid rgba(255,255,255,.08);font-family:Inter,sans-serif;font-size:13px;color:#B6C2CF;min-height:48px}
+.console .sum b{color:#fff}
+.console .cursor{display:inline-block;width:7px;height:14px;background:#3DDC97;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.stage .float{z-index:4;backdrop-filter:blur(6px);background:rgba(255,255,255,.92)}
+.stage .f1{left:-10px;bottom:70px}.stage .f2{left:46%;top:-18px;right:auto}
+.float{animation:bob 6s ease-in-out infinite}.f2{animation-delay:-3s}
+@keyframes bob{50%{transform:translateY(-6px)}}
+/* logos */
+.logos .row span{transition:color .2s}.logos .row span:hover{color:var(--ink)}
+/* stats */
+.stat{position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.stat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--amber),var(--mint))}
+.stat:hover{transform:translateY(-3px);box-shadow:0 18px 36px -18px rgba(9,30,66,.3)}
+.stat b{background:linear-gradient(135deg,var(--navy),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+/* how it works: the logo's S path connects the three steps */
+.flow{position:relative;align-items:stretch}.arrow{align-self:center}
+.node{position:relative;transition:transform .25s,border-color .25s;background:linear-gradient(180deg,#1D2125,#16191D)}
+.node:hover{transform:translateY(-4px);border-color:#3DDC9766}
+.node .n{display:flex;align-items:center;gap:8px}.node .n:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor}
+.node:first-child .n{color:#FFB020}
+.arrow{position:relative;width:46px;height:2px;font-size:0;background:linear-gradient(90deg,#FFB020,#3DDC97);border-radius:2px}
+.arrow:after{content:"";position:absolute;right:-2px;top:-4px;border:5px solid transparent;border-left:8px solid #3DDC97}
+.arrow:before{content:"";position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 10px #3DDC97;animation:travel 2.2s ease-in-out infinite}
+@keyframes travel{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 8px);opacity:0}}
+/* features */
+.frame{position:relative;transition:transform .3s,box-shadow .3s}
+.frame:hover{transform:translateY(-4px);box-shadow:0 30px 60px -22px rgba(9,30,66,.4)}
+.feature .txt h3{position:relative}
+.feature .num{display:inline-block;font:700 12px Inter,sans-serif;letter-spacing:.12em;color:var(--blue);margin-bottom:10px}
+.card{transition:transform .2s,box-shadow .2s,border-color .2s}.card:hover{transform:translateY(-3px);box-shadow:0 18px 36px -20px rgba(9,30,66,.35);border-color:#C7D1DB}
+.ico{background:linear-gradient(135deg,#E9F2FF,#DCFFF1);color:var(--navy)}
+.plan.pro{position:relative}.plan.pro:before{content:"Most teams";position:absolute;top:-12px;right:24px;font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:linear-gradient(90deg,var(--blue),#1868DB);padding:4px 10px;border-radius:999px}
+.final{position:relative;overflow:hidden}.final:after{content:"";position:absolute;inset:auto -10% -60% -10%;height:120%;background:radial-gradient(closest-side,rgba(61,220,151,.18),transparent);animation:breathe2 8s ease-in-out infinite;pointer-events:none}
+@keyframes breathe2{50%{transform:scale(1.08)}}
+.final>*{position:relative;z-index:1}
+/* reveal on scroll */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)}.rv.in{opacity:1;transform:none}
+@media (max-width:900px){.stage{min-height:0}.stage .shot{position:relative;width:100%;transform:none}.stage .back{display:none}.console{position:relative;right:auto;bottom:auto;margin:-40px auto 0;width:94%}.arrow{width:2px;height:32px;background:linear-gradient(180deg,#FFB020,#3DDC97)}.arrow:after,.arrow:before{display:none}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}.console li{opacity:1;transform:none}.console .v{opacity:1}}
 </style>
 </head>
 <body>
@@ -113,8 +186,20 @@ footer a{color:var(--sub)}
     <a class="btn ghost" href="#how">See how it works</a>
   </div>
   <div class="fine">Every feature free for up to 10 users · Runs inside Atlassian · No AI makes the call</div>
-  <div class="shot">
-    <img src="img/triage.jpg" alt="ShakeFix Triage in Jira: every reported bug ranked worst first">
+  <div class="stage">
+    <div class="back" aria-hidden="true"><div class="chrome"><i></i><i></i><i></i><span>Blast radius</span></div><img src="img/map.jpg" alt=""></div>
+    <div class="shot"><div class="chrome"><i></i><i></i><i></i><span>ShakeFix Triage · Jira</span></div>
+      <img src="img/triage.jpg" alt="ShakeFix Triage in Jira: every reported bug ranked worst first"></div>
+    <div class="console" role="img" aria-label="Example gate run: four files checked, one ALLOW, one ALLOW for a new test, one HOLD because three other screens draw it, one BLOCK because it is off the path. Overall verdict HOLD.">
+      <div class="bar"><img src="img/logo.png" alt="">shakefix gate <small>KAN-9 · /cart</small></div>
+      <ol id="gate">
+        <li class="g-allow"><span class="f">CartItems.tsx <em>· on the path</em></span><span class="v allow">ALLOW</span></li>
+        <li class="g-allow"><span class="f">cart.e2e.ts <em>· new regression test</em></span><span class="v allow">ALLOW</span></li>
+        <li class="g-hold"><span class="f">ProductPrice.tsx <em>· 3 other screens</em></span><span class="v hold">HOLD</span></li>
+        <li class="g-block"><span class="f">utils/currency.ts <em>· off the path</em></span><span class="v block">BLOCK</span></li>
+      </ol>
+      <div class="sum" id="gsum"><span class="cursor"></span></div>
+    </div>
     <div class="float f1"><span class="pill hold">HOLD</span><b>3 other screens</b>also draw the file this fix edits. A person approves.</div>
     <div class="float f2"><b>554 patients</b>saw a wrong dose. One reported it.</div>
   </div>
@@ -154,38 +239,38 @@ footer a{color:var(--sub)}
 
   <div class="feature">
     <div class="txt">
-      <h3>A gate your coding agent can't argue with.</h3>
+      <span class="num">01 / 04</span><h3>A gate your coding agent can't argue with.</h3>
       <p>Paste a diff, or let Claude Code or Cursor check their own patch over MCP before they finish.</p>
       <ul><li>ALLOW on the reported path, HOLD if other screens share the file, BLOCK if it misses</li><li>Readable rule cards explain every verdict</li><li>A HOLD is never approved automatically</li></ul>
     </div>
-    <div class="frame"><img src="img/gate.jpg" alt="The fix gate on a Jira issue with rule cards"></div>
+    <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/gate.jpg" alt="The fix gate on a Jira issue with rule cards"></div>
   </div>
 
   <div class="feature rev">
     <div class="txt">
-      <h3>See the blast radius before you merge.</h3>
+      <span class="num">02 / 04</span><h3>See the blast radius before you merge.</h3>
       <p>A live map from the screen the user saw, through every file a change reaches, to the other screens it would affect.</p>
       <ul><li>Render path from route to component</li><li>Other screens that draw the same code</li><li>Risk radar and lifecycle per bug</li></ul>
     </div>
-    <div class="frame"><img src="img/map.jpg" alt="Blast radius map"></div>
+    <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/map.jpg" alt="Blast radius map"></div>
   </div>
 
   <div class="feature">
     <div class="txt">
-      <h3>Tell the people who never reported it.</h3>
+      <span class="num">03 / 04</span><h3>Tell the people who never reported it.</h3>
       <p>ShakeFix counts everyone who hit the bug, with a timeline, and drafts a notice task for a person to review. It never sends anything itself.</p>
       <ul><li>Victim count and timeline per bug</li><li>Win back: users who left or uninstalled</li><li>Every session it ruled out, explained</li></ul>
     </div>
-    <div class="frame"><img src="img/victims.jpg" alt="Victim charts for a bug"></div>
+    <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/victims.jpg" alt="Victim charts for a bug"></div>
   </div>
 
   <div class="feature rev">
     <div class="txt">
-      <h3>Autopilot for release managers.</h3>
+      <span class="num">04 / 04</span><h3>Autopilot for release managers.</h3>
       <p>Policies, SLA deadlines for telling the people affected, locked guardrails and an audit log of every action, across all projects.</p>
       <ul><li>Triage queue ranked worst first by a fixed rule</li><li>Dashboard gadget and weekly report</li><li>Ask ShakeFix in Rovo from any row</li></ul>
     </div>
-    <div class="frame"><img src="img/autopilot.jpg" alt="ShakeFix Autopilot"></div>
+    <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/autopilot.jpg" alt="ShakeFix Autopilot"></div>
   </div>
 </div></section>
 
@@ -249,5 +334,38 @@ footer a{color:var(--sub)}
   <div style="width:100%;font-size:12px">Jira, Rovo, Bitbucket and Atlassian are trademarks of Atlassian. ShakeFix is an independent app and is not made or endorsed by Atlassian.</div>
 </div></footer>
 
+<script>
+(()=>{
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const nav = document.querySelector("nav");
+  addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
+  // reveal on scroll
+  const els = document.querySelectorAll(".stat,.node,.feature,.card,.plan,details,.frame");
+  els.forEach(e => e.classList.add("rv"));
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
+  els.forEach(e => io.observe(e));
+  // count up the proof numbers
+  const nums = document.querySelectorAll(".stat b");
+  const co = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return; co.unobserve(e.target);
+    const el = e.target, end = +el.textContent.replace(/,/g, ""); if (!end || reduce) return;
+    const t0 = performance.now(), d = 1100;
+    const step = t => { const k = Math.min(1, (t - t0) / d), v = Math.round(end * (1 - Math.pow(1 - k, 3))); el.textContent = v.toLocaleString("en-US"); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }), { threshold: .6 });
+  nums.forEach(n => co.observe(n));
+  // the gate console: verdicts land one file at a time, then the overall verdict, then it loops
+  const rows = [...document.querySelectorAll("#gate li")], sum = document.getElementById("gsum");
+  const done = '<span class="pill hold">HOLD</span> <span>Overall: <b>a person approves</b> before merge.</span>';
+  if (reduce) { rows.forEach(r => r.classList.add("on")); sum.innerHTML = done; return; }
+  const run = () => {
+    rows.forEach(r => r.classList.remove("on")); sum.innerHTML = '<span class="cursor"></span>&nbsp;checking 4 files against the code graph…';
+    rows.forEach((r, i) => setTimeout(() => r.classList.add("on"), 700 + i * 650));
+    setTimeout(() => { sum.innerHTML = done; }, 700 + rows.length * 650 + 200);
+    setTimeout(run, 9000);
+  };
+  run();
+})();
+</script>
 </body>
 </html>

@@ -6,16 +6,13 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
+import { Card, Inset, Kicker, Meta, Panel, Spotlight, Stat as Tile, StatRow, Steps, TrustNote, Verdict, verdictTone, VERDICT_WORDS } from "./ui.jsx";
 
-const APPEARANCE = { ALLOW: "success", HOLD: "moved", BLOCK: "removed" };
+// v2 issue panel: header = verdict strip + step tracker + 4 tiles + "do this next" + risk frame. Tabs keep their data.
 const short = f => f.replace("src/frontend/", "");
 const fmt = n => Number(n).toLocaleString("en-US");
-const chartBox = xcss({ padding: "space.150", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "border.radius.200", width: "380px" });
-const card = xcss({ padding: "space.200", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "border.radius.200" });
-
-function Verdict({ v }) {
-  return <Lozenge appearance={APPEARANCE[v] ?? "default"} isBold>{v}</Lozenge>;
-}
+const chartBox = xcss({ padding: "space.200", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "radius.large", width: "380px" });
+const card = xcss({ padding: "space.250", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "radius.large" });
 
 function Problem({ error }) {
   if (!error) return null;
@@ -108,7 +105,7 @@ function ScopeTab({ scope }) {
             : <Text size="small">No end-to-end test covers this screen yet, so a fix must bring its own test.</Text>}
         </Stack>
       </Box>
-      <Text size="small" color="color.text.subtlest">Computed in {scope.ms} ms by {scope.engine.name}: a throwaway graph per issue, Cypher decides.</Text>
+      <Inset><Inline spread="space-between" alignBlock="center" shouldWrap space="space.100"><Meta items={[["Computed in", `${scope.ms} ms`], ["Engine", scope.engine.name], ["Method", "a throwaway graph per issue, Cypher decides"]]} /><TrustNote /></Inline></Inset>
     </Stack>
   );
 }
@@ -179,63 +176,76 @@ function WhoTab() {
   );
 }
 
-// ---------- header: status, stat tiles, progress ----------
-const tile = xcss({ padding: "space.150", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "border.radius.200", minWidth: "128px" });
-function Stat({ label, children }) {
-  return (
-    <Box xcss={tile}>
-      <Stack space="space.050">
-        <Text size="small" weight="medium" color="color.text.subtle">{label}</Text>
-        {children}
-      </Stack>
-    </Box>
-  );
-}
+// ---------- header: verdict strip, step tracker, tiles, next step, risk frame ----------
 // Opens Rovo chat beside the issue with the ShakeFix agent and the question for this stage.
-function AskButton({ state, stage }) {
+function AskButton({ state, stage, appearance = "primary" }) {
   const [on, setOn] = useState(false);
   useEffect(() => { rovoAvailable().then(setOn); }, []);
   if (!on) return null;
-  const g = state.gate, v = state.victims;
+  const g = state.gate;
   const step = !g ? "gate" : g.verdict === "BLOCK" ? "rework" : g.verdict === "HOLD" ? "approve" : stage === 2 ? "victims" : stage === 3 ? "tell" : "done";
-  return <Button appearance="primary" onClick={() => askShakeFix(questionFor(state.issueKey, step))}>Ask ShakeFix</Button>;
+  return <Button appearance={appearance} onClick={() => askShakeFix(questionFor(state.issueKey, step))}>Ask ShakeFix</Button>;
+}
+
+// What to do now, in one sentence, derived only from data already on screen (no new resolver).
+function nextStep(state, stage) {
+  const g = state.gate, v = state.victims;
+  const who = state.bug?.id === "pharmacy" ? "patients" : "customers";
+  if (!g) return { tone: "brand", icon: "search", title: "Check the proposed fix against the scope", body: `Paste the diff or pick a sample patch in the Gate tab. Only the ${state.scope.scope.length} files on the path may change.` };
+  if (g.verdict === "BLOCK") return { tone: "danger", icon: "cross-circle", title: "Do not ship this fix", body: "It edits files off the path from the screen the user saw. Remove the BLOCK rows and check again." };
+  if (g.verdict === "HOLD") return { tone: "warning", icon: "warning", title: "A person must approve this fix", body: "It edits a file other screens also draw. See Who to call for the owners; HOLD is never treated as approved." };
+  if (v?.status === "running") return { tone: "discovery", icon: "refresh", title: "Finding everyone who saw the bug", body: `Searched ${fmt(v.searched)} of ${fmt(v.total)} sessions so far.` };
+  if (stage === 2) return { tone: "discovery", icon: "people-group", title: "Find who else saw this bug", body: "The fix is allowed. Open Silent victims to follow the broken code to every session on the bad build." };
+  if (stage === 3) return { tone: "danger", icon: "error", title: `Tell ${fmt(v.confirmed)} ${who} who never reported it`, body: "Create the notice task in Silent victims. ShakeFix drafts it for a person to review; it never sends anything." };
+  return { tone: "success", icon: "check-circle", title: "Everyone affected is covered", body: `Notice task ${v.noticeKey} is drafted for review.` };
 }
 
 function Header({ state }) {
   const s = state.shake, g = state.gate, v = state.victims;
   const victims = v?.status === "done" ? fmt(v.confirmed) : v?.status === "running" ? `${fmt(v.foundSoFar)}…` : "–";
   const stage = !g ? 1 : v?.status !== "done" ? 2 : !v.noticeKey ? 3 : 4;
-  const st = i => (i < stage ? "visited" : i === stage ? "current" : "unvisited");
+  const gateState = !g ? "current" : g.verdict === "ALLOW" ? "done" : "warn";
+  const steps = [
+    { label: "Scope", state: "done", note: `${state.scope.scope.length} files` },
+    { label: "Gate", state: gateState, note: g ? g.verdict : null },
+    { label: "Silent victims", state: stage > 2 ? "done" : stage === 2 && g?.verdict === "ALLOW" ? "current" : "todo", note: v?.status === "done" ? fmt(v.confirmed) : null },
+    { label: "Tell them", state: stage > 3 ? "done" : stage === 3 ? "current" : "todo" },
+  ];
+  const n = nextStep(state, stage);
   return (
-    <Stack space="space.150">
-      <Inline space="space.100" alignBlock="center" spread="space-between">
-        <Inline space="space.100" alignBlock="center">
+    <Stack space="space.200">
+      <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
           <Heading size="medium">ShakeFix</Heading>
-          {g ? <Verdict v={g.verdict} /> : <Lozenge>no fix checked yet</Lozenge>}
+          {g ? <Verdict v={g.verdict} withWords /> : <Lozenge>no fix checked yet</Lozenge>}
           <Lozenge appearance={state.bug?.fixedIn ? "success" : "removed"}>{state.bug?.fixedIn ? `fixed in ${state.bug.fixedIn}` : "still live"}</Lozenge>
         </Inline>
-        <Inline space="space.100" alignBlock="center">
-          <AskButton state={state} stage={stage} />
-          <Text size="small" color="color.text.subtlest">No outbound calls · no LLM calls</Text>
-        </Inline>
+        <Inline space="space.150" alignBlock="center"><TrustNote>No outbound calls · no LLM calls</TrustNote><AskButton state={state} stage={stage} appearance="default" /></Inline>
       </Inline>
-      <Box xcss={card}>
-        <Stack space="space.075">
+
+      <Steps steps={steps} />
+
+      <Card accent="brand" kicker="THE REPORT">
+        <Stack space="space.100">
           <Text weight="medium">“{s.said}”</Text>
           <TagGroup>
-            <Tag text={`screen ${s.route}`} />
-            <Tag text={`pointed at ${s.element}`} />
+            <Tag text={`screen ${s.route}`} color="blueLight" />
+            <Tag text={`pointed at ${s.element}`} color="purpleLight" />
             <Tag text={`build ${s.build}`} />
             <Tag text={`session ${s.session}`} />
           </TagGroup>
         </Stack>
-      </Box>
-      <Inline space="space.100" shouldWrap>
-        <Stat label="Files a fix may touch"><Heading size="medium">{state.scope.scope.length}</Heading></Stat>
-        <Stat label="Gate">{g ? <Inline><Verdict v={g.verdict} /></Inline> : <Heading size="medium">–</Heading>}</Stat>
-        <Stat label="Silent victims"><Heading size="medium">{victims}</Heading></Stat>
-        <Stat label={state.bug?.id === "pharmacy" ? "Patients told" : "Customers told"}>{v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>{v.noticeKey}</Link> : <Heading size="medium">–</Heading>}</Stat>
-      </Inline>
+      </Card>
+
+      <StatRow>
+        <Tile label="Files a fix may touch" value={state.scope.scope.length} icon="file" sub={`on the path from ${s.route}`} />
+        <Tile label="Gate" value={g ? g.verdict : "–"} icon={g ? undefined : "search"} look={!g ? "neutral" : g.verdict === "ALLOW" ? "good" : g.verdict === "HOLD" ? "warn" : "alarm"} sub={g ? VERDICT_WORDS[g.verdict] : "no fix checked yet"} />
+        <Tile label="Silent victims" value={victims} icon="people-group" look={v?.status === "done" && v.confirmed > 0 && !v.noticeKey ? "alarm" : "neutral"} sub={v?.status === "done" ? "saw it, never reported it" : "found after the gate"} />
+        <Tile label={state.bug?.id === "pharmacy" ? "Patients told" : "Customers told"} value={v?.noticeKey ? v.noticeKey : "–"} icon="email" look={v?.noticeKey ? "good" : "neutral"} sub={v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>open the notice task</Link> : "no notice task yet"} />
+      </StatRow>
+
+      <Spotlight tone={n.tone} icon={n.icon} title={n.title} body={n.body} action={<AskButton state={state} stage={stage} />} />
+
       <Frame resource="risk" />
     </Stack>
   );
@@ -244,15 +254,14 @@ function Header({ state }) {
 // ---------- tab 2: gate ----------
 // One gate decision as a readable rule: "If the fix edits [fn] in [file], [reason] -> VERDICT".
 // The words come from the Cypher gate's own reason, so the card cannot say more than the graph decided.
-const ruleCard = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", backgroundColor: "color.background.neutral.subtle" });
 function RuleCard({ f, route }) {
   const also = f.why.startsWith("on the path, but also drawn on ") ? f.why.replace("on the path, but also drawn on ", "").split(", ") : null;
   const isNew = f.why === "new regression test";
   const isGuard = f.why.startsWith("edits an existing test");
   return (
-    <Box xcss={ruleCard}>
+    <Panel accent={verdictTone(f.verdict)}>
       <Stack space="space.075">
-        <Text size="small" color="color.text.subtlest">GATE RULE · {f.verdict === "ALLOW" ? "MAY EDIT" : f.verdict === "HOLD" ? "A PERSON APPROVES" : "DO NOT SHIP"}</Text>
+        <Kicker>{`GATE RULE · ${(VERDICT_WORDS[f.verdict] ?? "").toUpperCase()}`}</Kicker>
         <Inline space="space.075" alignBlock="center" shouldWrap>
           <Text weight="bold">If</Text><Text>the fix {isNew ? "adds" : "edits"}</Text>
           {!isNew && f.fn && !f.fn.startsWith("(") && <><Tag text={`${f.fn}()`} color="blueLight" /><Text>in</Text></>}
@@ -268,7 +277,7 @@ function RuleCard({ f, route }) {
         </Inline>
         {f.via?.length > 0 && <Text size="small" color="color.text.subtlest">Path: {f.via.map(short).join(" → ")}</Text>}
       </Stack>
-    </Box>
+    </Panel>
   );
 }
 
@@ -300,11 +309,10 @@ function GateTab({ patches, gate, route, onGated }) {
       </ButtonGroup>
       <Problem error={error} />
       {gate && (
-        <Box xcss={card}>
+        <Card accent={verdictTone(gate.verdict)} kicker="VERDICT">
           <Stack space="space.150">
-            <Inline space="space.100" alignBlock="center">
-              <Heading size="small">Verdict</Heading>
-              <Verdict v={gate.verdict} />
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Verdict v={gate.verdict} withWords />
               {gate.patchId && <Lozenge>{gate.patchId}</Lozenge>}
               {gate.by === "agent" && <Lozenge appearance="new">checked by an agent (Rovo or MCP)</Lozenge>}
               {gate.note && <Text>{gate.note}</Text>}
@@ -314,8 +322,9 @@ function GateTab({ patches, gate, route, onGated }) {
             </Stack>
             {gate.verdict === "HOLD" && <SectionMessage appearance="warning" title="A person must approve this"><Text>HOLD is never treated as approved, by the app or by the Rovo agent.</Text></SectionMessage>}
             {gate.verdict === "BLOCK" && <SectionMessage appearance="error" title="Do not ship"><Text>Remove the BLOCK rows and check again.</Text></SectionMessage>}
+            <TrustNote />
           </Stack>
-        </Box>
+        </Card>
       )}
     </Stack>
   );
@@ -381,12 +390,13 @@ function VictimsTab({ state, onRefresh }) {
   const screen = rx ? "the medication list" : state.bug?.id === "checkout" ? "the order total" : "the cart line";
   return (
     <Stack space="space.200">
-      <Box xcss={card}>
+      <Card accent={v.noticeKey ? "success" : "danger"} kicker="SILENT VICTIMS · CONFIRMED BY REPLAY">
         <Stack space="space.050">
-          <Heading size="large">{fmt(v.confirmed)} silent victims</Heading>
-          <Text>sessions saw this bug and never reported it. {fmt(v.candidates)} graph candidates; {fmt(v.droppedByReplay)} dropped by replaying the fix on exactly what they saw. Searched {fmt(v.sessionsSearched)} sessions ({(v.ms.total / 1000).toFixed(1)} s of graph work).</Text>
+          <Heading size="xxlarge">{fmt(v.confirmed)}</Heading>
+          <Text weight="medium">sessions saw this bug and never reported it.</Text>
+          <Text size="small" color="color.text.subtle">{fmt(v.candidates)} graph candidates; {fmt(v.droppedByReplay)} dropped by replaying the fix on exactly what they saw. Searched {fmt(v.sessionsSearched)} sessions ({(v.ms.total / 1000).toFixed(1)} s of graph work).</Text>
         </Stack>
-      </Box>
+      </Card>
       {v.window && (
         <SectionMessage appearance="discovery" title={`Impact window: ${v.window.from.at} (build ${v.window.from.build}, first with the bug) → ${v.window.to ? `${v.window.to.at} (build ${v.window.to.build}, the fix)` : "now"}`}>
           <Text>Only sessions on a build inside this window can have seen the bug, whatever time they were open.</Text>

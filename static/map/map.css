@@ -1,42 +1,113 @@
-body { margin: 0; font-family: var(--ds-font-family-body, "Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif); color: var(--ds-text, #172B4D); -webkit-font-smoothing: antialiased; background: transparent; }
-.frame { border-radius: 8px; padding: 16px; background: var(--ds-surface-raised, #fff); box-shadow: var(--ds-shadow-raised, 0 1px 1px #091E4240, 0 0 1px #091E424F); margin: 2px; }
-.title { font-weight: 653; font-size: 16px; line-height: 20px; margin-bottom: 4px; color: var(--ds-text, #172B4D); }
-.head { font-size: 13px; color: #44546F; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.head .key { font-weight: 653; color: #0C66E4; }
-.pill { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; }
-.pill.allow { background: #DCFFF1; color: #216E4E; } .pill.hold { background: #FFF7D6; color: #7F5F01; } .pill.block { background: #FFECEB; color: #AE2E24; }
-.map { overflow-x: auto; }
-svg .cap { font-size: 11px; fill: #626F86; text-transform: uppercase; letter-spacing: .06em; }
-svg .edge { fill: none; stroke: #8590A2; stroke-width: 1.6; }
-svg .edge.also { stroke: #E2B203; stroke-dasharray: 5 4; stroke-width: 2; }
-svg .node rect { stroke-width: 1.5; }
-svg .node .label { font-size: 13px; font-weight: 653; fill: #172B4D; }
-svg .node .sub { font-size: 11px; fill: #626F86; }
-svg .node.screen > rect { fill: #E9F2FF; stroke: #0C66E4; }
-svg .node.allow > rect { fill: #F3FFF9; stroke: #22A06B; }
-svg .node.hold > rect { fill: #FFFBEB; stroke: #E2B203; stroke-width: 2.5; }
-svg .node.other > rect { fill: #FFF7D6; stroke: #E2B203; stroke-dasharray: 5 4; }
-svg .node.block > rect { fill: #FFECEB; stroke: #C9372C; stroke-width: 2.5; }
-svg .node.edited .sub { fill: #172B4D; font-weight: 600; }
-svg .tag.screen { fill: #0C66E4; } svg .tag.allow { fill: #22A06B; } svg .tag.hold, svg .tag.other { fill: #B38600; }
-svg .tag.block { fill: #C9372C; } svg .tag.pointed { fill: #6E5DC6; }
-svg .tagtext { font-size: 10px; font-weight: 700; fill: #fff; letter-spacing: .04em; }
-.legend { font-size: 12px; color: #44546F; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
-.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: -8px; vertical-align: -2px; border: 1.5px solid; }
-.sw.allow { background: #F3FFF9; border-color: #22A06B; } .sw.hold { background: #FFFBEB; border-color: #E2B203; }
-.sw.other { background: #FFF7D6; border-color: #E2B203; border-style: dashed; } .sw.block { background: #FFECEB; border-color: #C9372C; }
-.foot { font-size: 12px; color: #626F86; margin-top: 6px; }
+/* ShakeFix blast radius map + release pipeline (inside a UI Kit Frame on the Triage page).
+   v2: Marker-style polish — dot grid, two soft glows (bug amber → fix mint, brand blue), floating cards,
+   a slow "current" running along the render path. Every colour is an Atlassian token with a light-mode fallback,
+   so dark mode follows Jira. Motion stops under prefers-reduced-motion. */
+:root {
+  --sf-brand: var(--ds-border-brand, #0C66E4);
+  --sf-ink: var(--ds-text, #172B4D);
+  --sf-sub: var(--ds-text-subtle, #44546F);
+  --sf-mute: var(--ds-text-subtlest, #626F86);
+  --sf-line: var(--ds-border, #091E4224);
+  --sf-dot: var(--ds-border, #091E421F);
+  --sf-surface: var(--ds-surface-raised, #FFFFFF);
+  --sf-sunken: var(--ds-surface-sunken, #F7F8F9);
+  --sf-ok: var(--ds-border-success, #22A06B);   --sf-ok-bg: var(--ds-background-success, #DCFFF1);   --sf-ok-tx: var(--ds-text-success, #216E4E);
+  --sf-warn: var(--ds-border-warning, #E2B203); --sf-warn-bg: var(--ds-background-warning, #FFF7D6); --sf-warn-tx: var(--ds-text-warning, #7F5F01);
+  --sf-bad: var(--ds-border-danger, #C9372C);   --sf-bad-bg: var(--ds-background-danger, #FFECEB);   --sf-bad-tx: var(--ds-text-danger, #AE2E24);
+  --sf-info-bg: var(--ds-background-information, #E9F2FF);
+  --sf-disc: var(--ds-border-discovery, #6E5DC6);
+}
+body { margin: 0; font-family: var(--ds-font-family-body, "Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif); color: var(--sf-ink); -webkit-font-smoothing: antialiased; background: transparent; }
 
-.fixfirst { margin-top: 8px; padding: 8px 12px; border-radius: 6px; background: #FFF7D6; color: #533F04; font-size: 13px; }
-.fixfirst b { color: #7F5F01; }
-svg .pstage rect { fill: #F7F8F9; stroke: #B3B9C4; stroke-width: 1.5; }
-svg .pstage.full rect { fill: #F3FFF9; stroke: #22A06B; }
-svg .pstage.neck rect { fill: #FFF7D6; stroke: #E2B203; stroke-width: 2.5; }
-svg .pnum { font-size: 22px; font-weight: 800; fill: #172B4D; }
-svg .plabel { font-size: 12px; font-weight: 653; fill: #172B4D; }
-svg .ppeople { font-size: 11px; fill: #44546F; }
-svg .parrow { stroke: #8590A2; stroke-width: 2; fill: none; }
-svg .pwait rect { fill: #FFECEB; stroke: #E2483D; } svg .pwait text { font-size: 11px; font-weight: 700; fill: #AE2E24; }
-svg .pbar { fill: #DCDFE4; } svg .pbarfill { fill: #22A06B; }
+/* ---------- the stage ---------- */
+.frame {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 12px; padding: 20px 20px 16px; margin: 2px;
+  background: var(--sf-surface);
+  box-shadow: var(--ds-shadow-raised, 0 1px 1px #091E4240, 0 0 1px #091E424F);
+}
+/* dot grid, faded toward the edges so it reads as texture, not noise */
+.frame::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(var(--sf-dot) 1.1px, transparent 1.2px) 0 0 / 18px 18px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 40%, transparent 95%);
+          mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 40%, transparent 95%);
+}
+/* two soft glows: brand blue behind the screen side, mint behind the fix side (the logo's bug → fix journey) */
+.frame::after {
+  content: ""; position: absolute; inset: -20% -10%; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(40% 55% at 12% 30%, color-mix(in srgb, var(--sf-brand) 14%, transparent), transparent 70%),
+    radial-gradient(38% 50% at 88% 75%, color-mix(in srgb, #3DDC97 16%, transparent), transparent 70%);
+  filter: blur(6px);
+}
+.frame + .frame { margin-top: 12px; }
 
+.title { display: flex; align-items: center; gap: 8px; font-weight: 653; font-size: 16px; line-height: 20px; margin-bottom: 6px; color: var(--sf-ink); letter-spacing: -.005em; }
+.title::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #FFB020; box-shadow: 0 0 0 3px color-mix(in srgb, #FFB020 25%, transparent); }
+.head { font-size: 13px; color: var(--sf-sub); margin-bottom: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.head .key { font-weight: 700; color: var(--ds-link, #0C66E4); background: var(--sf-info-bg); padding: 2px 8px; border-radius: 6px; }
+.head .said { font-style: italic; }
+.pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .03em; display: inline-flex; align-items: center; gap: 5px; }
+.pill::before { font-size: 11px; line-height: 1; }
+.pill.allow { background: var(--sf-ok-bg); color: var(--sf-ok-tx); }   .pill.allow::before { content: "✓"; }
+.pill.hold  { background: var(--sf-warn-bg); color: var(--sf-warn-tx); } .pill.hold::before  { content: "!"; }
+.pill.block { background: var(--sf-bad-bg); color: var(--sf-bad-tx); }   .pill.block::before { content: "✕"; }
+
+.map { overflow-x: auto; padding: 6px 2px 4px; scrollbar-width: thin; }
+
+/* ---------- map ---------- */
 svg text { font-family: inherit; }
+svg .cap { font-size: 10.5px; font-weight: 700; fill: var(--sf-mute); text-transform: uppercase; letter-spacing: .1em; }
+svg .edge { fill: none; stroke: color-mix(in srgb, var(--sf-ink) 38%, transparent); stroke-width: 1.8; stroke-linecap: round;
+  stroke-dasharray: 2 7; animation: sf-flow 1.6s linear infinite; }
+svg .edge.also { stroke: var(--sf-warn); stroke-dasharray: 6 5; stroke-width: 2; animation-duration: 2.4s; }
+@keyframes sf-flow { to { stroke-dashoffset: -18; } }
+
+svg .node { transition: transform .18s ease; }
+svg .node > rect { stroke-width: 1.5; fill: var(--sf-surface); filter: drop-shadow(0 1px 1px #091E421F) drop-shadow(0 6px 12px #091E4214); transition: filter .18s ease; }
+svg .node:hover > rect { filter: drop-shadow(0 2px 2px #091E4224) drop-shadow(0 12px 20px #091E4226); }
+svg .node .label { font-size: 13px; font-weight: 653; fill: var(--sf-ink); }
+svg .node .sub { font-size: 11px; fill: var(--sf-mute); }
+svg .node.screen > rect { fill: var(--sf-info-bg); stroke: var(--sf-brand); stroke-width: 2; }
+svg .node.allow > rect  { stroke: var(--sf-ok); }
+svg .node.hold > rect   { fill: var(--sf-warn-bg); stroke: var(--sf-warn); stroke-width: 2.5; }
+svg .node.other > rect  { fill: color-mix(in srgb, var(--sf-warn-bg) 60%, var(--sf-surface)); stroke: var(--sf-warn); stroke-dasharray: 5 4; }
+svg .node.block > rect  { fill: var(--sf-bad-bg); stroke: var(--sf-bad); stroke-width: 2.5; }
+svg .node.edited .sub   { fill: var(--sf-ink); font-weight: 650; }
+/* the box the user pointed at gets a soft halo */
+svg .node.pointed > rect { stroke: var(--sf-disc); stroke-width: 2.5; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sf-disc) 45%, transparent)) drop-shadow(0 6px 12px #091E4214); }
+
+svg .tag.screen { fill: var(--sf-brand); } svg .tag.allow { fill: var(--sf-ok); } svg .tag.hold, svg .tag.other { fill: #B38600; }
+svg .tag.block { fill: var(--sf-bad); } svg .tag.pointed { fill: var(--sf-disc); }
+svg .tagtext { font-size: 10px; font-weight: 700; fill: #fff; letter-spacing: .05em; }
+
+.legend { font-size: 12px; color: var(--sf-sub); display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; margin-top: 10px;
+  padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--sf-sunken) 85%, transparent); backdrop-filter: blur(2px); }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: -10px; vertical-align: -2px; border: 1.5px solid; }
+.sw.allow { background: var(--sf-surface); border-color: var(--sf-ok); } .sw.hold { background: var(--sf-warn-bg); border-color: var(--sf-warn); }
+.sw.other { background: var(--sf-warn-bg); border-color: var(--sf-warn); border-style: dashed; } .sw.block { background: var(--sf-bad-bg); border-color: var(--sf-bad); }
+.foot { font-size: 12px; color: var(--sf-mute); margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--sf-line); }
+
+/* ---------- release pipeline ---------- */
+.fixfirst { margin-top: 10px; padding: 10px 14px 10px 36px; border-radius: 8px; position: relative;
+  background: var(--sf-warn-bg); color: var(--ds-text-warning-inverse, #533F04); font-size: 13px;
+  box-shadow: inset 3px 0 0 var(--sf-warn); }
+.fixfirst::before { content: "!"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; border-radius: 50%;
+  background: #B38600; color: #fff; font: 700 11px/16px inherit; text-align: center; }
+.fixfirst:empty { display: none; }
+.fixfirst b { color: var(--sf-warn-tx); }
+svg .pstage > rect:first-child { fill: var(--sf-surface); stroke: var(--sf-line); stroke-width: 1.5; filter: drop-shadow(0 1px 1px #091E421F) drop-shadow(0 6px 12px #091E4214); }
+svg .pstage.full > rect:first-child { stroke: var(--sf-ok); }
+svg .pstage.neck > rect:first-child { fill: var(--sf-warn-bg); stroke: var(--sf-warn); stroke-width: 2.5; }
+svg .pnum { font-size: 24px; font-weight: 800; fill: var(--sf-ink); letter-spacing: -.02em; }
+svg .plabel { font-size: 11px; font-weight: 700; fill: var(--sf-sub); text-transform: uppercase; letter-spacing: .06em; }
+svg .ppeople { font-size: 11px; fill: var(--sf-sub); }
+svg .parrow { stroke: color-mix(in srgb, var(--sf-ink) 40%, transparent); stroke-width: 2; fill: none; stroke-dasharray: 3 5; animation: sf-flow 1.4s linear infinite; }
+svg .pwait rect { fill: var(--sf-bad-bg); stroke: var(--sf-bad); } svg .pwait text { font-size: 11px; font-weight: 700; fill: var(--sf-bad-tx); }
+svg .pbar { fill: var(--ds-background-neutral, #091E420F); } svg .pbarfill { fill: var(--sf-ok); }
+
+@media (prefers-reduced-motion: reduce) {
+  svg .edge, svg .parrow { animation: none; }
+  svg .node, svg .node > rect { transition: none; }
+}
