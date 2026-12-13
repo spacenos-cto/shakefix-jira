@@ -83,7 +83,7 @@ It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**,
 
 - **Running a graph database inside a Forge function.** We ship Relate's WASM as bytes inside the bundle, so it needs no network and no files.
 - **The victim hunt is too heavy for one Forge call.** Loading 4,000 sessions into Relate takes about 19 s on Forge. We split it into chunks of 1,000 sessions, each well inside the 25 s limit, and save progress after every chunk. A proof check confirms the chunks find exactly the same 1,450 sessions as one full run. (Our first attempt used Forge's async queue, but every push came back 400.)
-- **Honest limits.** We backtested the gate on 10 real human fixes from the shop's history: 6 were BLOCKED, because real fixes reach far beyond the screen the user saw. The gate sends those to a person. We publish this in MISSES.md.
+- **Honest limits.** We backtested the gate on 10 real human fixes from the shop's history: 6 were BLOCKED, because real fixes reach far beyond the screen the user saw. The gate sends those to a person. We publish this in MISSES.md. We then backtested it on **24 real merged PRs written by AI coding agents** (GitHub Copilot and Cursor, one public Next.js app): it held or blocked both PRs that later needed a correction, and allowed none that did, but it also held or blocked 19 of the 22 that turned out fine. Strict by design, and too strict for real agent fixes that live in `lib/` and hooks: [results/agent-backtest.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/results/agent-backtest.md).
 
 ## Accomplishments that we're proud of
 

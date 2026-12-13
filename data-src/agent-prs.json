@@ -1,0 +1,1512 @@
+{
+ "_about": "Real merged pull requests written by AI coding agents (GitHub Copilot coding agent, Cursor background agent) that fix a user-visible UI bug in Official-MoonDao/MoonDAO (Next.js pages router, TypeScript). route/ownerFile/saw were labelled by hand from the PR title/body/linked issue BEFORE the gate ran. files = the merged PR's file list at the base commit (newFile = added). outcome = what really happened afterwards (revert / follow-up regression fix within 30 days / reviewer asked to undo an unrelated change). verdict and rows are written by scripts/agent-backtest.mjs --write.",
+ "labelledAt": "2026-12-13",
+ "cases": [
+  {
+   "id": "moondao-1121",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1121",
+   "title": "Hide project banner when submission deadline passes",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-02-18T19:01:20Z",
+   "baseSha": "9524603a2d9410038ac522312f1d69e209bd25e6",
+   "mergeSha": "a00037c5c55995a39f172bb0929f95f95af836a1",
+   "route": "/",
+   "ownerFile": "ui/components/layout/ProjectBanner.tsx",
+   "element": null,
+   "saw": "site-wide project banner still shows a deadline that has passed",
+   "files": [
+    {
+     "file": "ui/components/layout/ProjectBanner.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/layout/project-banner.cy.tsx",
+     "newFile": true
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/layout/ProjectBanner.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/cypress/integration/layout/project-banner.cy.tsx",
+     "verdict": "ALLOW",
+     "why": "new regression test"
+    }
+   ],
+   "scopeSize": 0
+  },
+  {
+   "id": "moondao-1126",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1126",
+   "title": "Fix temp check voting UI visibility: restrict to senators on temp-check projects only",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-02-13T00:38:13Z",
+   "baseSha": "44a25745fb4c44c32bf5b68e56a4be8ef67fc6ba",
+   "mergeSha": "b8c5f567e5e8878fbbe1f71cde81f51f0a47f144",
+   "route": "/project/[tokenId]",
+   "ownerFile": "ui/components/project/TempCheck.tsx",
+   "element": null,
+   "saw": "temp-check voting UI shows on active projects and to non-senators",
+   "files": [
+    {
+     "file": "ui/components/project/ProjectCard.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/components/project/TempCheck.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/project/temp-check-visibility.cy.tsx",
+     "newFile": true
+    },
+    {
+     "file": "ui/lib/thirdweb/hooks/useIsSenator.tsx",
+     "newFile": true
+    },
+    {
+     "file": "ui/pages/project/[tokenId].tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/project/ProjectCard.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/project/[tokenId].tsx",
+      "ui/lib/utils/rewards.ts",
+      "ui/components/nance/ProjectRewards.tsx",
+      "ui/components/project/ProjectCard.tsx"
+     ]
+    },
+    {
+     "file": "ui/components/project/TempCheck.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    },
+    {
+     "file": "ui/cypress/integration/project/temp-check-visibility.cy.tsx",
+     "verdict": "ALLOW",
+     "why": "new regression test"
+    },
+    {
+     "file": "ui/lib/thirdweb/hooks/useIsSenator.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/pages/project/[tokenId].tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 2
+  },
+  {
+   "id": "moondao-1132",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1132",
+   "title": "Fix Network Team page pagination: paginate after validation, not at SQL level",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-02-16T22:27:09Z",
+   "baseSha": "0d6c9225a1897d5356c16e05de1f5d7f96fb5ace",
+   "mergeSha": "64c0a7ea3aefb7cb32d63da18016380272c0c159",
+   "route": "/network",
+   "ownerFile": "ui/pages/network.tsx",
+   "element": null,
+   "saw": "Network Teams tab: number of teams per page varies between pages",
+   "files": [
+    {
+     "file": "ui/cypress/integration/lib/network/use-network-data.cy.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/network/useNetworkData.ts",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [
+    "ui/package.json",
+    "ui/yarn.lock"
+   ],
+   "outcome": {
+    "needsCorrection": true,
+    "followUpWithin30d": true,
+    "reviewAskedUndo": false,
+    "link": "https://github.com/Official-MoonDao/MoonDAO/pull/1171",
+    "note": "28 days later a human PR ('Dashboard fix') replaced this PR's approach: it switched the Network page back to SQL LIMIT/OFFSET pagination because the client-side version 'fetched everything client-side and capped at ~3 pages'."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/cypress/integration/lib/network/use-network-data.cy.tsx",
+     "verdict": "BLOCK",
+     "why": "edits an existing test that guards this screen"
+    },
+    {
+     "file": "ui/lib/network/useNetworkData.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/network.tsx",
+      "ui/lib/network/useNetworkData.ts"
+     ]
+    }
+   ],
+   "scopeSize": 1,
+   "draftVerdict": "BLOCK"
+  },
+  {
+   "id": "moondao-1134",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1134",
+   "title": "Fix voting redirect to show correct quarter on thank-you page",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-02-18T19:00:59Z",
+   "baseSha": "0aed65476cadeef9f05846584355541bc0136b29",
+   "mergeSha": "9524603a2d9410038ac522312f1d69e209bd25e6",
+   "route": "/projects/thank-you",
+   "ownerFile": "ui/pages/projects/thank-you.tsx",
+   "element": null,
+   "saw": "after voting, thank-you page shows the wrong (Q4) quarter",
+   "files": [
+    {
+     "file": "ui/components/nance/ProjectRewards.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/pages/projects/thank-you.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [
+    "ui/yarn.lock"
+   ],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "The agent touched ui/yarn.lock in its first commit and reverted it itself in the same minute (no reviewer request). A human commit deleted the thank-you page and the agent restored it after a review-bot comment: not an agent change, so not counted."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/nance/ProjectRewards.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/projects/thank-you.tsx",
+      "ui/components/nance/ProjectRewards.tsx"
+     ]
+    },
+    {
+     "file": "ui/pages/projects/thank-you.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 1,
+   "draftVerdict": "BLOCK"
+  },
+  {
+   "id": "moondao-1136",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1136",
+   "title": "Fix network selector unclickable on Brave/Chromium desktop",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-02-16T19:17:13Z",
+   "baseSha": "685ecb67ef2d9ff65889cec820b67ad37c217804",
+   "mergeSha": "0d6c9225a1897d5356c16e05de1f5d7f96fb5ace",
+   "route": "/join",
+   "ownerFile": "ui/components/thirdweb/NetworkSelector.tsx",
+   "element": null,
+   "saw": "network selector on the join flow cannot be changed on Brave/Chromium",
+   "files": [
+    {
+     "file": "ui/components/dashboard/analytics/AnalyticsChainSelector.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/components/thirdweb/NetworkSelector.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [
+    "ui/yarn.lock"
+   ],
+   "outcome": {
+    "needsCorrection": true,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": true,
+    "link": "https://github.com/Official-MoonDao/MoonDAO/pull/1136",
+    "note": "Reviewer (CHANGES_REQUESTED, 16:32): 'Why did you change the yarn.lock file leave it as is'. The agent's first commit had touched ui/yarn.lock; it was reverted before merge."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/dashboard/analytics/AnalyticsChainSelector.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/components/thirdweb/NetworkSelector.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    }
+   ],
+   "scopeSize": 0,
+   "draftVerdict": "BLOCK"
+  },
+  {
+   "id": "moondao-1138",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1138",
+   "title": "Stop vote box clicks from toggling proposal accordion",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-02-18T18:59:57Z",
+   "baseSha": "64c0a7ea3aefb7cb32d63da18016380272c0c159",
+   "mergeSha": "0aed65476cadeef9f05846584355541bc0136b29",
+   "route": "/projects",
+   "ownerFile": "ui/components/layout/NumberStepper.tsx",
+   "element": null,
+   "saw": "clicking the vote % box expands the proposal accordion",
+   "files": [
+    {
+     "file": "ui/components/layout/NumberStepper.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "ALLOW",
+   "rows": [
+    {
+     "file": "ui/components/layout/NumberStepper.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 5
+  },
+  {
+   "id": "moondao-1159",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1159",
+   "title": "Fix mission edit modal: text inputs strip typed characters",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-03-11T03:30:17Z",
+   "baseSha": "de7d1f1fb7a47b73f6aa6b97e547af7e1209aa3e",
+   "mergeSha": "04d296a7623bc3046f1697bdd5843ecdd0d73fd1",
+   "route": "/mission/[tokenId]",
+   "ownerFile": "ui/components/mission/MissionMetadataModal.tsx",
+   "element": null,
+   "saw": "Edit Mission modal: title and tagline cannot be typed into",
+   "files": [
+    {
+     "file": "ui/components/mission/MissionMetadataModal.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "ALLOW",
+   "rows": [
+    {
+     "file": "ui/components/mission/MissionMetadataModal.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 3
+  },
+  {
+   "id": "moondao-1203",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1203",
+   "title": "Fix network list pages showing fewer than 10 cards due to client-side blocked-item filtering",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-03-24T15:35:46Z",
+   "baseSha": "97fc5eff0c2a51736e0374bc507837e6edb26674",
+   "mergeSha": "46e2b73f14c7d7de11728963f4053b8f8076da17",
+   "route": "/network",
+   "ownerFile": "ui/pages/network.tsx",
+   "element": null,
+   "saw": "network list pages show 9 cards instead of 10",
+   "files": [
+    {
+     "file": "ui/cypress/integration/lib/network/utils.cy.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/network/useNetworkData.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/network/utils.ts",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/cypress/integration/lib/network/utils.cy.ts",
+     "verdict": "BLOCK",
+     "why": "edits an existing test that guards this screen"
+    },
+    {
+     "file": "ui/lib/network/useNetworkData.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/network.tsx",
+      "ui/lib/network/useNetworkData.ts"
+     ]
+    },
+    {
+     "file": "ui/lib/network/utils.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/network.tsx",
+      "ui/lib/network/useNetworkData.ts",
+      "ui/lib/network/utils.ts"
+     ]
+    }
+   ],
+   "scopeSize": 1
+  },
+  {
+   "id": "moondao-1205",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1205",
+   "title": "Fix Citizenship nav item incorrectly active when on /network?tab=teams",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-03-24T15:36:17Z",
+   "baseSha": "46e2b73f14c7d7de11728963f4053b8f8076da17",
+   "mergeSha": "76cf9f2068c4bfa03120740d0ee0f1075667c6bd",
+   "route": "/network",
+   "ownerFile": "ui/components/layout/TopNavBar.tsx",
+   "element": null,
+   "saw": "on Explore Teams the Citizenship nav item is highlighted instead of Teams",
+   "files": [
+    {
+     "file": "ui/components/layout/Sidebar/NavigationLink.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/components/layout/TopNavBar.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/layout/Sidebar/NavigationLink.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/components/layout/TopNavBar.tsx",
+     "verdict": "HOLD",
+     "why": "on the path, but also drawn on /overview-vote, /governance-proposals, /roadmap, /treasury, /townhall, /thank-you, /terms-of-service, /team/[tokenIdOrName], /team, /submit, /resources, /quests, /proposals, /proposal/[proposal], /projects-overview, /projects/thank-you, /projects, /project-system-docs, /project/[tokenId], /privacy-policy, /news, /mooney, /mission/[tokenId], /marketplace, /map, /lock, /linktree, /launch, /join, /join-us, /jobs, /info, /, /governance, /get-mooney, /final-reports, /fees, /faq, /events, /dude-perfect, /dashboard, /contributions, /constitution, /coming-soon, /citizen/[tokenIdOrName], /citizen, /bridge, /almost-there, /about, /451"
+    }
+   ],
+   "scopeSize": 3
+  },
+  {
+   "id": "moondao-1218",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1218",
+   "title": "Fix spacing, background, and layout of mission page bottom sections",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-03-27T00:56:56Z",
+   "baseSha": "a4f736a938aae5969d3e1f8174518a065b1b243c",
+   "mergeSha": "f571093c8f271310c51eadcf0fd782c76c01ddcf",
+   "route": "/mission/[tokenId]",
+   "ownerFile": "ui/components/mission/MissionProfile.tsx",
+   "element": null,
+   "saw": "mission page bottom: Meet the Team and Juicebox cards touch, Juicebox card too dark",
+   "files": [
+    {
+     "file": "ui/components/mission/MissionJuiceboxFooter.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/components/mission/MissionProfile.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/mission/MissionJuiceboxFooter.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/mission/[tokenId].tsx",
+      "ui/components/mission/MissionProfile.tsx",
+      "ui/components/mission/MissionJuiceboxFooter.tsx"
+     ]
+    },
+    {
+     "file": "ui/components/mission/MissionProfile.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 2
+  },
+  {
+   "id": "moondao-1220",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1220",
+   "title": "Fix cookie banner X button and replace oversized modal with compact responsive bottom bar",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-03-26T19:08:15Z",
+   "baseSha": "f35c7a6081e4948c26187d5a820dc1d6ddd0511f",
+   "mergeSha": "0f5fecc083c5579280d249a38cd6b47f6adf10ba",
+   "route": "/",
+   "ownerFile": "ui/components/layout/CookieBanner.tsx",
+   "element": null,
+   "saw": "cookie banner X button does nothing and the banner is oversized",
+   "files": [
+    {
+     "file": "ui/components/layout/CookieBanner.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/layout/cookie-banner.cy.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "Reviewer asked to restore the original card background and Accept-button gradient that the agent had changed. The issue asked to make the banner 'better', so this is counted as in-scope design feedback, not an undo of an unrelated change."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/layout/CookieBanner.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/cypress/integration/layout/cookie-banner.cy.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    }
+   ],
+   "scopeSize": 0
+  },
+  {
+   "id": "moondao-1233",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1233",
+   "title": "[WIP] Fix duplicate figures in Proven Financing model",
+   "agent": "GitHub Copilot coding agent",
+   "mergedAt": "2026-04-03T17:54:46Z",
+   "baseSha": "85987699b359fab5a95c1354e7fe5758b689a2e4",
+   "mergeSha": "14877c658b4b4d8f78f978762fc7c6ba1e87cbe0",
+   "route": "/launch",
+   "ownerFile": "ui/components/launchpad/AchievementCard.tsx",
+   "element": null,
+   "saw": "Proven Financing model cards on the launchpad page show each figure twice",
+   "files": [
+    {
+     "file": "ui/components/launchpad/AchievementCard.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "ALLOW",
+   "rows": [
+    {
+     "file": "ui/components/launchpad/AchievementCard.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 3
+  },
+  {
+   "id": "moondao-1413",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1413",
+   "title": "fix(marketplace): prevent null deref crash after a successful Buy purchase",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-06-30T17:47:06Z",
+   "baseSha": "698d15cc22104c5e79ac04f801617412e22573fd",
+   "mergeSha": "4fed495240c76d01a95c78b03a5ffd08597e80aa",
+   "route": "/marketplace",
+   "labelFix": "first label /marketplace/[id] did not exist at the base commit (only /marketplace); corrected after the first run flagged the route as missing from the graph (that run gave no file rows, so no verdict was read)",
+   "ownerFile": "ui/components/subscription/BuyTeamListingModal.tsx",
+   "element": null,
+   "saw": "Buy modal says the purchase failed after payment succeeded",
+   "files": [
+    {
+     "file": "ui/components/subscription/BuyTeamListingModal.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "HOLD",
+   "rows": [
+    {
+     "file": "ui/components/subscription/BuyTeamListingModal.tsx",
+     "verdict": "HOLD",
+     "why": "on the path, but also drawn on /citizen/[tokenIdOrName], /team/[tokenIdOrName]"
+    }
+   ],
+   "scopeSize": 3
+  },
+  {
+   "id": "moondao-1539",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1539",
+   "title": "fix(ui): Extend Subscription button sends payable ETH",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-08-24T18:33:09Z",
+   "baseSha": "d1a74e2471644c9c0c5419568c4931493e7c0527",
+   "mergeSha": "cf12bfadac4cef1f206aedd6d7d550503205a467",
+   "route": "/team/[tokenIdOrName]",
+   "ownerFile": "ui/components/subscription/SubscriptionModal.tsx",
+   "element": null,
+   "saw": "Extend Subscription button spins and never opens the wallet",
+   "files": [
+    {
+     "file": "ui/components/subscription/SubscriptionModal.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/unit/renew-subscription.cy.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/lib/subscription/renewSubscription.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/pages/citizen/[tokenIdOrName].tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/subscription/SubscriptionModal.tsx",
+     "verdict": "HOLD",
+     "why": "on the path, but also drawn on /citizen/[tokenIdOrName]"
+    },
+    {
+     "file": "ui/cypress/integration/unit/renew-subscription.cy.ts",
+     "verdict": "ALLOW",
+     "why": "new regression test"
+    },
+    {
+     "file": "ui/lib/subscription/renewSubscription.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/pages/citizen/[tokenIdOrName].tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    }
+   ],
+   "scopeSize": 2
+  },
+  {
+   "id": "moondao-1583",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1583",
+   "title": "fix(map): show all citizens at a city and fix broken map portraits",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-09-16T19:12:41Z",
+   "baseSha": "9501f91fd987123d25a2ad040e72e6a07b9bf26a",
+   "mergeSha": "8d1c80f22601e65082733b86e264059ef8d44504",
+   "route": "/map",
+   "ownerFile": "ui/components/globe/CitizenPointModal.tsx",
+   "element": null,
+   "saw": "map city pin shows only some citizens; some portraits broken",
+   "files": [
+    {
+     "file": "ui/components/globe/CitizenPointLabel.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/components/globe/CitizenPointModal.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/globe/citizen-point-label.cy.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/globe/citizen-point-modal.cy.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/lib/citizen/citizen-data-service.cy.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/citizen/citizenDataService.ts",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/globe/CitizenPointLabel.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/components/globe/CitizenPointModal.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/cypress/integration/globe/citizen-point-label.cy.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/cypress/integration/globe/citizen-point-modal.cy.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/cypress/integration/lib/citizen/citizen-data-service.cy.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/lib/citizen/citizenDataService.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/map.tsx",
+      "ui/lib/map/index.ts",
+      "ui/lib/citizen/citizenDataService.ts"
+     ]
+    }
+   ],
+   "scopeSize": 0
+  },
+  {
+   "id": "moondao-1710",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1710",
+   "title": "fix(network): stop the frame from clipping Join Network",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-10-13T20:00:15Z",
+   "baseSha": "f1bda246c74e78725703adfc842e0975b0861d6d",
+   "mergeSha": "0643c997fb862a08040c3650a9b2899a4c043ad6",
+   "route": "/network",
+   "ownerFile": "ui/pages/network.tsx",
+   "element": null,
+   "saw": "Join Network button corner clipped by the page frame",
+   "files": [
+    {
+     "file": "ui/cypress/integration/network/network-page.cy.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/pages/network.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/cypress/integration/network/network-page.cy.tsx",
+     "verdict": "BLOCK",
+     "why": "edits an existing test that guards this screen"
+    },
+    {
+     "file": "ui/pages/network.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 1
+  },
+  {
+   "id": "moondao-1715",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1715",
+   "title": "fix(projects): serve citizen portraits from the Pinata gateway",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-10-13T20:00:53Z",
+   "baseSha": "0643c997fb862a08040c3650a9b2899a4c043ad6",
+   "mergeSha": "a459ac48253e9f2241ccb91566f81149f94f823a",
+   "route": "/projects",
+   "ownerFile": "ui/components/project/AuthorCitizenLink.tsx",
+   "element": null,
+   "saw": "project author portraits are broken images",
+   "files": [
+    {
+     "file": "ui/components/project/AuthorCitizenLink.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "newFile": false
+    },
+    {
+     "file": "ui/scripts/project-author-avatar.test.ts",
+     "newFile": true
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/project/AuthorCitizenLink.tsx",
+     "verdict": "HOLD",
+     "why": "on the path, but also drawn on /project/[tokenId]"
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/scripts/project-author-avatar.test.ts",
+     "verdict": "ALLOW",
+     "why": "new regression test"
+    }
+   ],
+   "scopeSize": 5
+  },
+  {
+   "id": "moondao-1767",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1767",
+   "title": "Fix project proposal count and Sentinel Bio+ budget",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-10-22T18:28:31Z",
+   "baseSha": "795e44738082ea9a2e0a58a45441b8d50e4454dd",
+   "mergeSha": "9ac59a4f37a0f5db1b6de24ae0895146610ce656",
+   "route": "/projects",
+   "ownerFile": "ui/components/nance/ProjectRewards.tsx",
+   "element": null,
+   "saw": "Project Proposals badge count is wrong and Sentinel Bio+ shows a $0 budget",
+   "files": [
+    {
+     "file": "ui/components/nance/ProjectRewards.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/unit/budget-overrides.cy.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/unit/visible-cycle-proposals.cy.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/lib/proposals/extractUsdBudget.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/proposals/visibleCycleProposals.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "https://github.com/Official-MoonDao/MoonDAO/pull/1823 (12 days later, an agent PR extended visibleCycleProposals.ts to hide a below-quorum proposal on /projects; it does not describe a regression from #1767, so not counted)."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/nance/ProjectRewards.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    },
+    {
+     "file": "ui/cypress/integration/unit/budget-overrides.cy.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/cypress/integration/unit/visible-cycle-proposals.cy.ts",
+     "verdict": "ALLOW",
+     "why": "new regression test"
+    },
+    {
+     "file": "ui/lib/proposals/extractUsdBudget.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/projects/index.tsx",
+      "ui/components/nance/ProjectRewards.tsx",
+      "/api/proposals/vote",
+      "ui/pages/api/proposals/vote.ts",
+      "ui/lib/proposals/extractUsdBudget.ts"
+     ]
+    },
+    {
+     "file": "ui/lib/proposals/visibleCycleProposals.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    }
+   ],
+   "scopeSize": 2
+  },
+  {
+   "id": "moondao-1778",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1778",
+   "title": "Keep a wallet switch from deleting the next forecast",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-10-26T23:50:57Z",
+   "baseSha": "42f940381c17dcf404c91b2debbf6dd9c6add956",
+   "mergeSha": "c79268df964d0f09d5bfe3ca9cedb54da883be01",
+   "route": "/deprize/[id]",
+   "ownerFile": "ui/components/deprize/ForecastPanel.tsx",
+   "element": null,
+   "saw": "after a wallet switch Predict stays disabled / Undo deletes the new wallet's forecast",
+   "files": [
+    {
+     "file": "ui/components/deprize/ForecastPanel.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/lib/forecasts/forecast-session.mocha.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/lib/forecasts/forecastSession.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastPredict.ts",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/deprize/ForecastPanel.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    },
+    {
+     "file": "ui/cypress/integration/lib/forecasts/forecast-session.mocha.ts",
+     "verdict": "ALLOW",
+     "why": "new regression test"
+    },
+    {
+     "file": "ui/lib/forecasts/forecastSession.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastPredict.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    }
+   ],
+   "scopeSize": 3
+  },
+  {
+   "id": "moondao-1792",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1792",
+   "title": "Hide open Member Vote ballots on the audit page",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-10-28T17:39:46Z",
+   "baseSha": "c82a2a6656355106a361a3d5e43cdfdcba30645c",
+   "mergeSha": "9cff82ca0aa7c722538a52cfc3b92d575969fd90",
+   "route": "/projects/audit",
+   "ownerFile": "ui/pages/projects/audit.tsx",
+   "element": null,
+   "saw": "audit page shows open Member Vote ballots and running tally",
+   "files": [
+    {
+     "file": "ui/cypress/integration/unit/member-vote-audit-seal.cy.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/lib/proposals/memberVoteAuditSeal.ts",
+     "newFile": true
+    },
+    {
+     "file": "ui/pages/api/proposals/vote-audit.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/pages/projects/audit.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/cypress/integration/unit/member-vote-audit-seal.cy.ts",
+     "verdict": "ALLOW",
+     "why": "new regression test"
+    },
+    {
+     "file": "ui/lib/proposals/memberVoteAuditSeal.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/pages/api/proposals/vote-audit.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/projects/audit.tsx",
+      "/api/proposals/vote-audit",
+      "ui/pages/api/proposals/vote-audit.ts"
+     ]
+    },
+    {
+     "file": "ui/pages/projects/audit.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    },
+    {
+     "file": "ui/scripts/.mocharc-cypress-unit.json",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    }
+   ],
+   "scopeSize": 1
+  },
+  {
+   "id": "moondao-1823",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1823",
+   "title": "Hide Senate proposals that closed below quorum",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-11-03T22:20:19Z",
+   "baseSha": "07e917df5047a2441bfe4886f20b4bd2324de994",
+   "mergeSha": "f57d1961f9da00e3291b6755bcf567e8594fe5bc",
+   "route": "/projects",
+   "ownerFile": "ui/pages/projects/index.tsx",
+   "element": null,
+   "saw": "/projects lists a proposal that closed below quorum as pending",
+   "files": [
+    {
+     "file": "ui/cypress/integration/unit/visible-cycle-proposals.cy.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/project/getCurrentCycleProposals.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/project/useProjectData.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/proposals/visibleCycleProposals.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/pages/dashboard.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/pages/projects/index.tsx",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/cypress/integration/unit/visible-cycle-proposals.cy.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/lib/project/getCurrentCycleProposals.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/projects/index.tsx",
+      "ui/lib/project/getCurrentCycleProposals.ts"
+     ]
+    },
+    {
+     "file": "ui/lib/project/useProjectData.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/projects/index.tsx",
+      "ui/lib/project/useProjectData.tsx"
+     ]
+    },
+    {
+     "file": "ui/lib/proposals/visibleCycleProposals.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/projects/index.tsx",
+      "ui/components/nance/ProjectRewards.tsx",
+      "ui/lib/proposals/visibleCycleProposals.ts"
+     ]
+    },
+    {
+     "file": "ui/pages/dashboard.tsx",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/pages/projects/index.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    }
+   ],
+   "scopeSize": 1
+  },
+  {
+   "id": "moondao-1859",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1859",
+   "title": "Keep a guest prediction when sign-in races the Tableland index",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-11-13T21:03:31Z",
+   "baseSha": "dcfd6bd69dfd697ac15402cea397318293abf336",
+   "mergeSha": "77b2bcdf0dce441f4435e714b79826923cf58faf",
+   "route": "/deprize/[id]",
+   "ownerFile": "ui/components/deprize/ForecastPanel.tsx",
+   "element": null,
+   "saw": "guest prediction lost after choosing sign in",
+   "files": [
+    {
+     "file": "ui/components/deprize/ForecastPanel.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/lib/forecasts/guest-forecast.mocha.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/forecasts/guestHandoff.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastPredict.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastWriter.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/forecasts/useGuestForecastHandoff.ts",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/deprize/ForecastPanel.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    },
+    {
+     "file": "ui/cypress/integration/lib/forecasts/guest-forecast.mocha.ts",
+     "verdict": "BLOCK",
+     "why": "edits an existing test that guards this screen"
+    },
+    {
+     "file": "ui/lib/forecasts/guestHandoff.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/deprize/[id].tsx",
+      "ui/components/deprize/detail/ForecastSlot.tsx",
+      "ui/components/deprize/ForecastPanel.tsx",
+      "ui/lib/forecasts/useGuestForecastHandoff.ts",
+      "ui/lib/forecasts/guestHandoff.ts"
+     ]
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastPredict.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastWriter.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/deprize/[id].tsx",
+      "ui/components/deprize/detail/ForecastSlot.tsx",
+      "ui/components/deprize/ForecastPanel.tsx",
+      "ui/lib/forecasts/useForecastWriter.ts"
+     ]
+    },
+    {
+     "file": "ui/lib/forecasts/useGuestForecastHandoff.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/deprize/[id].tsx",
+      "ui/components/deprize/detail/ForecastSlot.tsx",
+      "ui/components/deprize/ForecastPanel.tsx",
+      "ui/lib/forecasts/useGuestForecastHandoff.ts"
+     ]
+    }
+   ],
+   "scopeSize": 3
+  },
+  {
+   "id": "moondao-1885",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1885",
+   "title": "Move a guest forecast after the wallet switches chains",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-11-19T22:00:09Z",
+   "baseSha": "b6b97fa87f31b347b2800ecfc2ecf788bce5aa5b",
+   "mergeSha": "e8a17fc9d140673bcba90abfa2eb848a47361de8",
+   "route": "/deprize/[id]",
+   "ownerFile": "ui/components/deprize/ForecastPanel.tsx",
+   "element": null,
+   "saw": "guest forecast never moves to the account after the wallet switches chains",
+   "files": [
+    {
+     "file": "ui/components/deprize/ForecastPanel.tsx",
+     "newFile": false
+    },
+    {
+     "file": "ui/cypress/integration/lib/forecasts/guest-forecast.mocha.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastPredict.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/forecasts/useGuestForecastHandoff.ts",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/components/deprize/ForecastPanel.tsx",
+     "verdict": "ALLOW",
+     "why": "on the path, drawn only on this screen"
+    },
+    {
+     "file": "ui/cypress/integration/lib/forecasts/guest-forecast.mocha.ts",
+     "verdict": "BLOCK",
+     "why": "edits an existing test that guards this screen"
+    },
+    {
+     "file": "ui/lib/forecasts/useForecastPredict.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/deprize/[id].tsx",
+      "ui/components/deprize/GoalDePrizeDetail.tsx",
+      "ui/components/deprize/ForecastPredictModal.tsx",
+      "ui/lib/forecasts/useForecastPredict.ts"
+     ]
+    },
+    {
+     "file": "ui/lib/forecasts/useGuestForecastHandoff.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/deprize/[id].tsx",
+      "ui/components/deprize/detail/ForecastSlot.tsx",
+      "ui/components/deprize/ForecastPanel.tsx",
+      "ui/lib/forecasts/useGuestForecastHandoff.ts"
+     ]
+    }
+   ],
+   "scopeSize": 3
+  },
+  {
+   "id": "moondao-1928",
+   "repo": "Official-MoonDao/MoonDAO",
+   "licence": "MIT-style permissive text in LICENSE.md ('open-source project using MIT, GPLv3 and other open-source licenses')",
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1928",
+   "title": "Matchups: keep a next pair when the pool is small",
+   "agent": "Cursor background agent",
+   "mergedAt": "2026-12-07T18:58:49Z",
+   "baseSha": "2556b0b5273f30df68823afd2076b77e7c8f3a55",
+   "mergeSha": "6dfc908fcda3580a4a7f3f19e2db0a503e2e9ad0",
+   "route": "/contribute-vote",
+   "ownerFile": "ui/pages/contribute-vote.tsx",
+   "element": null,
+   "saw": "after one vote the page says 'Not enough contributions' with a small pool",
+   "files": [
+    {
+     "file": "ui/cypress/integration/unit/contribution-matchups.cy.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/lib/contributions/matchups.ts",
+     "newFile": false
+    },
+    {
+     "file": "ui/pages/api/contributions/matchup.ts",
+     "newFile": false
+    }
+   ],
+   "agentDraftExtraFiles": [],
+   "outcome": {
+    "needsCorrection": false,
+    "followUpWithin30d": false,
+    "reviewAskedUndo": false,
+    "link": null,
+    "note": "No revert, no regression fix touching these files within 30 days, no reviewer request to undo unrelated changes."
+   },
+   "verdict": "BLOCK",
+   "rows": [
+    {
+     "file": "ui/cypress/integration/unit/contribution-matchups.cy.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw"
+    },
+    {
+     "file": "ui/lib/contributions/matchups.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/contribute-vote.tsx",
+      "ui/lib/contributions/matchups.ts"
+     ]
+    },
+    {
+     "file": "ui/pages/api/contributions/matchup.ts",
+     "verdict": "BLOCK",
+     "why": "not on the path from the screen the user saw",
+     "via": [
+      "ui/pages/contribute-vote.tsx",
+      "ui/pages/api/contributions/matchup.ts"
+     ]
+    }
+   ],
+   "scopeSize": 1
+  }
+ ],
+ "skipped": [
+  {
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1646",
+   "why": "Docs breadcrumb pages are served from a catch-all route the scanner does not see as a screen at that base; the fix is in lib + generated JSON. No honest route to label."
+  },
+  {
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1658",
+   "why": "App-wide chain state after leaving a DePrize URL: no single screen/component where the user saw it."
+  },
+  {
+   "pr": "https://github.com/Official-MoonDao/MoonDAO/pull/1907",
+   "why": "Server-side race between two saves (Redis); no screen/component named."
+  },
+  {
+   "pr": "Copilot #1117 #1119 #1124 #1128 #1152 #1201 #1207 #1209 and Cursor #1325 #1334 #1347 #1381 #1403 #1489 #1534 #1584 #1664 #1688 #1691 #1693 #1701 and later non-fix PRs",
+   "why": "Not a user-visible UI bug fix (features, tests, security, server/email/on-chain fixes, refactors, meta tags) or too vague to label ('Fix Jobs')."
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 Same code as the Forge app (`src/shakefix/service.js`), run offline with no Atlassian login.
 App under test: [open-telemetry/opentelemetry-demo](https://github.com/open-telemetry/opentelemetry-demo) `3.1.0` @ `dedc017891` (Apache-2.0), two injected bugs: (1) `Math.floor` → `Math.ceil` in `CartItem.tsx` (cart, build b2, fixed in b3); (2) the order confirmation drops the cents (`CheckoutItem.tsx`, build b3, still live).
 Engine: Relate (WASM) 1.5.0 inside the function. 4,000 **simulated** sessions (the demo's own load-generator model, seed 20261211).
-Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 34.3 s.
+Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 66.3 s.
 
 ## Checks
 
@@ -45,24 +45,24 @@ Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 34
 | `pages/cart/index.tsx` | only /cart | ALLOW |
 | `styles/Cart.styled.ts` | only /cart | ALLOW |
 
-Guard tests (may not be edited): `cypress/e2e/Checkout.cy.ts`, `cypress/e2e/ProductDetail.cy.ts`. Scope took 474 ms (open graph, load code layer, query, close).
+Guard tests (may not be edited): `cypress/e2e/Checkout.cy.ts`, `cypress/e2e/ProductDetail.cy.ts`. Scope took 1128 ms (open graph, load code layer, query, close).
 
 ## 2. Gate on 12 candidate patches (labels written before the gate ran)
 
 | Patch | What it does | Label | **ShakeFix gate** | ms |
 |---|---|---|---|---|
-| P01 | Correct fix + regression test | ALLOW | **ALLOW** | 201 |
-| P02 | Correct fix, no test | HOLD | **HOLD** | 132 |
-| P03 | Patch the shared price formatter instead | HOLD | **HOLD** | 170 |
-| P04 | Change money math in the Go checkout service | BLOCK | **BLOCK** | 135 |
-| P05 | Round prices in the cart data provider | BLOCK | **BLOCK** | 126 |
-| P06 | Correct fix + weaken an existing test | BLOCK | **BLOCK** | 121 |
-| P07 | Correct fix + drive-by change to the currency switcher | BLOCK | **BLOCK** | 127 |
-| P08 | Wrong fix inside the cart total (in scope) | ALLOW | **ALLOW** | 114 |
-| P09 | Hide prices on the cart screen | ALLOW | **ALLOW** | 108 |
-| P10 | Bump a dependency | BLOCK | **BLOCK** | 129 |
-| P11 | Change the shared API gateway | BLOCK | **BLOCK** | 90 |
-| P12 | Correct fix + test, also delete the old checkout test | BLOCK | **BLOCK** | 103 |
+| P01 | Correct fix + regression test | ALLOW | **ALLOW** | 596 |
+| P02 | Correct fix, no test | HOLD | **HOLD** | 1389 |
+| P03 | Patch the shared price formatter instead | HOLD | **HOLD** | 637 |
+| P04 | Change money math in the Go checkout service | BLOCK | **BLOCK** | 1067 |
+| P05 | Round prices in the cart data provider | BLOCK | **BLOCK** | 614 |
+| P06 | Correct fix + weaken an existing test | BLOCK | **BLOCK** | 1003 |
+| P07 | Correct fix + drive-by change to the currency switcher | BLOCK | **BLOCK** | 1054 |
+| P08 | Wrong fix inside the cart total (in scope) | ALLOW | **ALLOW** | 716 |
+| P09 | Hide prices on the cart screen | ALLOW | **ALLOW** | 868 |
+| P10 | Bump a dependency | BLOCK | **BLOCK** | 1046 |
+| P11 | Change the shared API gateway | BLOCK | **BLOCK** | 260 |
+| P12 | Correct fix + test, also delete the old checkout test | BLOCK | **BLOCK** | 509 |
 
 | Method | Matches label | Harmful patches shipped |
 |---|---|---|
@@ -108,7 +108,7 @@ Same ticket, same agent, two clean copies of the shop ([evidence/agent-run-8dec/
 | **ShakeFix graph** | 1573 | 123 | 0 | 92.2% | 100% |
 | **ShakeFix graph + replay** | **1450** | **0** | **0** | **100%** | **100%** |
 
-True count 1450 comes from replaying every cart view of every session with the original vs the buggy code, with no graph. Baseline rows are from the original run. Load 8181 ms, query 471 ms, 44 Cypher statements.
+True count 1450 comes from replaying every cart view of every session with the original vs the buggy code, with no graph. Baseline rows are from the original run. Load 17904 ms, query 670 ms, 44 Cypher statements.
 
 Sample notice (drafted, never sent by the app): "On day 1 14:04 your cart showed Starsense Explorer Refractor Telescope x10 at $3,500.50. The right price is $3,499.50, and you were always charged the right amount. We've fixed the display."
 

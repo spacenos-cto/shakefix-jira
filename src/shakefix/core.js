@@ -39,6 +39,11 @@ export function createCore({ newGraph, queriesText, codegraph }) {
     if (!payload.componentStack && !payload.ownerFile) throw new Error('shake payload needs "componentStack" or "ownerFile"');
     const g = newGraph(); // one throwaway graph per shake
     loadCodeGraph(g, codegraph);
+    // A shake on a screen the code graph does not know would gate nothing and read as ALLOW: refuse it instead.
+    if (!g.run("MATCH (s:Screen {route: $route}) RETURN s.route AS route LIMIT 1", { route: payload.route }).length) {
+      g.close?.();
+      throw new Error(`No screen ${payload.route} in the code graph: pick a screen the app has (or rescan the app).`);
+    }
     g.run("MERGE (:Element {cy: $cy})", { cy: payload.element }); // element is optional: the shake still anchors to its screen
     const [owner] = payload.ownerFile ? [{ file: payload.ownerFile }] : g.run(Q.owner_file, { owner: payload.componentStack[0] });
     if (!owner) throw new Error(`No component named ${payload.componentStack[0]} in the code graph`);
