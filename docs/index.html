@@ -167,13 +167,31 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 .rv{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)}.rv.in{opacity:1;transform:none}
 @media (max-width:900px){.stage{min-height:0}.stage .shot{position:relative;width:100%;transform:none}.stage .back{display:none}.console{position:relative;right:auto;bottom:auto;margin:-40px auto 0;width:94%}.arrow{width:2px;height:32px;background:linear-gradient(180deg,#FFB020,#3DDC97)}.arrow:after,.arrow:before{display:none}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}.console li{opacity:1;transform:none}.console .v{opacity:1}}
+
+/* added: USP, all features, time saved, teams */
+.usp{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:44px;text-align:left}
+.usp .card b.big{display:block;font-family:var(--display);font-size:20px;letter-spacing:-.02em;margin:10px 0 6px;color:var(--ink)}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px;text-align:left}
+.fgrid .card{padding:22px}.fgrid h4{margin:0 0 6px;font-size:17px;display:flex;align-items:center;gap:8px}
+.fgrid .tag{font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;display:block}
+.ex{margin-top:10px;padding:10px 12px;border-radius:10px;background:#F4F5F7;font-size:14px;color:var(--ink)}.ex b{color:var(--blue)}
+.roi{max-width:980px;margin:44px auto 0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;text-align:left}
+.roi table{width:100%;border-collapse:collapse;font-size:15px}.roi th,.roi td{padding:14px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+.roi th{background:#F7F8F9;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:left}
+.roi td.b{color:var(--sub)}.roi td.a{font-weight:700;color:#216E4E}.roi tr.tot td{background:#F3FFF9;font-weight:700;font-size:16px}
+.roi tr:last-child td{border-bottom:0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:980px;margin:24px auto 0}
+.kpis .card{text-align:center}.kpis b{display:block;font-family:var(--display);font-size:40px;letter-spacing:-.03em;line-height:1.1}.kpis span{color:var(--sub);font-size:15px}
+.teams{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px;text-align:left}
+.teams .card p.why{margin-top:8px;font-size:14px;color:var(--ink)}
+@media (max-width:900px){.usp,.fgrid,.teams,.kpis{grid-template-columns:1fr}.roi{overflow-x:auto}}
 </style>
 </head>
 <body>
 
 <nav><div class="wrap">
   <a class="brand" href="#"><img src="img/logo.png" alt="ShakeFix logo">ShakeFix</a>
-  <div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#trust">Security</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
+  <div class="links"><a href="#how">How it works</a><a href="#all">Features</a><a href="#roi">Time saved</a><a href="#teams">Who it's for</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
   <div class="cta"><a class="btn primary small" href="https://marketplace.atlassian.com/apps/1264161343">Get it for Jira</a></div>
 </div></nav>
 
@@ -218,6 +236,19 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="stat"><b>554</b><span>patients saw a wrong medication dose; 1 reported it</span><small>Foo Medical patient portal, open-source demo</small></div>
     <div class="stat"><b>1,450</b><span>shoppers saw a wrong cart price before the fix</span><small>OpenTelemetry Astronomy Shop demo</small></div>
     <div class="stat"><b>0</b><span>AI guesses in any verdict: every call is a query on your code graph</span><small>Same input, same answer, every time</small></div>
+  </div>
+</div></section>
+
+
+<section id="why"><div class="wrap center">
+  <div class="kicker">Why ShakeFix</div>
+  <h2>Four things no other bug tool does.</h2>
+  <p class="sub2">Bug reporters capture the problem. Code review tools read the diff. ShakeFix connects the two through your code graph.</p>
+  <div class="usp">
+    <div class="card"><div class="ico">1</div><b class="big">Starts from the user's screen</b><p>Every decision begins at the page the user actually saw, not at the diff.</p></div>
+    <div class="card"><div class="ico">2</div><b class="big">Finds the people who stayed silent</b><p>Most people who hit a bug never report it. ShakeFix counts every one of them.</p></div>
+    <div class="card"><div class="ico">3</div><b class="big">No AI makes the call</b><p>Every verdict is a graph query you can read. Same input, same answer, every time.</p></div>
+    <div class="card"><div class="ico">4</div><b class="big">Never leaves Atlassian</b><p>Runs on Forge with no outbound calls. No source code is uploaded, ever.</p></div>
   </div>
 </div></section>
 
@@ -271,6 +302,69 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
       <ul><li>Triage queue ranked worst first by a fixed rule</li><li>Dashboard gadget and weekly report</li><li>Ask ShakeFix in Rovo from any row</li></ul>
     </div>
     <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/autopilot.jpg" alt="ShakeFix Autopilot"></div>
+  </div>
+</div></section>
+
+
+<section id="all" class="soft"><div class="wrap center">
+  <div class="kicker">Every feature, with a real example</div>
+  <h2>18 features. One plain example each.</h2>
+  <p class="sub2">All examples come from the live demo: a patient portal and an online shop, both real open-source apps.</p>
+  <div class="fgrid">
+    <div class="card"><span class="tag">REPORT</span><h4>Shake-to-report widget</h4><p>Users shake their phone, press Ctrl+Shift+K or tap a button to report a bug.</p><div class="ex"><b>Example:</b> A patient taps <b>Report a problem</b> on the medication list. Jira gets the screen, the component, the build and a screenshot.</div></div>
+    <div class="card"><span class="tag">SCOPE</span><h4>Fix scope</h4><p>Lists the only files a fix may touch, and the tests that must stay green.</p><div class="ex"><b>Example:</b> For the dose bug: <b>2 files</b> may change, <code>Medications.tsx</code> and <code>DoseText.tsx</code>.</div></div>
+    <div class="card"><span class="tag">GATE</span><h4>The fix gate</h4><p>Checks any diff file by file: ALLOW, HOLD or BLOCK, with the reason.</p><div class="ex"><b>Example:</b> An AI fix edits <code>ProductPrice.tsx</code>. Three other screens draw it, so it's a <b>HOLD</b>: a person approves.</div></div>
+    <div class="card"><span class="tag">GATE</span><h4>Readable rule cards</h4><p>Every verdict as one plain sentence, so anyone can check it.</p><div class="ex"><b>Example:</b> <b>If</b> the fix edits <code>ProductPrice()</code>, <b>and</b> it's also drawn on <code>/checkout</code>, <b>then</b> HOLD.</div></div>
+    <div class="card"><span class="tag">SEE</span><h4>Blast radius map</h4><p>A live map from the user's screen through every file to every other screen.</p><div class="ex"><b>Example:</b> See at a glance that a cart fix would also change the <b>product page and checkout</b>.</div></div>
+    <div class="card"><span class="tag">SEE</span><h4>Risk radar and lifecycle</h4><p>Six axes score each bug; a lifecycle shows where it's stuck.</p><div class="ex"><b>Example:</b> KAN-6 scores <b>56, MEDIUM RISK</b>: 290 people not yet told is the biggest factor.</div></div>
+    <div class="card"><span class="tag">FIND</span><h4>Silent victims</h4><p>Finds every session on a bad build that drew the broken code, and explains every one it rules out.</p><div class="ex"><b>Example:</b> <b>554 patients</b> saw the wrong dose. 946 candidates, 392 ruled out by replaying the fix.</div></div>
+    <div class="card"><span class="tag">TELL</span><h4>Notice task</h4><p>Drafts the message to affected users as a Jira task for a person to review. Never sent by the app.</p><div class="ex"><b>Example:</b> KAN-8: <b>Tell 554 patients</b> their dose display was wrong between build b2 and b3.</div></div>
+    <div class="card"><span class="tag">TELL</span><h4>Win them back</h4><p>Lists users who left or uninstalled after hitting the bug, so you can invite them back.</p><div class="ex"><b>Example:</b> <b>74 users</b> haven't returned since the bug and <b>16 uninstalled</b>: one task to email them the fix.</div></div>
+    <div class="card"><span class="tag">WHO</span><h4>Who to call</h4><p>Code owners plus their team, backups and current workload, from Atlassian's Teamwork Graph.</p><div class="ex"><b>Example:</b> For a HOLD on <code>ProductPrice.tsx</code>: its <b>owner, their team, a backup</b> and how much open work each has.</div></div>
+    <div class="card"><span class="tag">LEAD</span><h4>ShakeFix Triage</h4><p>Every reported bug in a project, ranked worst first by a fixed rule, with charts.</p><div class="ex"><b>Example:</b> A wrong <b>medication dose outranks</b> a wrong price, which outranks a typo.</div></div>
+    <div class="card"><span class="tag">LEAD</span><h4>Release pipeline</h4><p>Shows where open bugs are stuck, and names the one thing to clear first.</p><div class="ex"><b>Example:</b> <b>Clear this first:</b> create notice tasks, because 290 people are waiting.</div></div>
+    <div class="card"><span class="tag">LEAD</span><h4>ShakeFix Autopilot</h4><p>Policies, deadlines for telling people (SLA), locked guardrails and an audit log of every action.</p><div class="ex"><b>Example:</b> Critical bugs must have a notice within <b>24 hours</b>. Autopilot shows what's on track or late.</div></div>
+    <div class="card"><span class="tag">LEAD</span><h4>Dashboard gadget and weekly report</h4><p>Release risk on any Jira dashboard, and a report filed every week.</p><div class="ex"><b>Example:</b> Every week, filed in Jira: <b>“290 people not yet told · 1 fix waiting on a person.”</b></div></div>
+    <div class="card"><span class="tag">AI</span><h4>Rovo agent and Ask ShakeFix</h4><p>Ask questions in plain words, answered from the graph, never invented.</p><div class="ex"><b>Example:</b> “<b>Who else hit this bug?</b>” → “554 patients on build b2; a notice task is drafted.”</div></div>
+    <div class="card"><span class="tag">AI</span><h4>MCP tools for coding agents</h4><p>Claude Code and Cursor ask for the scope first and gate their own patch before finishing.</p><div class="ex"><b>Example:</b> The agent is told “Fix KAN-1”, edits only the allowed files and gets <b>ALLOW</b> before opening the PR.</div></div>
+    <div class="card"><span class="tag">SETUP</span><h4>Connect your app in one CI step</h4><p>Scans your Next.js or React TypeScript app and uploads only a map of names and routes.</p><div class="ex"><b>Example:</b> Add one step to GitHub Actions. <b>No source code</b> leaves your CI.</div></div>
+    <div class="card"><span class="tag">TRUST</span><h4>Privacy built in</h4><p>Stores Atlassian account ids only, reports them to Atlassian weekly, and erases closed accounts.</p><div class="ex"><b>Example:</b> Uploads that look like emails are refused: <b>internal ids only</b>.</div></div>
+  </div>
+</div></section>
+
+
+<section id="roi"><div class="wrap center">
+  <div class="kicker">Time and effort saved</div>
+  <h2>A day of detective work, done in minutes.</h2>
+  <p class="sub2">What one serious user-reported bug costs a team today, and with ShakeFix.</p>
+  <div class="roi"><table>
+    <tr><th>The job</th><th>Without ShakeFix</th><th>With ShakeFix</th></tr>
+    <tr><td>Work out which files a fix may touch</td><td class="b">30 to 60 min reading code</td><td class="a">Under 1 second</td></tr>
+    <tr><td>Check an AI-written fix for side effects</td><td class="b">20 to 40 min of review</td><td class="a">Instant verdict, file by file</td></tr>
+    <tr><td>Find everyone else who hit the bug</td><td class="b">2 to 4 hours of log and analytics queries</td><td class="a">About 4 seconds</td></tr>
+    <tr><td>Write the notice to affected users</td><td class="b">30 min</td><td class="a">Drafted in one click</td></tr>
+    <tr><td>Find the right owner and a backup</td><td class="b">15 min of asking around</td><td class="a">Shown on the issue</td></tr>
+    <tr class="tot"><td>Per serious bug</td><td>About 4 to 6 hours</td><td>About 15 minutes of review</td></tr>
+  </table></div>
+  <div class="kpis">
+    <div class="card"><b>~20 h</b><span>saved a month for a team with 4 serious bugs</span></div>
+    <div class="card"><b>3.9 s</b><span>to search 3,000 sessions for the dose bug (measured)</span></div>
+    <div class="card"><b>3</b><span>other screens a “passing” AI fix would have changed, caught as HOLD (demo)</span></div>
+  </div>
+  <p class="fine" style="margin-top:16px">Time without ShakeFix is our estimate for a mid-size team; your numbers will differ. The 3.9 s and the scope timing are measured on the live demo.</p>
+</div></section>
+
+
+<section id="teams" class="soft"><div class="wrap center">
+  <div class="kicker">Who it's for</div>
+  <h2>Built for teams where one wrong screen costs real money.</h2>
+  <div class="teams">
+    <div class="card"><div class="ico">Rx</div><h4>Health and pharmacy apps</h4><p>Patient portals, telehealth, pharmacy apps.</p><p class="why">A wrong dose on screen is a safety issue. You must know and tell every patient who saw it.</p></div>
+    <div class="card"><div class="ico">$</div><h4>Fintech and e-commerce</h4><p>Checkout, carts, wallets, invoices.</p><p class="why">A wrong price or total means refunds and lost trust. Find every customer, not just the one who complained.</p></div>
+    <div class="card"><div class="ico">AI</div><h4>Teams using AI coding agents</h4><p>Claude Code, Cursor, Copilot, Rovo Dev.</p><p class="why">Agents write fixes fast. ShakeFix makes sure they stay on the reported screen.</p></div>
+    <div class="card"><div class="ico">QA</div><h4>QA and release managers</h4><p>Anyone who signs off a release.</p><p class="why">One queue, worst first, with deadlines, guardrails and an audit log.</p></div>
+    <div class="card"><div class="ico">CS</div><h4>Support and customer success</h4><p>Teams who answer the angry email.</p><p class="why">A drafted notice and a win-back list turn a bug into a reason to come back.</p></div>
+    <div class="card"><div class="ico">§</div><h4>Regulated teams</h4><p>Health, finance, insurance, public sector.</p><p class="why">Every decision is a readable rule with a record. No black-box AI to explain to an auditor.</p></div>
   </div>
 </div></section>
 
