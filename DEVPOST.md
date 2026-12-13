@@ -56,13 +56,13 @@ ShakeFix for Jira turns one shaken bug report into three answers. Graph queries 
 
 **For leads and the whole team (new since the first build):**
 
-8. **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
-9. **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").
-10. **Do this next.** Every page leads with the one action that matters, picked from live data ("KAN-6: Tell 290 customers").
-11. **ShakeFix Triage** (project page): every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), charts and a release pipeline that names the bottleneck.
-12. **ShakeFix Autopilot** (global page): policies, SLA deadlines for telling the people affected, guardrails no setting can turn off, and an audit log of every action.
-13. **Win them back.** Users who left or uninstalled after the bug, so a person can invite them back once it's fixed.
-14. **Dashboard gadget and weekly report**, filed as a Jira issue.
+- **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
+- **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").
+- **Do this next.** Every page leads with the one action that matters, picked from live data ("KAN-6: Tell 290 customers").
+- **ShakeFix Triage** (project page): every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), charts and a release pipeline that names the bottleneck.
+- **ShakeFix Autopilot** (global page): policies, SLA deadlines for telling the people affected, guardrails no setting can turn off, and an audit log of every action.
+- **Win them back.** Users who left or uninstalled after the bug, so a person can invite them back once it's fixed.
+- **Dashboard gadget and weekly report**, filed as a Jira issue.
 
 Two demo apps, both real open source: the OpenTelemetry Astronomy Shop (1,450 shoppers saw a wrong price) and the Foo Medical patient portal (554 patients saw a wrong warfarin dose; one reported it).
 

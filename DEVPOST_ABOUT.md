@@ -1,4 +1,27 @@
-**▶ Watch the 3-minute story:** https://youtu.be/D1N9lzvAp1c · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
+**▶ Watch the story (4 min):** https://youtu.be/D1N9lzvAp1c · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
+
+## Judges: start here (2 minutes)
+
+**Install:** the installation link in this submission (production, **Jira only**). Requires an Atlassian Cloud site with **Rovo enabled** (for the Rovo agent and the MCP tools) and the **Teamwork Graph API** (for Who to call); the panel, gate and victim search work without them. No API keys, no outside services, no LLM calls.
+
+**MCP note:** the known Atlassian bug that blocks `rovo:mcp` tools for apps installed in Jira **and** Confluence does not affect ShakeFix: it installs in Jira only, and our MCP run (evidence/mcp-run-10dec) used that install.
+
+| Step | Do this | You should see |
+|---|---|---|
+| 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
+| 2 | **Fix scope** tab | 2 files a fix may touch: the medication list and its dose component |
+| 3 | **Gate a patch** → R03, then R02, then R01 | **BLOCK** (a drive-by edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW** |
+| 4 | **Silent victims** (about 30 s after R01) | **554** patients saw a wrong dose (77 saw warfarin "3 mg", 60 saw levothyroxine "0 mg"), 0 false alarms, all 3,000 sessions accounted for |
+| 5 | **Create a task to tell 554 patients** | A linked Jira task with a draft notice for a clinician to review ("keep taking your prescribed dose"; never sent by the app) |
+| 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (depends on your site) |
+| 7 | Second issue → **Attach demo bug: cart** → P07, P03, P01 | The same engine on a shop: **BLOCK → HOLD → ALLOW**, **1,450** silent customers |
+| 8 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
+
+Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and Bitbucket steps are under "Testing instructions" below.
+
+Two real open-source apps, three bugs, 18 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (23 checks, no login).
+
+**Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, bugs, patches and code graphs are real; the user sessions are simulated from each app's own load model, and Margaret is illustrative. Connect your own app (settings → Connect your repo) to run it on real sessions.
 
 ## Inspiration
 
@@ -21,13 +44,13 @@ ShakeFix for Jira turns one shaken bug report into three answers. Graph queries 
 
 **For leads and the whole team (new since the first build):**
 
-8. **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
-9. **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").
-10. **Do this next.** Every page leads with the one action that matters, picked from live data ("KAN-6: Tell 290 customers").
-11. **ShakeFix Triage** (project page): every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), charts and a release pipeline that names the bottleneck.
-12. **ShakeFix Autopilot** (global page): policies, SLA deadlines for telling the people affected, guardrails no setting can turn off, and an audit log of every action.
-13. **Win them back.** Users who left or uninstalled after the bug, so a person can invite them back once it's fixed.
-14. **Dashboard gadget and weekly report**, filed as a Jira issue.
+- **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
+- **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").
+- **Do this next.** Every page leads with the one action that matters, picked from live data ("KAN-6: Tell 290 customers").
+- **ShakeFix Triage** (project page): every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), charts and a release pipeline that names the bottleneck.
+- **ShakeFix Autopilot** (global page): policies, SLA deadlines for telling the people affected, guardrails no setting can turn off, and an audit log of every action.
+- **Win them back.** Users who left or uninstalled after the bug, so a person can invite them back once it's fixed.
+- **Dashboard gadget and weekly report**, filed as a Jira issue.
 
 Two demo apps, both real open source: the OpenTelemetry Astronomy Shop (1,450 shoppers saw a wrong price) and the Foo Medical patient portal (554 patients saw a wrong warfarin dose; one reported it).
 
@@ -70,29 +93,6 @@ The best context for a fix isn't more context. It's the exact path from what the
 - Build the code graph from the customer's repository in CI (Bitbucket Pipelines / GitHub Actions) on every release.
 - Read real sessions from the customer's telemetry (OpenTelemetry) instead of simulated ones.
 - Send the notice through Jira Service Management, with a person approving.
-
-## Judges: start here (2 minutes)
-
-**Install:** the installation link (in the submission form) (production, **Jira only**). Requires an Atlassian Cloud site with **Rovo enabled** (for the Rovo agent and the MCP tools) and the **Teamwork Graph API** (for Who to call); the panel, gate and victim search work without them. No API keys, no outside services, no LLM calls.
-
-**MCP note:** the known Atlassian bug that blocks `rovo:mcp` tools for apps installed in Jira **and** Confluence does not affect ShakeFix: it installs in Jira only, and our MCP run (evidence/mcp-run-10dec) used that install.
-
-| Step | Do this | You should see |
-|---|---|---|
-| 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
-| 2 | **Fix scope** tab | 2 files a fix may touch: the medication list and its dose component |
-| 3 | **Gate a patch** → R03, then R02, then R01 | **BLOCK** (a drive-by edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW** |
-| 4 | **Silent victims** (about 30 s after R01) | **554** patients saw a wrong dose (77 saw warfarin "3 mg", 60 saw levothyroxine "0 mg"), 0 false alarms, all 3,000 sessions accounted for |
-| 5 | **Create a task to tell 554 patients** | A linked Jira task with a draft notice for a clinician to review ("keep taking your prescribed dose"; never sent by the app) |
-| 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (depends on your site) |
-| 7 | Second issue → **Attach demo bug: cart** → P07, P03, P01 | The same engine on a shop: **BLOCK → HOLD → ALLOW**, **1,450** silent customers |
-| 8 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
-
-Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and Bitbucket steps are under "Testing instructions" below.
-
-Two real open-source apps, three bugs, 18 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (23 checks, no login).
-
-**Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, bugs, patches and code graphs are real; the user sessions are simulated from each app's own load model, and Margaret is illustrative. Connect your own app (settings → Connect your repo) to run it on real sessions.
 
 ## Best app with Atlassian MCP
 
