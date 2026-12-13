@@ -1,7 +1,8 @@
 # DEVPOST draft: ShakeFix for Jira
 
 **Category:** Apps for Software Teams
-**Bonus prizes entered:** Best app with Atlassian MCP (main) · Best Agents (Rovo agent + 4 rovo:action tools) · Best apps with Teamwork Graph integration
+**Bonus prizes entered:** Best app with Atlassian MCP (main) · Best Agents (Rovo agent + 4 rovo:action tools) · Best apps with Teamwork Graph integration · Best Marketplace published app
+**Marketplace (submitted 13 Dec 2026, in Atlassian review):** https://ecosystem.atlassian.net/browse/ECOHELP-196863
 **Installation link (Jira, production, shared with anyone):** https://developer.atlassian.com/console/install/42bbe25d-58a7-4834-8068-7ad06b15bbcb?signature=AYABeEQvdrG0kVAGIrynz6W0nwkAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB3I2gYt4Y0TIU2%2FRqayhWyAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDM6tI24RduuLYSb7pQIBEIA7w4Rr7%2Ba8Ift8pybNLzmtFGjiIQ7%2B351lwODL3%2BBbQ%2BjfT%2B9AxzYXYxEX8lgRGB6hHP2cmPwnGi%2B0zpgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFzNrSGUkn4RvWiasUAy983AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMZsBmTbdoGc3KWOwpAgEQgDvcraGbYqsrP1LawWDoXauRPkz0s3niACh%2BTyVBIGZY%2B637tEo6NpPH73n7Oa91J2iAa7ct5nVGO%2Byl6wAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAUWaliprKOHhCn%2FnY3xjY1MAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyLc8uV9ZDfTScHiHgCARCAO5pSZmM4I11WcmXSHbZj1thNSf2d%2BtM6zJuWLjzjltA5ykEeO21H8Yo4N4BkeE0DDQR%2FmUfTPFJTK6evAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIr14M%2BfcGIwdpq0Y7ip0y%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKNcFqssnwX3zCRLOgubHHMdnXCs7pUh0V9Lo3fTLivYyTXQw5cdTxj83Xxt6qNQ94WsPSPva%2F15e%2F8LbZEpLXRlVs%3D&product=jira
 **Video:** <YouTube link, public>
 **Repository:** https://github.com/spacenos-cto/shakefix-jira (Apache-2.0)
@@ -89,7 +90,15 @@ The best context for a fix isn't more context. It's the exact path from what the
 - Build the code graph from the customer's repository in CI (Bitbucket Pipelines / GitHub Actions) on every release.
 - Read real sessions from the customer's telemetry (OpenTelemetry) instead of simulated ones.
 - Send the notice through Jira Service Management, with a person approving.
-- Submit to the Marketplace.
+
+## Best Marketplace published app (bonus write-up)
+
+ShakeFix is submitted as a paid Marketplace app (Marketplace app 1264161343, review ticket ECOHELP-196863), built as a separate Forge app from the same code with Marketplace licensing on.
+
+- **Free for up to 10 users**, then 20% of Jira's price ($1.94 per user per month for 1–100 users). The free tier keeps fix scope, the gate, the blast radius map and the Rovo and MCP tools. Pro adds silent victims, notices, win back, ShakeFix Triage, ShakeFix Autopilot, the dashboard gadget and the weekly report.
+- **Listing:** hero image, 3 highlights, 3 extra images, privacy statement and terms in the repository (`marketplace/`).
+- **Privacy:** ShakeFix stores Atlassian account ids only, never names or emails, and reports them to Atlassian's personal data reporting API every week; closed accounts are erased (`src/privacy.js`, covered by the smoke test).
+- **Runs on Atlassian:** no outbound calls and no language-model calls.
 
 ## Best app with Atlassian MCP (bonus write-up)
 
