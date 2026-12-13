@@ -22,16 +22,17 @@ One patient reported a wrong dose; 554 saw it and said nothing. ShakeFix gates e
 |---|---|---|
 | 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
 | 2 | **Fix scope** tab | 2 files a fix may touch: the medication list and its dose component |
-| 3 | **Gate a patch** → R03, then R02, then R01 | **BLOCK** (a drive-by edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW** |
+| 3 | **Gate a patch** → R04, R03, R02, then R01 | **BLOCK** (the agent rewrote its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (a drive-by edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW** |
 | 4 | **Silent victims** (about 30 s after R01) | **554** patients saw a wrong dose (77 saw warfarin "3 mg", 60 saw levothyroxine "0 mg"), 0 false alarms, all 3,000 sessions accounted for |
 | 5 | **Create a task to tell 554 patients** | A linked Jira task with a draft notice for a clinician to review ("keep taking your prescribed dose"; never sent by the app) |
+| 5b | **Read back and close** (type 554 and the prescribed dose) | A wrong number is refused; the right one closes the task with a comment naming who read it back |
 | 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (depends on your site) |
 | 7 | Second issue → **Attach demo bug: cart** → P07, P03, P01 | The same engine on a shop: **BLOCK → HOLD → ALLOW**, **1,450** silent customers |
 | 8 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
 
 Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and Bitbucket steps are under "Testing instructions" below.
 
-Two real open-source apps, three bugs, 18 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (23 checks, no login).
+Two real open-source apps, three bugs, 19 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (23 checks, no login).
 
 **Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, bugs, patches and code graphs are real; Margaret is a real friend and her wrong dose really happened; the 3,000 patient and 4,000 shopper sessions in the demo are simulated from each app's own load model. Connect your own app (settings → Connect your repo) to run it on real sessions.
 
@@ -53,6 +54,13 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 6. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
 7. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
 
+**Safety for the AI-coding era (new, 13 Dec):**
+
+- **The agent can't rewrite its own rules.** A patch that edits `CLAUDE.md`, `AGENTS.md`, `.cursorrules` or an MCP config is BLOCKED, and so is one that hides invisible or text-reversing characters a reviewer can't see (sample patch R04).
+- **Fix collision.** Two AI agents fix two different bugs, and both edit the shared `ProductPrice` component. Each fix passes its own gate; together they collide. ShakeFix sees the overlap in the graph and puts both on HOLD: merge one, then gate the other again.
+- **Read-back closes the loop.** Like a lab reading back a critical result, the notice task closes only when a person types back how many people were told and the right value ("554", "2.5 mg"). A wrong number is refused and logged.
+- **Only one person knows this.** Who to call flags code on the fix path whose owner has no backup on their Atlassian team (Teamwork Graph), before that person is on holiday.
+
 **For leads and the whole team (new since the first build):**
 
 - **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
@@ -72,7 +80,7 @@ It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**,
 - **Forge modules:** `jira:issuePanel`, `jira:projectPage` (Triage), `jira:globalPage` (Autopilot), `jira:dashboardGadget`, `jira:adminPage` (UI Kit, plus two Frames for the map and the radar), 4 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), `scheduledTrigger` (weekly report), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
 - **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Scope plus gate take about 150–350 ms. The victim hunt loads 4,000 sessions and joins code to runtime in one statement, off the UI path.
 - **App under test:** the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0), with one injected one-token bug. The 4,000 sessions are simulated from the shop's own load-generator model.
-- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 23 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 38 checks.
+- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 23 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 41 checks.
 
 ## Results (measured)
 
