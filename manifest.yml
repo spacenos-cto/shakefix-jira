@@ -25,6 +25,15 @@ modules:
       title: ShakeFix Triage
       icon: resource:icons;shakefix.svg
 
+  jira:globalPage:
+    - key: shakefix-autopilot
+      resource: autopilot
+      resolver:
+        function: resolver
+      render: native
+      title: ShakeFix Autopilot
+      icon: resource:icons;shakefix.svg
+
   jira:dashboardGadget:
     - key: shakefix-gadget
       resource: gadget
@@ -151,6 +160,8 @@ resources:
     path: src/frontend/triage.jsx
   - key: gadget
     path: src/frontend/gadget.jsx
+  - key: autopilot
+    path: src/frontend/autopilot.jsx
   - key: map
     path: static/map
   - key: risk

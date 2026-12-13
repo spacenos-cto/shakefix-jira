@@ -438,6 +438,42 @@ await ok("charts: risk radar (6 fixed axes) + lifecycle, pipeline bottleneck, vi
   assert.equal(v.charts.timeline.at(-1).people, 554, "the timeline ends at everyone affected");
 });
 
+await ok("autopilot: audit log of every action, policies (admins only), auto-drafted notice for critical bugs, SLA states", async () => {
+  const a = await R.getAutopilot({ context: {} });
+  assert.ok(a.log.length > 5, "earlier actions were logged");
+  assert.ok(a.log.some(e => e.kind === "gate" && e.by === "agent"), "agent verdicts are logged as the agent");
+  assert.ok(a.log.some(e => e.kind === "hunt" && e.by === "autopilot"));
+  assert.ok(a.log.some(e => e.kind === "notice"));
+  assert.equal(a.guardrails.length, 4);
+  assert.ok(a.sla.every(x => ["met", "on track", "at risk", "breached", "not started"].includes(x.state)));
+  world.isAdmin = false;
+  await assert.rejects(R.saveAutopilot({ payload: { autoNoticeCritical: true } }), /administrators/);
+  world.isAdmin = true;
+  const p = await R.saveAutopilot({ payload: { autoHunt: true, autoNoticeCritical: true, sla: { critical: 12, high: "x", medium: 100 } } });
+  assert.deepEqual(p.sla, { critical: 12, high: 72, medium: 100 }, "bad numbers fall back to defaults");
+  // a new critical bug: allow the fix -> Autopilot finds the people and drafts the notice task by itself
+  world.projects.AUT = { key: "AUT", issueTypes: [{ name: "Bug" }, { name: "Task" }] };
+  world.issues["AUT-1"] = { key: "AUT-1", fields: { summary: "dose", project: { key: "AUT" } } };
+  await R.attachDemoShake(asPanel("AUT-1", { bug: "pharmacy" }));
+  await R.gatePatch(asPanel("AUT-1", { patchId: "R01" }));
+  await drainHunt("AUT-1");
+  const v = await R.getVictims(asPanel("AUT-1"));
+  assert.equal(v.confirmed, 554);
+  assert.ok(v.noticeKey, "Autopilot drafted the notice task");
+  const log = (await R.getAutopilot({ context: {} })).log;
+  assert.ok(log.some(e => e.kind === "notice" && e.by === "autopilot" && e.issueKey === "AUT-1"));
+  assert.ok(log.some(e => e.kind === "policy"));
+  // SLA rule
+  const pol = { sla: { critical: 24, high: 72, medium: 168 } };
+  const base = { severity: "critical", victims: 10, foundAt: 0 };
+  assert.equal(app.slaOf({ ...base, noticeKey: "X-1", noticeAt: 3600_000 }, pol, 0).state, "met");
+  assert.equal(app.slaOf({ ...base, noticeKey: "X-1", noticeAt: 30 * 3600_000 }, pol, 0).state, "breached");
+  assert.equal(app.slaOf(base, pol, 23 * 3600_000).state, "at risk");
+  assert.equal(app.slaOf(base, pol, 2 * 3600_000).state, "on track");
+  assert.equal(app.slaOf(base, pol, 25 * 3600_000).state, "breached");
+  await R.saveAutopilot({ payload: { autoHunt: true, autoNoticeCritical: false } });
+});
+
 await ok("free vs Pro: an unlicensed paid install keeps scope/gate/map but gets a clear upgrade message on Pro features", async () => {
   const unlicensed = { context: { extension: { project: { key: "TRI" } }, license: { active: false } } };
   await assert.rejects(R.getTriage(unlicensed), /ShakeFix Pro/);
@@ -461,9 +497,9 @@ await ok("weekly release-risk report: admin picks a project; the scheduled run a
   assert.ok((await R.sendReportNow(admin())).key);
 });
 
-await ok("panel and actions call Jira as the user; only intake and the scheduled report use the app identity", async () => {
+await ok("panel and actions call Jira as the user; only intake, the scheduled report and Autopilot use the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
-  assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/") || u === "/rest/api/3/issue" || u.includes("/properties/") || u.endsWith("/attachments") || u === "/rest/api/3/search/jql"));
+  assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/") || u === "/rest/api/3/issue" || u.includes("/properties/") || u.endsWith("/attachments") || u === "/rest/api/3/search/jql" || u.startsWith("/rest/api/3/issue/AUT-") || u === "/rest/api/3/issueLink"));
 });
 
 console.log(`\n${n} smoke checks passed.`);

@@ -14,7 +14,7 @@ import PHARMACY_SESSIONS from "./data/sessions-pharmacy.js";
 const sessionsFor = shake => (svc.bugOf(shake).pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS);
 import {
   issueKeyOrThrow, getIssue, getShake, setShake, addComment, createIssue, linkIssues, issueTypes,
-  store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText, addAttachment,
+  store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText, addAttachment, canAdminister,
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
 import { triage, severityOf } from "./triage.js";
@@ -53,12 +53,12 @@ function whoToCall(owners, scope) {
 }
 
 // Support requests that already mention a victim (session or user id): "N of 1,450 already wrote in".
-async function wroteIn(issueKey, rows) {
+async function wroteIn(issueKey, rows, as = "user") {
   const ids = new Map();
   for (const r of rows) { ids.set(r[0], r); ids.set(r[1], r); }
   let issues = [];
   try {
-    issues = await searchIssues(`key != ${issueKey} AND (labels is EMPTY OR labels not in (shakefix-notice, shakefix-winback)) AND created >= -90d ORDER BY created DESC`, ["summary", "description", "status"], 100);
+    issues = await searchIssues(`key != ${issueKey} AND (labels is EMPTY OR labels not in (shakefix-notice, shakefix-winback, shakefix-report)) AND created >= -90d ORDER BY created DESC`, ["summary", "description", "status"], 100, as);
   } catch (e) {
     console.error(`support search failed: ${e.message}`);
     return { searched: 0, matches: [], error: e.message };
@@ -81,6 +81,22 @@ async function findNoticeTask(issueKey, v, as = "user") {
   } catch {
     return null;
   }
+}
+
+// ---- Autopilot: policies an admin sets, and an audit log of every automatic or agent action ----
+// Guardrails are not policies: a HOLD is never approved automatically, notices are never sent by the app,
+// and agents never invent a diff. Autopilot can only do the safe, reversible steps (search, draft a task).
+const DEFAULT_POLICY = { autoHunt: true, autoNoticeCritical: false, sla: { critical: 24, high: 72, medium: 168 } };
+async function policy() {
+  const p = (await store.getSetting("autopilot")) ?? {};
+  return { ...DEFAULT_POLICY, ...p, sla: { ...DEFAULT_POLICY.sla, ...(p.sla ?? {}) } };
+}
+async function audit(entry) {
+  try {
+    const log = (await store.getSetting("auditLog")) ?? [];
+    log.unshift({ at: Date.now(), ...entry });
+    await store.setSetting("auditLog", log.slice(0, 300));
+  } catch (e) { console.error(`audit: ${e.message}`); }
 }
 
 const VICTIM_PAGE = 25;
@@ -112,6 +128,7 @@ async function advanceHunt(issueKey, budgetMs = BUDGET_MS) {
     }
     if (job.status === "running" && job.next >= SESSIONS.length) {
       job.rows.sort((a, b) => a[3] - b[3]); // by first seen
+      job.justFinished = true;
       Object.assign(job, { status: "done", confirmed: job.rows.length, sessionsSearched: SESSIONS.length, finishedAt: Date.now(),
         note: "Sessions are simulated from the demo's own load-generator model (seed 20261211)." });
     }
@@ -119,8 +136,20 @@ async function advanceHunt(issueKey, budgetMs = BUDGET_MS) {
     console.error(`victims ${issueKey}: ${e.message}`);
     Object.assign(job, { status: "failed", error: e.message, finishedAt: Date.now() });
   }
+  const finished = job.justFinished;
+  delete job.justFinished;
   await store.setVictims(issueKey, job);
+  if (finished) await afterHunt(issueKey, job);
   return job;
+}
+
+// When a search finishes: log it, and (if the policy says so) draft the notice task for a critical bug.
+async function afterHunt(issueKey, job) {
+  await audit({ kind: "hunt", issueKey, by: "autopilot", detail: `Found ${job.confirmed} people who saw the bug (${job.sessionsSearched} sessions searched)` });
+  const pol = await policy();
+  if (pol.autoNoticeCritical && job.confirmed > 0 && severityOf(job.shake).level === "critical" && !job.noticeKey) {
+    try { await createNotice(issueKey, "app", "autopilot"); } catch (e) { await audit({ kind: "error", issueKey, by: "autopilot", detail: `Could not draft the notice task: ${e.message}` }); }
+  }
 }
 
 // ---------- shared logic (panel + actions) ----------
@@ -136,9 +165,10 @@ async function runGate(issueKey, diff, { patchId = null, as = "user", by = "pane
   const r = svc.checkPatch(shake, diff, await mapOf(shake));
   const saved = { ...r, patchId, by, at: Date.now() };
   await store.setGate(issueKey, saved);
+  await audit({ kind: "gate", issueKey, by: by === "agent" ? "agent" : "person", detail: `${r.verdict}${patchId ? ` (${patchId})` : ""}: ${r.files.length} file${r.files.length === 1 ? "" : "s"} checked` });
   // The fix tells us which function was broken: start the silent-victim hunt in the background.
   // Only an ALLOW starts it on its own; a HOLD waits for a person (the "Find silent victims" button).
-  if (r.verdict === "ALLOW" && r.fixedSymbols.length && !shake.codeMap) {
+  if (r.verdict === "ALLOW" && r.fixedSymbols.length && !shake.codeMap && (await policy()).autoHunt) {
     const prev = await store.getVictims(issueKey);
     const same = prev?.status === "done" && JSON.stringify(prev.symbols) === JSON.stringify(r.fixedSymbols);
     if (!same) await startVictimHunt(issueKey, shake, r.fixedSymbols);
@@ -437,6 +467,7 @@ resolver.define("createWinBackTask", async req => {
   });
   await linkIssues(issueKey, created.key);
   await store.setVictims(issueKey, { ...v, winBackKey: created.key });
+  await audit({ kind: "winback", issueKey, by: "person", detail: `Win-back task ${created.key} for ${wb.gone} people` });
   return { key: created.key, existing: false };
 });
 
@@ -480,6 +511,68 @@ resolver.define("getRisk", async req => {
   return { issueKey, score, axes, steps, severity: sev.level };
 });
 
+// ---- Autopilot control centre (global page) ----
+// SLA: from the moment ShakeFix found who saw a bug, the people affected must be covered by a notice task within
+// the policy's hours for that severity. "met" if the task came in time, "breached" if not (or still missing past
+// the deadline), otherwise "on track" / "at risk" (under a quarter of the time left).
+export function slaOf(row, pol, now = Date.now()) {
+  if (row.foundAt == null || !row.victims) return { state: "not started", detail: row.victims === 0 ? "nobody else saw it" : "starts when ShakeFix finds who saw it" };
+  const hours = pol.sla[row.severity] ?? pol.sla.medium;
+  const due = row.foundAt + hours * 3600_000;
+  if (row.noticeKey) {
+    if (row.noticeAt == null || row.noticeAt <= due) return { state: "met", detail: `notice task ${row.noticeKey}`, hours };
+    return { state: "breached", detail: `notice task ${row.noticeKey} came ${Math.round((row.noticeAt - due) / 3600_000)} h late`, hours };
+  }
+  if (now > due) return { state: "breached", detail: `${Math.round((now - due) / 3600_000)} h overdue`, hours, due };
+  const left = (due - now) / 3600_000;
+  return { state: left < hours / 4 ? "at risk" : "on track", detail: `${left < 1 ? "under 1" : Math.floor(left)} h left of ${hours} h`, hours, due };
+}
+
+resolver.define("getAutopilot", async req => {
+  requirePaid(req, "ShakeFix Autopilot");
+  const [t, pol, log, admin] = await Promise.all([triageFor("updated >= -90d ORDER BY updated DESC"), policy(), store.getSetting("auditLog"), canAdminister().catch(() => false)]);
+  const now = Date.now(), week = now - 7 * 86400_000;
+  const entries = (log ?? []).slice(0, 60);
+  const open = t.rows.filter(r => !r.done);
+  const sla = open.map(r => ({ key: r.key, summary: r.summary, severity: r.severity, victims: r.victims, ...slaOf(r, pol, now) }));
+  const toTell = open.filter(r => r.foundAt && r.noticeAt).map(r => (r.noticeAt - r.foundAt) / 3600_000).sort((a, b) => a - b);
+  const recent = (log ?? []).filter(e => e.at >= week);
+  return {
+    policy: pol, canEdit: admin,
+    guardrails: [
+      "A HOLD is never approved automatically: a person decides.",
+      "Notices are drafted as Jira tasks and never sent by the app.",
+      "Agents (Rovo, MCP) never invent a diff; their verdicts are labelled.",
+      "Every verdict is a Cypher query on the code graph, not an AI judgement.",
+    ],
+    metrics: {
+      automatic: recent.filter(e => e.by === "autopilot").length,
+      actions: recent.length,
+      blocked: recent.filter(e => e.kind === "gate" && /^(BLOCK|HOLD)/.test(e.detail)).length,
+      found: t.totals.untold + t.totals.told,
+      told: t.totals.told,
+      breached: sla.filter(x => x.state === "breached").length,
+      atRisk: sla.filter(x => x.state === "at risk").length,
+      medianHoursToTell: toTell.length ? Math.round(toTell[Math.floor(toTell.length / 2)] * 10) / 10 : null,
+    },
+    sla, log: entries,
+    byKind: ["intake", "gate", "hunt", "notice", "winback", "report"].map(kind => ({ kind, actions: recent.filter(e => e.kind === kind).length })),
+  };
+});
+
+resolver.define("saveAutopilot", async req => {
+  if (!(await canAdminister())) throw new Error("Only Jira administrators can change Autopilot policies.");
+  const p = req.payload ?? {};
+  const num = (x, d) => { const n = Number(x); return Number.isFinite(n) && n >= 1 && n <= 24 * 60 ? Math.round(n) : d; };
+  const next = {
+    autoHunt: p.autoHunt !== false, autoNoticeCritical: p.autoNoticeCritical === true,
+    sla: { critical: num(p.sla?.critical, 24), high: num(p.sla?.high, 72), medium: num(p.sla?.medium, 168) },
+  };
+  await store.setSetting("autopilot", next);
+  await audit({ kind: "policy", by: "person", detail: `Autopilot: find people ${next.autoHunt ? "on" : "off"}, draft notices for critical ${next.autoNoticeCritical ? "on" : "off"}, SLA ${next.sla.critical}/${next.sla.high}/${next.sla.medium} h` });
+  return next;
+});
+
 // ---- Weekly release-risk report (scheduled; also "Send now" in settings) ----
 // One Jira issue a week in the project an admin chose, so leads get it through Jira's own email notifications.
 async function weeklyReport(as = "app") {
@@ -500,6 +593,7 @@ async function weeklyReport(as = "app") {
       adf.p("Ranking: severity (wrong dose > wrong money > other), then people not yet told, then fixes waiting on a person. A fixed rule, not an AI. Open ShakeFix Triage in any project for the live queue and the blast radius map."),
     ),
   }, as);
+  await audit({ kind: "report", issueKey: created.key, by: as === "app" ? "autopilot" : "person", detail: `Weekly release-risk report: ${t.totals.untold} people not yet told` });
   return { key: created.key, totals: t.totals };
 }
 export async function weeklyReportTrigger() {
@@ -584,6 +678,7 @@ resolver.define("huntOwnVictims", async req => {
     ruledOut: { ...r.ruledOut, replayShowedRightPrice: 0 }, screens, badBuilds: r.badBuilds, fixBuild: req.payload?.fixBuild || null, ms: 0, startedAt: Date.now(), finishedAt: Date.now(),
     note: `Your sessions (uploaded ${new Date(data.meta.uploadedAt).toISOString().slice(0, 10)}). These people opened a screen that draws the fixed code (${screens.join(", ")}) on a bad build (${r.badBuilds.join(", ")}). There is no replay rule for your bug, so whether each one saw the wrong value is not checked.` };
   await store.setVictims(issueKey, job);
+  await afterHunt(issueKey, job);
   return victimsView(job);
 });
 
@@ -612,19 +707,18 @@ resolver.define("postVerdict", async req => {
   return { ok: true };
 });
 
-resolver.define("createNoticeTask", async req => {
-  requirePaid(req, "Telling the people affected");
-  const issueKey = keyFrom(req);
+// Create the notice task for a bug's silent victims (never sends anything). Used by the panel and by Autopilot.
+async function createNotice(issueKey, as = "user", by = "person") {
   const v = await store.getVictims(issueKey);
   if (v?.status !== "done") throw new Error("Find the silent victims first.");
-  const existing = v.noticeKey ?? await findNoticeTask(issueKey, v);
+  const existing = v.noticeKey ?? await findNoticeTask(issueKey, v, as);
   if (existing) return { key: existing, existing: true }; // never create a second notice task for the same bug
-  const issue = await getIssue(issueKey);
+  const issue = await getIssue(issueKey, as);
   const projectKey = issue.fields.project.key;
-  const types = await issueTypes(projectKey);
+  const types = await issueTypes(projectKey, as);
   const type = types.includes("Task") ? "Task" : types[0];
   const rows = v.rows.map(unpackVictim);
-  const support = await wroteIn(issueKey, v.rows);
+  const support = await wroteIn(issueKey, v.rows, as);
   const rx = svc.bugOf(v.shake).id === "pharmacy";
   const created = await createIssue({
     project: { key: projectKey },
@@ -644,10 +738,15 @@ resolver.define("createNoticeTask", async req => {
         : adf.table(["Session", "User", "Build", "Product", "Qty", "Shown", "Right"], rows.slice(0, 50).map(r => [r.session, r.user, r.build, r.productName, r.quantity, `$${r.shown}`, `$${r.right}`])),
       adf.p("The full list is available from the ShakeFix panel or the find_silent_victims tool. Sessions in the demo are simulated."),
     ),
-  });
-  await linkIssues(issueKey, created.key);
-  await store.setVictims(issueKey, { ...v, noticeKey: created.key });
+  }, as);
+  await linkIssues(issueKey, created.key, as);
+  await store.setVictims(issueKey, { ...v, noticeKey: created.key, noticeAt: Date.now() });
+  await audit({ kind: "notice", issueKey, by, detail: `Notice task ${created.key} for ${v.confirmed} people (draft, not sent)` });
   return { key: created.key };
+}
+resolver.define("createNoticeTask", async req => {
+  requirePaid(req, "Telling the people affected");
+  return createNotice(keyFrom(req), "user", "person");
 });
 
 export const resolverHandler = resolver.getDefinitions();
@@ -825,6 +924,7 @@ export async function shakeIntake(request) {
     }, "app");
     await setShake(created.key, { ...shake, shakeId: created.key }, "app");
     if (screenshot) await addAttachment(created.key, screenshot, "app");
+    await audit({ kind: "intake", issueKey: created.key, by: shake.source === "widget" ? "widget" : "shake", detail: `Bug reported on ${shake.route}${screenshot ? " with a screenshot" : ""}` });
     return reply(201, { issueKey: created.key, screenshot: !!screenshot });
   } catch (e) {
     return reply(e.status === 404 ? 404 : 500, { error: e.status === 404 ? `Project or issue not found: ${e.message}` : e.message });

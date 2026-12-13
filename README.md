@@ -118,6 +118,8 @@ Use the installation link on the Devpost page → install on your Jira site → 
 
 **Weekly release-risk report.** Pick a project in ShakeFix settings: every week ShakeFix files one issue there with the queue worst first, people not yet told and fixes waiting on a person, so leads get it through Jira's email notifications. Smoke check 34.
 
+**ShakeFix Autopilot (Apps → ShakeFix Autopilot).** The control centre for a release or compliance lead: what ShakeFix does on its own (find who saw a bug once a fix is allowed; draft the notice task for critical bugs), four guardrails that cannot be switched off, an SLA per severity for covering the people affected (met, on track, at risk, breached), and an audit log of every automatic, agent and person action. Policies can only be changed by Jira admins, and every change is logged. Smoke check 34.
+
 **Win them back.** Under the silent victims, ShakeFix lists the affected people who have not come back since the fix shipped, and who uninstalled, with a draft "we fixed it" message and one click to make a Jira task for whoever sends it. In the demo, return activity is simulated at the same rates for everyone ([MISSES.md](MISSES.md)). With real data, your analytics sends who has been seen since the fix and who uninstalled: `node cli/activity.mjs --file activity.csv --project KEY --since "<fix shipped>"` (internal user ids only; emails are refused; people not in the upload are not counted). Smoke check 30.
 
 **Ask ShakeFix.** Buttons on the issue panel and on each triage row open Rovo chat beside the page with the ShakeFix agent and the question for that bug's next step ("Why is this fix on HOLD?", "Who else saw it?").

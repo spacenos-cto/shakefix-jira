@@ -59,6 +59,7 @@ function handle(as, url, init = {}) {
         ...(body.properties ? { properties: Object.fromEntries(body.properties.filter(p => `${i.key}|${p}` in world.props).map(p => [p, world.props[`${i.key}|${p}`]])) } : {}) }));
     return json(200, { issues });
   }
+  if (url.startsWith("/rest/api/3/mypermissions")) return json(200, { permissions: { ADMINISTER: { havePermission: world.isAdmin !== false } } });
   if (url === "/rest/api/3/issueLink") { world.links.push(body); return json(201, null); }
   if ((m = url.match(/^\/rest\/api\/3\/project\/([^/?]+)$/))) {
     const p = world.projects[m[1]];

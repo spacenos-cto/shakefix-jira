@@ -73,6 +73,7 @@ export async function triage(issues, load) {
       severity: sev.level, severityWhy: sev.why, verdict: gate?.verdict ?? null, patchId: gate?.patchId ?? null,
       victims: confirmed, victimStatus: v?.status ?? "none", untold, audience, noticeKey: v?.noticeKey ?? null,
       next: nextStep(gate, v, audience), created: i.fields?.created ?? "",
+      foundAt: v?.status === "done" ? v.finishedAt ?? null : null, noticeAt: v?.noticeAt ?? null, gateBy: gate?.by ?? null,
     };
   }));
   const open = rows.filter(r => !r.done);

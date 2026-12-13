@@ -85,6 +85,12 @@ export async function addAttachment(key, { bytes, type, name }, as = "app") {
   return jira(as, route`/rest/api/3/issue/${key}/attachments`, { method: "POST", headers: { "X-Atlassian-Token": "no-check" }, body: form });
 }
 
+// Is the calling user a Jira administrator? (Autopilot policies can only be changed by admins.)
+export async function canAdminister() {
+  const r = await jira("user", route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+  return !!r?.permissions?.ADMINISTER?.havePermission;
+}
+
 export async function linkIssues(fromKey, toKey, as = "user") {
   return jira(as, route`/rest/api/3/issueLink`, {
     method: "POST",
