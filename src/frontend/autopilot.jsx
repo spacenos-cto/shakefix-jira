@@ -66,7 +66,7 @@ function App() {
   return (
     <Stack space="space.300">
       <Stack space="space.050">
-        <Heading size="large">ShakeFix Autopilot</Heading>
+        <Heading size="medium">Your release control centre</Heading>
         <Text>What ShakeFix does on its own, the guardrails it never crosses, your deadlines for telling the people affected, and a record of every action. Across all projects, last 90 days.</Text>
       </Stack>
 
