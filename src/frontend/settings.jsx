@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import ForgeReconciler, { Box, Button, ButtonGroup, DynamicTable, Heading, SectionMessage, Stack, Text, Textfield, User, UserPicker, xcss, Code, CodeBlock, Lozenge } from "@forge/react";
 import { invoke } from "@forge/bridge";
 
-const card = xcss({ padding: "space.200", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius" });
+const card = xcss({ padding: "space.200", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "border.radius.200" });
 
 // Connect your repo: CI scans the app into a code map and uploads it, so scope and gate work on your own code.
 function Connect() {

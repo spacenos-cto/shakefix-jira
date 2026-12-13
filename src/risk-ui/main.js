@@ -1,6 +1,9 @@
 // Risk radar + lifecycle flow for one bug, drawn as SVG inside a UI Kit Frame in the ShakeFix issue panel.
 // The numbers come from the getRisk resolver (fixed formulas, shown under the radar), not from an AI.
-import { invoke, events } from "@forge/bridge";
+import { invoke, events, view } from "@forge/bridge";
+
+// Atlassian design tokens (colours, Atlassian Sans) inside the frame, same as the page around it.
+view?.theme?.enable?.().catch(() => {});
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, parent) => {

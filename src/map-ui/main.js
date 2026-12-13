@@ -1,6 +1,9 @@
 // Blast radius map, drawn as SVG inside a UI Kit Frame on the ShakeFix triage page.
 // Loads the top bug of the queue, then redraws when the triage page sends SHAKEFIX_MAP { key }.
-import { invoke, events } from "@forge/bridge";
+import { invoke, events, view } from "@forge/bridge";
+
+// Atlassian design tokens (colours, Atlassian Sans) inside the frame, same as the page around it.
+view?.theme?.enable?.().catch(() => {});
 
 const NS = "http://www.w3.org/2000/svg";
 const COL_W = 228, NODE_W = 196, NODE_H = 58, ROW_H = 78, PAD_X = 20, PAD_Y = 46;

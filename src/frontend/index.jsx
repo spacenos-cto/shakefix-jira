@@ -10,8 +10,8 @@ import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
 const APPEARANCE = { ALLOW: "success", HOLD: "moved", BLOCK: "removed" };
 const short = f => f.replace("src/frontend/", "");
 const fmt = n => Number(n).toLocaleString("en-US");
-const chartBox = xcss({ padding: "space.100", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", width: "380px" });
-const card = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius" });
+const chartBox = xcss({ padding: "space.150", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "border.radius.200", width: "380px" });
+const card = xcss({ padding: "space.200", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "border.radius.200" });
 
 function Verdict({ v }) {
   return <Lozenge appearance={APPEARANCE[v] ?? "default"} isBold>{v}</Lozenge>;
@@ -180,12 +180,12 @@ function WhoTab() {
 }
 
 // ---------- header: status, stat tiles, progress ----------
-const tile = xcss({ padding: "space.150", backgroundColor: "color.background.neutral", borderRadius: "border.radius", minWidth: "120px" });
+const tile = xcss({ padding: "space.150", backgroundColor: "elevation.surface.raised", boxShadow: "elevation.shadow.raised", borderRadius: "border.radius.200", minWidth: "128px" });
 function Stat({ label, children }) {
   return (
     <Box xcss={tile}>
       <Stack space="space.050">
-        <Text size="small" color="color.text.subtle">{label}</Text>
+        <Text size="small" weight="medium" color="color.text.subtle">{label}</Text>
         {children}
       </Stack>
     </Box>
@@ -232,7 +232,7 @@ function Header({ state }) {
       </Box>
       <Inline space="space.100" shouldWrap>
         <Stat label="Files a fix may touch"><Heading size="medium">{state.scope.scope.length}</Heading></Stat>
-        <Stat label="Gate">{g ? <Verdict v={g.verdict} /> : <Heading size="medium">–</Heading>}</Stat>
+        <Stat label="Gate">{g ? <Inline><Verdict v={g.verdict} /></Inline> : <Heading size="medium">–</Heading>}</Stat>
         <Stat label="Silent victims"><Heading size="medium">{victims}</Heading></Stat>
         <Stat label={state.bug?.id === "pharmacy" ? "Patients told" : "Customers told"}>{v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>{v.noticeKey}</Link> : <Heading size="medium">–</Heading>}</Stat>
       </Inline>
@@ -244,7 +244,7 @@ function Header({ state }) {
 // ---------- tab 2: gate ----------
 // One gate decision as a readable rule: "If the fix edits [fn] in [file], [reason] -> VERDICT".
 // The words come from the Cypher gate's own reason, so the card cannot say more than the graph decided.
-const ruleCard = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", backgroundColor: "elevation.surface.raised" });
+const ruleCard = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", backgroundColor: "color.background.neutral.subtle" });
 function RuleCard({ f, route }) {
   const also = f.why.startsWith("on the path, but also drawn on ") ? f.why.replace("on the path, but also drawn on ", "").split(", ") : null;
   const isNew = f.why === "new regression test";
