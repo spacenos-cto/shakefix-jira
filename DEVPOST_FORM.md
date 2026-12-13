@@ -11,12 +11,13 @@ No credentials needed. Requirements: any Atlassian Cloud site with Jira. Rovo mu
 1. Install from the installation link on your Jira site.
 2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs** (one click: the patient-portal dose bug and two shop bugs, each with its shake). The queue ranks them worst first.
 3. Open the top one (the medication list). On a new issue Jira shows app panels after one click: **View app actions** (the apps button next to the title) → **ShakeFix**. Then **Fix scope**: 2 files.
-4. **Gate a patch**: pick R03 (BLOCK), R02 (HOLD), R01 (ALLOW).
-5. **Silent victims**: about 30 s → 554 patients → **Create a task**. Back on **ShakeFix Triage**, the row now shows the notice task. Click **Map** on the shop bug to see the blast radius map: the shared ProductPrice file (HOLD) and the 3 other screens it draws. Click **Ask** on any row: Rovo chat opens with the ShakeFix agent and the right question. In the patient-portal issue, under Silent victims, **Win them back** lists the patients who have not returned since the fix (simulated activity) and drafts the message. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
-6. Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
-7. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>`.
+4. **Gate a patch**: pick R04 (BLOCK: the agent also rewrote its own CLAUDE.md, hiding 2 invisible characters), R03 (BLOCK: a drive-by edit to another screen), R02 (HOLD: no regression test), then R01 (ALLOW).
+5. **Silent victims**: about 30 s → 554 patients → **Create a task**. Then **Read back and close**: type a wrong count first (refused), then 554 and 2.5 mg; the notice task closes with a comment naming you. Back on **ShakeFix Triage**, the row now shows the notice task. Click **Map** on the shop bug to see the blast radius map: the shared ProductPrice file (HOLD) and the 3 other screens it draws. Click **Ask** on any row: Rovo chat opens with the ShakeFix agent and the right question. In the patient-portal issue, under Silent victims, **Win them back** lists the patients who have not returned since the fix (simulated activity) and drafts the message. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
+6. **Fix collision** (optional): on the cart bug gate P03, then on the order-page bug gate Q02. Both edit the shared ProductPrice component, so both go to HOLD and each names the other.
+7. Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
+8. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>`.
 
-8. Settings (optional): Apps → ShakeFix settings shows the setup checklist: connect your own repo (one CI step uploads only a map of names and routes), the shake widget for your web app, code owners, and the weekly report.
+9. Settings (optional): Apps → ShakeFix settings shows the setup checklist: connect your own repo (one CI step uploads only a map of names and routes), the shake widget for your web app, code owners, and the weekly report.
 
 If anything does not appear: on a new issue, Jira shows app panels only after one click on "View app actions" (the apps button next to the issue title) → ShakeFix.
 
@@ -74,3 +75,12 @@ A lot. It was our first Forge app at this depth: UI Kit and Frames, Rovo agents 
 ## 12. How likely are you to use Forge / Atlassian again?
 
 Very likely. ShakeFix is submitted to the Atlassian Marketplace as a paid app, so we will keep building on Forge, Jira, Rovo and Bitbucket after the hackathon.
+
+## 13. Describe your contribution (solo)
+
+I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wrong warfarin dose), the Forge app and its 11 module types, the code-graph engine and every Cypher rule, the two demo apps and their bugs, the 19 hand-labelled test patches (labelled before the gate ran), the proof and smoke tests, the Bitbucket merge check, the MCP run with Claude Code, the backtest on 24 real AI-agent pull requests, the Marketplace listing, the website and the video. Claude Code helped write and test code under my direction; ElevenLabs voiced the video in my own cloned voice.
+
+## 14. Elevator pitch / tagline (≤ 200 characters)
+
+A friend's patient portal showed her 3 mg of warfarin, not 2.5. ShakeFix finds everyone else who saw a bug (554 in our demo) and stops AI fixes from breaking more.
+

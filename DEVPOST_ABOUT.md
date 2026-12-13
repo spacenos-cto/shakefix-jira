@@ -28,14 +28,14 @@ Two real open-source apps, three bugs, 19 hand-labelled patches, three true coun
 
 This started with a friend. Margaret is 78 and lives in the US. Her patient portal showed her blood thinner, warfarin, at 3 mg; her doctor had prescribed 2.5 mg. She caught it and told her care team. Most people would not have. So I rebuilt her bug on a real open-source patient portal and asked the question nobody asks: who else saw it? In that demo, 554 other patients saw a wrong dose and said nothing. The same happens in shops: one shopper reports a wrong cart price, 1,450 others just leave.
 
-Two things go wrong next on every team. An AI coding agent "fixes" the bug and, asked to make prices right everywhere, edits the shared price formatter: the test passes and three other screens break. And nobody tells the 554, because nobody knows who they are.
+Two things go wrong next on every team. An AI coding agent "fixes" the bug in minutes and the test goes green, but its patch also touches a screen nobody asked about (in our shop demo, a shared price formatter that breaks three other screens). And nobody tells the 554, because nobody knows who they are.
 
 ## What it does
 
 ShakeFix for Jira turns one shaken bug report into three answers: who else was hurt, what a fix may touch, and whether a patch may ship. Graph queries decide; the AI only explains.
 
-1. **Silent victims.** The fix tells ShakeFix which function was broken. It follows that function through every screen that draws it, to every session on the build that carried it. Then it replays the fix on exactly what each person saw. Result: 1,450 found, a draft notice, and one click to create a linked task to tell them.
-2. **Every session accounted for.** An impact window (first bad build → fix) and a "ruled out, and why" table cover all 4,000 sessions: 1,450 victims, 123 where the fix's replay shows the right price, 1 reporter, 1,257 on a build without the bug, 1,169 who never drew the cart line. That is the "0 false alarms" made visible.
+1. **Silent victims.** The fix tells ShakeFix which function was broken. It follows that function through every screen that draws it, to every session on the build that carried it. Then it replays the fix on exactly what each person saw. Result: 554 patients found in the portal demo (1,450 shoppers in the shop demo), a draft notice, and one click to create a linked task to tell them.
+2. **Every session accounted for.** An impact window (first bad build → fix) and a "ruled out, and why" table cover every session. Portal demo, 3,000 sessions: 554 victims, 392 where every dose was a whole number (rounding changed nothing), 1 reporter, 794 on a build without the bug, 1,259 who never opened the medication list. That is the "0 false alarms" made visible.
 3. **Fix scope.** The only files a fix may change: the render path from the screen the user saw to the component they pointed at. Each file shows which other screens draw it (ALLOW or HOLD if edited). Also listed: the guard tests a fix may not touch.
 4. **Patch gate.** Paste any `git diff` and get ALLOW, HOLD or BLOCK for each file and function, with the reason and the code path behind a BLOCK. HOLD always needs a person.
 5. **Who to call, with Teamwork Graph context.** Each file in scope and each other screen gets its owner (from ShakeFix settings). Teamwork Graph then adds what a code owner list can't: the owner's **team**, **backups** from that team, **how much open work they carry right now**, and the bug's **linked work and fix pull requests**. All read as the signed-in user, with curated queries.
@@ -67,16 +67,17 @@ It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**,
 
 - **Forge modules:** `jira:issuePanel`, `jira:projectPage` (Triage), `jira:globalPage` (Autopilot), `jira:dashboardGadget`, `jira:adminPage` (UI Kit, plus two Frames for the map and the radar), 4 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), `scheduledTrigger` (weekly report), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
 - **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Scope plus gate take about 150–350 ms. The victim hunt loads 4,000 sessions and joins code to runtime in one statement, off the UI path.
-- **App under test:** the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0), with one injected one-token bug. The 4,000 sessions are simulated from the shop's own load-generator model.
+- **Apps under test (both real open source):** the Foo Medical patient portal (medplum/foomedical, Apache-2.0) with a dose-rounding bug in a `DoseText` component, and the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0) with a one-token price bug. Their 3,000 and 4,000 sessions are simulated from each app's own load model.
 - **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 23 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 41 checks.
 
 ## Results (measured)
 
 | | No gate / today | ShakeFix |
 |---|---|---|
-| Labelled patches judged right | 3 / 12 | **12 / 12** |
-| Harmful patches that would ship | 4 | **0** |
-| Silent victims found (true 1,450) | 0 reported · log search 2,255 with 805 false alarms | **1,450, 0 false alarms** |
+| Silent victims found, portal demo (true 554) | 1 reported | **554, 0 false alarms** |
+| Labelled patches judged right, shop demo | 3 / 12 | **12 / 12** |
+| Harmful patches that would ship, shop demo | 4 | **0** |
+| Silent victims found, shop demo (true 1,450) | 0 reported · log search 2,255 with 805 false alarms | **1,450, 0 false alarms** |
 | Same coding agent, same ticket | alone: **HOLD** (no test, unasked change) | with gate: **ALLOW** |
 
 ## Challenges we ran into
