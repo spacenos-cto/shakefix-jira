@@ -29,12 +29,12 @@ npm run proof
 
 ## The problem (Potential Impact)
 
-Margaret, 78, opens her cart: the telescope line says **$350.95**. The product page said $349.95. She shakes her phone, types one line, and a Jira bug appears with the screen, the component she pointed at and the build.
+It started with a friend. Margaret, 78, lives in the US. Her patient portal showed her blood thinner, warfarin, at **3 mg**; her doctor had prescribed **2.5 mg**. She caught it. Most people would not. ShakeFix rebuilds her bug on a real open-source patient portal (Foo Medical), and the same engine runs on a shop: a shopper sees a cart line of **$350.95** for a $349.95 telescope, shakes their phone, types one line, and a Jira bug appears with the screen, the component they pointed at and the build.
 
 Two things go wrong next, on every team:
 
 1. **The fix.** An AI coding agent "fixes" it. Asked to make prices right "everywhere", it edits the shared price formatter, the regression test passes, and the product page, the home page and the order page now show wrong prices for 7 of 10 products. In our measured run, **4 of 12 plausible patches pass their test and would ship harm** with no gate.
-2. **The silence.** Margaret was one of **1,451** shoppers who saw a wrong cart line while the bad build was live. 1,450 never said a word. Today a team can tell only the one who complained. Log search flags everyone who touched the cart API: **805 false alarms**. Matching "same screen, same product as the reporter" misses **74%**.
+2. **The silence.** That shopper was one of **1,451** who saw a wrong cart line while the bad build was live. 1,450 never said a word. Today a team can tell only the one who complained. Log search flags everyone who touched the cart API: **805 false alarms**. Matching "same screen, same product as the reporter" misses **74%**.
 
 Who it is for: software teams shipping a customer-facing web or mobile app, whose bugs come in through Jira (or Jira Service Management) and are increasingly fixed by AI agents.
 

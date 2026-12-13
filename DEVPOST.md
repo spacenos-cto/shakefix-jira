@@ -33,11 +33,11 @@ Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and
 
 Two real open-source apps, three bugs, 18 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (23 checks, no login).
 
-**Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, bugs, patches and code graphs are real; the user sessions are simulated from each app's own load model, and Margaret is illustrative. Connect your own app (settings → Connect your repo) to run it on real sessions.
+**Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, bugs, patches and code graphs are real; Margaret is a real friend and her wrong dose really happened; the 3,000 patient and 4,000 shopper sessions in the demo are simulated from each app's own load model. Connect your own app (settings → Connect your repo) to run it on real sessions.
 
 ## Inspiration
 
-Margaret, 78, opened her patient portal. Her blood thinner, warfarin, showed 3 mg; her doctor had prescribed 2.5 mg. She shook her phone and typed one line. 554 other patients saw a wrong dose on that screen and said nothing. The same happens in shops: one shopper reports a wrong cart price, 1,450 others just leave.
+This started with a friend. Margaret is 78 and lives in the US. Her patient portal showed her blood thinner, warfarin, at 3 mg; her doctor had prescribed 2.5 mg. She caught it and told her care team. Most people would not have. So I rebuilt her bug on a real open-source patient portal and asked the question nobody asks: who else saw it? In that demo, 554 other patients saw a wrong dose and said nothing. The same happens in shops: one shopper reports a wrong cart price, 1,450 others just leave.
 
 Two things go wrong next on every team. An AI coding agent "fixes" the bug and, asked to make prices right everywhere, edits the shared price formatter: the test passes and three other screens break. And nobody tells the 554, because nobody knows who they are.
 
