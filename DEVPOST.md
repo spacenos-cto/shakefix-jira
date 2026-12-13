@@ -70,7 +70,7 @@ It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**,
 
 ## How we built it
 
-- **Forge modules:** `jira:issuePanel` (UI Kit), 3 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
+- **Forge modules:** `jira:issuePanel`, `jira:projectPage` (Triage), `jira:globalPage` (Autopilot), `jira:dashboardGadget`, `jira:adminPage` (UI Kit, plus two Frames for the map and the radar), 4 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), `scheduledTrigger` (weekly report), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
 - **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Scope plus gate take about 150–350 ms. The victim hunt loads 4,000 sessions and joins code to runtime in one statement, off the UI path.
 - **App under test:** the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0), with one injected one-token bug. The 4,000 sessions are simulated from the shop's own load-generator model.
 - **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 23 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 38 checks.
