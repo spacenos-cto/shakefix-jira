@@ -5,11 +5,12 @@
 **Marketplace (submitted 13 Dec 2026, in Atlassian review):** https://ecosystem.atlassian.net/browse/ECOHELP-196863
 **Installation link (Jira, production, shared with anyone):** https://developer.atlassian.com/console/install/42bbe25d-58a7-4834-8068-7ad06b15bbcb?signature=AYABeEQvdrG0kVAGIrynz6W0nwkAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB3I2gYt4Y0TIU2%2FRqayhWyAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDM6tI24RduuLYSb7pQIBEIA7w4Rr7%2Ba8Ift8pybNLzmtFGjiIQ7%2B351lwODL3%2BBbQ%2BjfT%2B9AxzYXYxEX8lgRGB6hHP2cmPwnGi%2B0zpgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFzNrSGUkn4RvWiasUAy983AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMZsBmTbdoGc3KWOwpAgEQgDvcraGbYqsrP1LawWDoXauRPkz0s3niACh%2BTyVBIGZY%2B637tEo6NpPH73n7Oa91J2iAa7ct5nVGO%2Byl6wAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAUWaliprKOHhCn%2FnY3xjY1MAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyLc8uV9ZDfTScHiHgCARCAO5pSZmM4I11WcmXSHbZj1thNSf2d%2BtM6zJuWLjzjltA5ykEeO21H8Yo4N4BkeE0DDQR%2FmUfTPFJTK6evAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIr14M%2BfcGIwdpq0Y7ip0y%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKNcFqssnwX3zCRLOgubHHMdnXCs7pUh0V9Lo3fTLivYyTXQw5cdTxj83Xxt6qNQ94WsPSPva%2F15e%2F8LbZEpLXRlVs%3D&product=jira
 **Video:** <YouTube link, public>
+**Website:** https://spacenos-cto.github.io/shakefix-jira/
 **Repository:** https://github.com/spacenos-cto/shakefix-jira (Apache-2.0)
 
 ## Tagline (≤ 200 chars)
 
-Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.
+One patient reported a wrong dose; 554 saw it and said nothing. ShakeFix gates every AI fix to the broken screen and finds everyone who silently hit the bug.
 
 ## Judges: start here (2 minutes)
 
@@ -51,6 +52,18 @@ ShakeFix for Jira turns one shaken bug report into three answers. Graph queries 
 6. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
 6. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
 
+**For leads and the whole team (new since the first build):**
+
+7. **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
+8. **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").
+9. **Do this next.** Every page leads with the one action that matters, picked from live data ("KAN-6: Tell 290 customers").
+10. **ShakeFix Triage** (project page): every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), charts and a release pipeline that names the bottleneck.
+11. **ShakeFix Autopilot** (global page): policies, SLA deadlines for telling the people affected, guardrails no setting can turn off, and an audit log of every action.
+12. **Win them back.** Users who left or uninstalled after the bug, so a person can invite them back once it's fixed.
+13. **Dashboard gadget and weekly report**, filed as a Jira issue.
+
+Two demo apps, both real open source: the OpenTelemetry Astronomy Shop (1,450 shoppers saw a wrong price) and the Foo Medical patient portal (554 patients saw a wrong warfarin dose; one reported it).
+
 It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**, a **`rovo:mcp` server** that Claude Code or Cursor call before they edit and before they finish, and a **Bitbucket merge check** (a second small Forge app) that runs the same gate on every pull request (live on a real PR: BLOCK with a drive-by edit, ALLOW once it was removed).
 
 ## How we built it
@@ -58,7 +71,7 @@ It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**,
 - **Forge modules:** `jira:issuePanel` (UI Kit), 3 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
 - **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Scope plus gate take about 150–350 ms. The victim hunt loads 4,000 sessions and joins code to runtime in one statement, off the UI path.
 - **App under test:** the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0), with one injected one-token bug. The 4,000 sessions are simulated from the shop's own load-generator model.
-- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 23 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 30 checks.
+- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 23 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 38 checks.
 
 ## Results (measured)
 
