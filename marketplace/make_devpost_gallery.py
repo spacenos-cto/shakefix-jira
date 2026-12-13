@@ -17,7 +17,7 @@ def img(p, crop=None):
 
 def header(d, im, num, kicker, title, mark=None, sub=None):
     L.brand(im, 70, 50, 40)
-    d.text((W - 70, 70), f"{num}/5", font=L.font(L.SEMI, 24), fill=(98, 111, 134), anchor="rm")
+    d.text((W - 70, 70), f"{num}/6", font=L.font(L.SEMI, 24), fill=(98, 111, 134), anchor="rm")
     kf = L.font(L.BOLD, 22); kw = d.textlength(kicker, font=kf)
     d.rounded_rectangle([70, 130, 70 + kw + 32, 170], 20, fill=(233, 242, 255))
     d.text((86, 150), kicker, font=kf, fill=L.BLUE, anchor="lm")
@@ -65,23 +65,49 @@ duo(im, y, L.shot("04"), L.shot("03"), 1000, 560)
 footer(d, "A readable rule decides, not an AI. HOLD = a person approves. The map shows every screen a fix would reach.")
 im.save(OUT / "2-gate.png", optimize=True)
 
+# 3 · safety for the AI-coding era: four real screens from the live Jira site (13 Dec)
+EV = ROOT / "evidence" / "ai-safety-13dec"
+im = L.background(W, H); d = ImageDraw.Draw(im)
+y = header(d, im, 3, "SAFETY FOR THE AI-CODING ERA", "Built for fixes an AI wrote", mark="AI wrote")
+tiles = [
+    ("r04-agent-rules-block.jpg", (80, 318, 720, 486), "The agent rewrote its own rules, hiding 2 characters: BLOCK"),
+    ("fix-collision.jpg", (78, 170, 720, 330), "Two AI fixes, two bugs, one shared function: both HOLD"),
+    ("read-back-refused.jpg", (40, 160, 740, 425), "The notice closes only when a person reads back 554 and 2.5 mg"),
+    ("only-one-owner.jpg", (40, 372, 740, 539), "Only one person can review this code: name a backup now"),
+]
+cw, gap = 655, 50
+for i, (f, box, cap) in enumerate(tiles):
+    col, row = i % 2, i // 2
+    x = 70 + col * (cw + gap)
+    ty = y + 4 + row * 300
+    shot = img(EV / f, box)
+    th = 205  # every tile the same height, the screen scaled to fit inside it
+    k = min(cw / shot.width, th / shot.height)
+    sh = shot.resize((int(shot.width * k), int(shot.height * k)))
+    tile = Image.new("RGB", (cw, th), (255, 255, 255))
+    tile.paste(sh, ((cw - sh.width) // 2, (th - sh.height) // 2))
+    L.card(im, tile, (x, ty, cw), chrome=False)
+    d.text((x, ty + th + 18), cap, font=L.font(L.SEMI, 21), fill=L.INK)
+footer(d, "Live on Jira. Each rule is a Cypher query on your code graph; a person makes every call that matters.")
+im.save(OUT / "3-ai-safety.png", optimize=True)
+
 # 3 · silent victims
 im = L.background(W, H); d = ImageDraw.Draw(im)
-y = header(d, im, 3, "SILENT VICTIMS", "Find everyone who saw the bug, and tell them", mark="everyone")
+y = header(d, im, 4, "SILENT VICTIMS", "Find everyone who saw the bug, and tell them", mark="everyone")
 duo(im, y, L.shot("05"), L.shot("06"), 900, 620)
 footer(d, "Every session on the bad build, confirmed by replay. The notice is drafted for a person, never sent by the app.")
-im.save(OUT / "3-victims.png", optimize=True)
+im.save(OUT / "4-victims.png", optimize=True)
 
 # 4 · for leads: triage + autopilot
 im = L.background(W, H); d = ImageDraw.Draw(im)
-y = header(d, im, 4, "FOR LEADS", "One queue. Worst first. On Autopilot.", mark="Autopilot")
+y = header(d, im, 5, "FOR LEADS", "One queue. Worst first. On Autopilot.", mark="Autopilot")
 duo(im, y, L.shot("08"), L.shot("11"), 1000, 600)
 footer(d, "Triage ranks every bug by a fixed rule and names the one thing to do next. Autopilot adds SLAs, guardrails, an audit log.")
-im.save(OUT / "4-leads.png", optimize=True)
+im.save(OUT / "5-leads.png", optimize=True)
 
 # 5 · everywhere + proof
 im = L.background(W, H); d = ImageDraw.Draw(im)
-y = header(d, im, 5, "EVERYWHERE, AND PROVEN", "Works where fixes happen. Proven by tests.", mark="Proven")
+y = header(d, im, 6, "EVERYWHERE, AND PROVEN", "Works where fixes happen. Proven by tests.", mark="Proven")
 tx, ty, tw, th = 70, y + 10, 640, 270
 d.rounded_rectangle([tx, ty, tx + tw, ty + th], 16, fill=(16, 18, 20))
 mono = L.font("C:/Windows/Fonts/consola.ttf", 19)
@@ -93,7 +119,7 @@ for i, (c, t) in enumerate(rows):
 d.text((tx, ty + th + 10), "MCP · a real Claude Code run (10 Dec) · also in Rovo chat", font=L.font(L.SEMI, 20), fill=L.SUB)
 py = ty + th + 60
 d.text((70, py), "Proof anyone can rerun", font=L.font(L.BOLD, 30), fill=L.INK)
-for i, t in enumerate(["npm run proof · 23 checks, no login", "npm run smoke · 38 checks", "No outbound calls. No AI decides."]):
+for i, t in enumerate(["npm run proof · 23 checks, no login", "npm run smoke · 41 checks", "24 real AI-agent PRs backtested, misses published", "No outbound calls. No AI decides."]):
     d.ellipse([70, py + 58 + i * 42, 86, py + 74 + i * 42], fill=L.MINT)
     d.text((100, py + 52 + i * 42), t, font=L.font(L.REG, 25), fill=L.INK)
 who = img(RX / "r11_who.jpg", (30, 160, 970, 460))
@@ -105,5 +131,5 @@ d.text((740, y + 555), "Bitbucket merge check", font=L.font(L.SEMI, 20), fill=L.
 stat(d, 1080, y + 300, "12/12", "test patches judged right")
 stat(d, 1080, y + 440, "0", "false alarms (log search: 805)", (12, 140, 80))
 footer(d, "spacenos-cto.github.io/shakefix-jira · github.com/spacenos-cto/shakefix-jira")
-im.save(OUT / "5-everywhere-proof.png", optimize=True)
+im.save(OUT / "6-everywhere-proof.png", optimize=True)
 print("\n".join(sorted(p.name for p in OUT.iterdir())))

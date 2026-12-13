@@ -159,10 +159,16 @@ function WhoTab() {
         <SectionMessage appearance="warning" title="Only one person knows this code">
           <Stack space="space.075">
             {g.onlyOne.people.map(p => (
-              <Inline key={p.accountId} space="space.100" alignBlock="center" shouldWrap>
-                <User accountId={p.accountId} />
-                <Text>{`is the only one who can review ${p.files.map(short).join(", ")}: ${p.reason}.`}</Text>
-              </Inline>
+              <Stack key={p.accountId} space="space.050">
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <User accountId={p.accountId} />
+                  <Text weight="medium">{`is the only reviewer for ${p.files.length} file${p.files.length === 1 ? "" : "s"} on this fix's path: ${p.reason}.`}</Text>
+                </Inline>
+                <TagGroup>
+                  {p.files.slice(0, 4).map(f => <Tag key={f} text={f.split("/").pop()} color="yellowLight" />)}
+                  {p.files.length > 4 && <Tag text={`+${p.files.length - 4} more`} />}
+                </TagGroup>
+              </Stack>
             ))}
             <Text size="small">If they are away, this fix waits. Name a backup on their Atlassian team before you need one.</Text>
           </Stack>
@@ -272,6 +278,8 @@ function RuleCard({ f, route }) {
   const also = f.why.startsWith("on the path, but also drawn on ") ? f.why.replace("on the path, but also drawn on ", "").split(", ") : null;
   const isNew = f.why === "new regression test";
   const isGuard = f.why.startsWith("edits an existing test");
+  const isAgent = f.why.startsWith("edits the coding agent's own rules");
+  const hidden = f.why.match(/(\d+) invisible or text-reversing/)?.[1];
   return (
     <Panel accent={verdictTone(f.verdict)}>
       <Stack space="space.075">
@@ -283,6 +291,8 @@ function RuleCard({ f, route }) {
           <Text>,</Text>
           {isNew && <Text>a new regression test</Text>}
           {isGuard && <Text>an existing test that guards this screen</Text>}
+          {isAgent && <Text>the coding agent's own rules</Text>}
+          {hidden && <><Text>{isAgent ? "and hides" : "adding"}</Text><Tag text={`${hidden} invisible character${hidden === "1" ? "" : "s"}`} color="redLight" /></>}
           {also && <><Text>it is also drawn on</Text>{also.map(r => <Tag key={r} text={r} color="yellowLight" />)}</>}
           {f.why === "on the path, drawn only on this screen" && <><Text>it is drawn only on</Text><Tag text={route} color="greenLight" /></>}
           {f.why === "not on the path from the screen the user saw" && <><Text>it is not on the path from</Text><Tag text={route} color="redLight" /></>}
@@ -290,6 +300,7 @@ function RuleCard({ f, route }) {
           <Verdict v={f.verdict} />
         </Inline>
         {f.via?.length > 0 && <Text size="small" color="color.text.subtlest">Path: {f.via.map(short).join(" → ")}</Text>}
+        {(isAgent || hidden) && <Text size="small" color="color.text.subtle">{isAgent ? "An agent rewriting its own instructions is never a bug fix: a person changes these files. " : ""}{hidden ? "Zero-width and text-reversing characters change what a reviewer reads." : ""}</Text>}
       </Stack>
     </Panel>
   );
@@ -355,6 +366,7 @@ function GateTab({ patches, gate, route, onGated }) {
 }
 
 // Read-back: the notice task closes only when a person types back the count and the right value. A click is not enough.
+// The fields are uncontrolled: a controlled UI Kit Textfield drops keystrokes while each change round-trips.
 function ReadBack({ v, onRefresh }) {
   const [count, setCount] = useState("");
   const [value, setValue] = useState("");
@@ -380,8 +392,8 @@ function ReadBack({ v, onRefresh }) {
         <Kicker>READ-BACK · CLOSE THE LOOP</Kicker>
         <Text>{`Before ${v.noticeKey} closes, a person reads the facts back, the way a lab reads back a critical result: how many people were told${ask.needsValue ? ` and ${ask.label}` : ""}. A click is not enough.`}</Text>
         <Inline space="space.150" alignBlock="end" shouldWrap>
-          <Stack space="space.050"><Label labelFor="rb-count">People told</Label><Textfield id="rb-count" value={count} onChange={e => setCount(e.target.value)} placeholder="e.g. 1,234" /></Stack>
-          {ask.needsValue && <Stack space="space.050"><Label labelFor="rb-value">{ask.label[0].toUpperCase() + ask.label.slice(1)}</Label><Textfield id="rb-value" value={value} onChange={e => setValue(e.target.value)} placeholder="as written in the report" /></Stack>}
+          <Stack space="space.050"><Label labelFor="rb-count">People told</Label><Textfield id="rb-count" name="rb-count" onChange={e => setCount(e.target.value)} placeholder="e.g. 1,234" /></Stack>
+          {ask.needsValue && <Stack space="space.050"><Label labelFor="rb-value">{ask.label[0].toUpperCase() + ask.label.slice(1)}</Label><Textfield id="rb-value" name="rb-value" onChange={e => setValue(e.target.value)} placeholder="as written in the report" /></Stack>}
           <Button appearance="primary" onClick={go} isDisabled={busy || !count.trim() || (ask.needsValue && !value.trim())}>{busy ? "Checking…" : `Read back and close ${v.noticeKey}`}</Button>
         </Inline>
         {res && !res.ok && <SectionMessage appearance="error" title="Read-back does not match"><Text>{res.message}</Text></SectionMessage>}
