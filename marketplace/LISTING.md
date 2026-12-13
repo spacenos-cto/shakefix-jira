@@ -76,3 +76,17 @@ Every feature free for up to 10 users; 11+ users pay 20% of Jira's price per use
 - `storage:app`: gate results, victim searches, code maps, settings and the audit log.
 - `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:issue:jira`, `read:graph:issue-status:jira`, `read:graph:pull-request:external`, `read:graph:repository:external`: "Who to call" (owners' teams, current work, linked work and the fix's pull requests), read-only, as the user.
 - Remote hosts: none.
+
+
+## After approval: make the latest version public with the full listing (v2 images)
+
+Atlassian locks the listing while the app is in review, and the partner preview shows the newest private version (empty). Once approved:
+1. Versions → Create version → Forge app → the latest build → **Next: Make public**.
+2. **Highlights** (1840×900, in `marketplace/images/v2/`):
+   - `highlight-1-gate.png`: **Stop AI fixes from breaking other screens.** Every proposed fix is checked against your code graph, file by file, before it merges: ALLOW on the reported path, HOLD if other screens share the file, BLOCK if it misses the screen.
+   - `highlight-2-victims.png`: **554 saw the bug. One reported it.** ShakeFix finds every user who hit the broken screen, explains every session it rules out, and drafts the notice for a person to review. It never sends anything itself.
+   - `highlight-3-triage.png`: **One queue. Worst first. On Autopilot.** Every reported bug ranked by a fixed rule, the one thing to do next, SLA deadlines, locked guardrails, an audit log, a dashboard gadget and a weekly report.
+3. **Hero** (960×600): `hero-960x600.png`.
+4. **More images**: `gallery-4-map.png` (See exactly what a fix reaches), `gallery-5-radar.png` (Risk, scored by a rule), `gallery-6-pipeline.png` (Where your release is stuck), `gallery-7-guardrails.png` (Guardrails no setting can turn off), `gallery-8-setup.png` (Set up in 4 steps).
+5. **More details**: use the "One plan" wording: every feature is free for up to 10 users; larger sites pay per user (free 30-day trial).
+6. **Links**: documentation https://spacenos-cto.github.io/shakefix-jira/ · support https://github.com/spacenos-cto/shakefix-jira/issues · privacy PRIVACY.md · security https://github.com/spacenos-cto/shakefix-jira/security/policy
