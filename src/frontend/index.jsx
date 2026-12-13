@@ -2,14 +2,15 @@ import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
   Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Select,
   Spinner, Stack, ProgressBar, User, Tab, TabList, TabPanel, Tabs, Text, TextArea, Code, Link, xcss, EmptyState,
-  Tag, TagGroup, ProgressTracker,
+  Tag, TagGroup, Frame, BarChart, LineChart,
 } from "@forge/react";
-import { invoke } from "@forge/bridge";
+import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
 
 const APPEARANCE = { ALLOW: "success", HOLD: "moved", BLOCK: "removed" };
 const short = f => f.replace("src/frontend/", "");
 const fmt = n => Number(n).toLocaleString("en-US");
+const chartBox = xcss({ padding: "space.100", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", width: "380px" });
 const card = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius" });
 
 function Verdict({ v }) {
@@ -235,12 +236,7 @@ function Header({ state }) {
         <Stat label="Silent victims"><Heading size="medium">{victims}</Heading></Stat>
         <Stat label={state.bug?.id === "pharmacy" ? "Patients told" : "Customers told"}>{v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>{v.noticeKey}</Link> : <Heading size="medium">–</Heading>}</Stat>
       </Inline>
-      <ProgressTracker items={[
-        { id: "scope", label: "Scope", percentageComplete: 100, status: "visited" },
-        { id: "gate", label: "Gate the fix", percentageComplete: stage > 1 ? 100 : 0, status: st(1) },
-        { id: "victims", label: "Find victims", percentageComplete: stage > 2 ? 100 : 0, status: st(2) },
-        { id: "tell", label: state.bug?.id === "pharmacy" ? "Tell patients" : "Tell customers", percentageComplete: stage > 3 ? 100 : 0, status: st(3) },
-      ]} />
+      <Frame resource="risk" />
     </Stack>
   );
 }
@@ -413,6 +409,12 @@ function VictimsTab({ state, onRefresh }) {
           </Stack>
         </Box>
       )}
+      {v.charts && (
+        <Inline space="space.200" shouldWrap alignBlock="start">
+          <Box xcss={chartBox}><BarChart data={v.charts.byItem} xAccessor="item" yAccessor="people" title={rx ? "Who saw a wrong dose, by medication" : "Who saw a wrong price, by product"} height={240} /></Box>
+          <Box xcss={chartBox}><LineChart data={v.charts.timeline} xAccessor="hour" yAccessor="people" title="People affected over time" subtitle="cumulative, by first time they saw it" height={240} /></Box>
+        </Inline>
+      )}
       {state.bug?.id === "cart" ? (
         <Stack space="space.100">
           <Heading size="xsmall">{`Who would you tell? True count ${fmt(state.truthCount)}`}</Heading>
@@ -495,6 +497,12 @@ function OwnVictims({ state, v, onRefresh, notice, task, busy, error }) {
             rows={[["Opened a screen drawing the fixed code on a bad build", v.confirmed], ["Reported it themselves", v.ruledOut.reportedItThemselves], ["Opened it on a build without the bug", v.ruledOut.drewItOnABuildWithoutTheBug], ["Never opened a screen drawing the fixed code", v.ruledOut.neverDrewIt]]
               .map(([w, n], i) => ({ key: `o${i}`, cells: [{ key: "w", content: w }, { key: "n", content: fmt(n) }] }))}
           />
+          {v.charts && (
+            <Inline space="space.200" shouldWrap alignBlock="start">
+              <Box xcss={chartBox}><BarChart data={v.charts.byItem} xAccessor="item" yAccessor="people" title="Who opened it, by screen" height={220} /></Box>
+              <Box xcss={chartBox}><LineChart data={v.charts.timeline} xAccessor="hour" yAccessor="people" title="People affected over time" height={220} /></Box>
+            </Inline>
+          )}
           {v.sampleNotice && <SectionMessage appearance="information" title="Draft notice (never sent by the app)"><Text>{v.sampleNotice}</Text></SectionMessage>}
           <DynamicTable
             head={{ cells: ["Session", "User", "Build", "Screen", "First seen"].map(c => ({ key: c, content: c })) }}
@@ -600,7 +608,7 @@ function App() {
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback(async () => {
-    try { setState(await invoke("getState")); setError(null); } catch (e) { setError(e.message); }
+    try { setState(await invoke("getState")); setError(null); events.emit("SHAKEFIX_RISK", {}).catch?.(() => {}); } catch (e) { setError(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
 

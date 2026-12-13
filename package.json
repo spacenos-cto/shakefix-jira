@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build:data": "node scripts/build-data.mjs",
-    "build:map": "esbuild src/map-ui/main.js --bundle --minify --format=iife --outfile=static/map/map.js --log-level=warning",
+    "build:map": "esbuild src/map-ui/main.js --bundle --minify --format=iife --outfile=static/map/map.js --log-level=warning && esbuild src/risk-ui/main.js --bundle --minify --format=iife --outfile=static/risk/risk.js --log-level=warning",
     "proof": "node scripts/build-data.mjs && node scripts/proof.mjs",
     "shake": "node scripts/send-shake.mjs",
     "lint": "forge lint",

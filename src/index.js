@@ -17,7 +17,7 @@ import {
   store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText, addAttachment,
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
-import { triage } from "./triage.js";
+import { triage, severityOf } from "./triage.js";
 import { buildMap } from "./map.js";
 import { winBack } from "./winback.js";
 import { saveActivity, loadActivity } from "./activity.js";
@@ -146,6 +146,22 @@ async function runGate(issueKey, diff, { patchId = null, as = "user", by = "pane
   return saved;
 }
 
+// Chart data for the victims tab: who saw what (by medication / product / screen) and when (first seen, per hour).
+function victimCharts(v) {
+  const rows = v.rows.map(unpackVictim);
+  const byItem = new Map();
+  for (const r of rows) byItem.set(r.productName, (byItem.get(r.productName) ?? 0) + 1);
+  const items = [...byItem].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([item, n]) => ({ item: String(item), people: n }));
+  const hours = new Map();
+  for (const r of rows) {
+    const h = v.own ? new Date(r.firstSeen).toISOString().slice(5, 13).replace("T", " ") + "h" : `day ${Math.floor(r.firstSeen / 86400) + 1} ${String(Math.floor((r.firstSeen % 86400) / 3600)).padStart(2, "0")}h`;
+    hours.set(h, (hours.get(h) ?? 0) + 1);
+  }
+  let total = 0;
+  const timeline = [...hours].map(([hour, n]) => { total += n; return { hour, people: total }; });
+  return { byItem: items, timeline };
+}
+
 // The draft notice: the demos have exact replay wording; a team's own bug gets a plain, careful draft.
 function noticeFor(row, v) {
   if (!v.own) return svc.noticeText(row, v.shake);
@@ -170,6 +186,7 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     ms: { total: v.ms },
     finishedAt: v.finishedAt,
     victims: v.rows.slice(offset, offset + limit).map(unpackVictim),
+    charts: victimCharts(v),
     total: v.rows.length,
     sampleNotice: v.rows.length ? noticeFor(unpackVictim(v.rows[0]), v) : null,
     noticeKey: v.noticeKey ?? null,
@@ -350,7 +367,7 @@ resolver.define("getTriage", async req => {
 resolver.define("getGadget", async req => {
   requirePaid(req, "The release-risk gadget");
   const t = await triageFor("updated >= -180d ORDER BY updated DESC");
-  return { totals: t.totals, top: t.rows.filter(r => !r.done).slice(0, 5) };
+  return { totals: t.totals, top: t.rows.filter(r => !r.done).slice(0, 5), bySeverity: t.bySeverity, pipeline: t.pipeline };
 });
 
 // Blast radius map for one bug in this project (default: the top of the triage queue).
@@ -421,6 +438,46 @@ resolver.define("createWinBackTask", async req => {
   await linkIssues(issueKey, created.key);
   await store.setVictims(issueKey, { ...v, winBackKey: created.key });
   return { key: created.key, existing: false };
+});
+
+// ---- Risk radar + lifecycle for one bug (drawn in the issue panel's Frame) ----
+// Six risk axes, each 0..1 with the raw number beside it. Fixed formulas, listed on screen; not an AI score.
+resolver.define("getRisk", async req => {
+  const issueKey = keyFrom(req);
+  const shake = await requireShake(issueKey);
+  const [scope, gate, v, codegraph] = await Promise.all([scopeOf(shake), store.getGate(issueKey), store.getVictims(issueKey), mapOf(shake)]);
+  const cg = codegraph ?? (svc.demo.packs[svc.bugOf(shake).pack] ?? svc.demo.packs.shop).codegraph;
+  const sev = severityOf(shake);
+  const screens = new Set([shake.route, ...scope.scope.flatMap(f => f.alsoOn)]);
+  const holds = scope.scope.filter(f => f.ifEdited === "HOLD").length;
+  const done = v?.status === "done";
+  const confirmed = done ? v.confirmed : 0;
+  const untold = done && !v.noticeKey ? confirmed : 0;
+  let exposureH = null;
+  if (!shake.codeMap) {
+    const bug = svc.bugOf(shake), builds = svc.demo.packs[bug.pack].builds;
+    const from = builds.find(b => b.id === bug.introducedIn)?.deployedAt, to = builds.find(b => b.id === bug.fixedIn)?.deployedAt;
+    if (from != null && to != null) exposureH = to - from;
+  }
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const axes = [
+    { key: "severity", label: "Severity", value: { critical: 1, high: 0.66, medium: 0.33 }[sev.level], raw: sev.level, rule: "critical 1 · high 0.66 · medium 0.33" },
+    { key: "people", label: "People affected", value: done ? clamp((confirmed / Math.max(1, v.sessionsSearched)) / 0.2) : 0, raw: done ? `${confirmed.toLocaleString("en-US")} of ${v.sessionsSearched.toLocaleString("en-US")} sessions` : "not searched yet", rule: "share of sessions; 20% or more = full" },
+    { key: "untold", label: "Not yet told", value: confirmed ? untold / confirmed : 0, raw: done ? `${untold.toLocaleString("en-US")} not told` : "–", rule: "share of affected people without a notice task" },
+    { key: "blast", label: "Blast radius", value: clamp(screens.size / Math.max(1, Math.min(6, cg.nodes.Screen.length))), raw: `${screens.size} screen${screens.size === 1 ? "" : "s"}`, rule: "screens a fix may reach; 6 or more = full" },
+    { key: "shared", label: "Shared code", value: scope.scope.length ? holds / scope.scope.length : 0, raw: `${holds} of ${scope.scope.length} files`, rule: "files also drawn on other screens (HOLD)" },
+    { key: "exposure", label: "Time exposed", value: exposureH == null ? 0 : clamp(exposureH / 72), raw: exposureH == null ? "unknown" : `${exposureH.toFixed(1)} h`, rule: "bad build live until the fix; 72 h or more = full" },
+  ];
+  const score = Math.round((axes.reduce((n, a) => n + a.value, 0) / axes.length) * 100);
+  const steps = [
+    { label: "Reported", state: "done", detail: `“${String(shake.said).slice(0, 48)}${String(shake.said).length > 48 ? "…" : ""}” · build ${shake.build ?? "?"}` },
+    { label: "Scoped", state: "done", detail: `${scope.scope.length} files a fix may touch${holds ? ` · ${holds} shared` : ""}` },
+    { label: "Fix gated", state: !gate ? "current" : gate.verdict === "ALLOW" ? "done" : "warn", detail: !gate ? "check the AI fix" : `${gate.verdict}${gate.patchId ? ` (${gate.patchId})` : ""}${gate.verdict === "HOLD" ? " · a person approves" : gate.verdict === "BLOCK" ? " · do not ship" : ""}` },
+    { label: "Who saw it", state: done ? "done" : v?.status === "running" ? "current" : gate?.verdict === "ALLOW" ? "current" : "todo", detail: done ? `${confirmed.toLocaleString("en-US")} found` : v?.status === "running" ? "searching…" : "after an allowed fix" },
+    { label: "Told", state: v?.noticeKey ? "done" : done ? "current" : "todo", detail: v?.noticeKey ? `task ${v.noticeKey}` : done ? `${confirmed.toLocaleString("en-US")} to tell` : "–" },
+    { label: "Won back", state: v?.winBackKey ? "done" : v?.noticeKey ? "current" : "todo", detail: v?.winBackKey ? `task ${v.winBackKey}` : "invite back who left" },
+  ];
+  return { issueKey, score, axes, steps, severity: sev.level };
 });
 
 // ---- Weekly release-risk report (scheduled; also "Send now" in settings) ----

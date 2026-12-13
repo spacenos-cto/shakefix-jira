@@ -1,0 +1,28 @@
+body { margin: 0; font-family: -apple-system, "Segoe UI", system-ui, Roboto, sans-serif; color: #172B4D; background: transparent; }
+.frame { border: 1px solid #DCDFE4; border-radius: 8px; padding: 12px 14px; background: #fff; }
+.title { font-weight: 653; font-size: 15px; }
+.head { font-size: 13px; color: #44546F; margin: 4px 0 6px; }
+.pill { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+.pill.high { background: #FFECEB; color: #AE2E24; } .pill.mid { background: #FFF7D6; color: #7F5F01; } .pill.low { background: #DCFFF1; color: #216E4E; }
+.body { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.col { flex: 1 1 260px; min-width: 240px; } .col.wide { flex: 2 1 380px; }
+.rules { font-size: 11px; color: #626F86; margin-top: 4px; }
+svg .ring { fill: none; stroke: #DCDFE4; stroke-width: 1; }
+svg .spoke { stroke: #DCDFE4; stroke-width: 1; }
+svg .axis { font-size: 11px; font-weight: 653; fill: #172B4D; }
+svg .raw { font-size: 10px; fill: #626F86; }
+svg .area { stroke-width: 2; fill-opacity: .28; }
+svg .area.high { fill: #E2483D; stroke: #C9372C; } svg .area.mid { fill: #E2B203; stroke: #B38600; } svg .area.low { fill: #22A06B; stroke: #216E4E; }
+svg .dot.high { fill: #C9372C; } svg .dot.mid { fill: #B38600; } svg .dot.low { fill: #216E4E; }
+svg .score { font-size: 26px; font-weight: 800; } svg .score.high { fill: #AE2E24; } svg .score.mid { fill: #7F5F01; } svg .score.low { fill: #216E4E; }
+svg .cap { font-size: 10px; letter-spacing: .08em; fill: #626F86; }
+svg .link { stroke: #8590A2; stroke-width: 2; fill: none; } svg .link.todo { stroke-dasharray: 5 4; stroke: #B3B9C4; }
+svg .arrowhead { fill: #8590A2; }
+svg .step rect { stroke-width: 1.5; }
+svg .step.done rect { fill: #F3FFF9; stroke: #22A06B; } svg .step.done .badge { fill: #22A06B; }
+svg .step.current rect { fill: #E9F2FF; stroke: #0C66E4; stroke-width: 2.5; } svg .step.current .badge { fill: #0C66E4; }
+svg .step.warn rect { fill: #FFF7D6; stroke: #E2B203; stroke-width: 2.5; } svg .step.warn .badge { fill: #B38600; }
+svg .step.todo rect { fill: #F7F8F9; stroke: #DCDFE4; stroke-dasharray: 4 3; } svg .step.todo .badge { fill: #8590A2; }
+svg .num { font-size: 11px; font-weight: 700; fill: #fff; }
+svg .slabel { font-size: 13px; font-weight: 653; fill: #172B4D; }
+svg .sdetail { font-size: 10.5px; fill: #44546F; }

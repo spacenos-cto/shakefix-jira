@@ -1,6 +1,6 @@
 // ShakeFix dashboard gadget: who still needs telling, and which fixes wait on a person, across the site.
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { Box, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss } from "@forge/react";
+import ForgeReconciler, { Box, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, DonutChart } from "@forge/react";
 import { invoke } from "@forge/bridge";
 
 const fmt = n => Number(n ?? 0).toLocaleString("en-US");
@@ -21,6 +21,8 @@ function App() {
         <Box xcss={tile}><Stack space="space.0"><Text size="small">Fixes waiting on a person</Text><Heading size="medium">{fmt(totals.waiting)}</Heading></Stack></Box>
         <Box xcss={tile}><Stack space="space.0"><Text size="small">Open shaken bugs</Text><Heading size="medium">{fmt(totals.open)}</Heading></Stack></Box>
       </Inline>
+      {g.bySeverity?.length > 0 && <DonutChart data={g.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" title="Open bugs by severity" showMarkLabels height={200} />}
+      {g.pipeline?.bottleneck && <SectionMessage appearance="warning" title="Clear this first"><Text>{g.pipeline.bottleneck.action}</Text></SectionMessage>}
       {top.length ? top.map(r => (
         <Inline key={r.key} space="space.100" alignBlock="center">
           <Lozenge appearance={SEV[r.severity]} isBold>{r.severity}</Lozenge>

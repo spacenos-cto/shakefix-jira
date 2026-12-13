@@ -2,7 +2,7 @@
 // rule (severity, then people not yet told, then fixes waiting on a person), with the numbers a lead needs.
 import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState, Frame, Tag,
+  Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, xcss, EmptyState, Frame, Tag, DonutChart, StackBarChart,
 } from "@forge/react";
 import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
@@ -11,6 +11,8 @@ const fmt = n => Number(n ?? 0).toLocaleString("en-US");
 const tile = xcss({ padding: "space.150", backgroundColor: "color.background.neutral", borderRadius: "border.radius", minWidth: "160px" });
 const hot = xcss({ padding: "space.150", backgroundColor: "color.background.danger", borderRadius: "border.radius", minWidth: "160px" });
 const ruleCard = xcss({ padding: "space.150", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", minWidth: "260px" });
+const chartBox = xcss({ padding: "space.100", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", width: "340px" });
+const chartBoxWide = xcss({ padding: "space.100", borderColor: "color.border", borderWidth: "border.width", borderStyle: "solid", borderRadius: "border.radius.200", width: "520px" });
 const SEV = { critical: "removed", high: "moved", medium: "default" };
 const VERDICT = { ALLOW: "success", HOLD: "moved", BLOCK: "removed" };
 const NEXT = { tell: "removed", approve: "moved", rework: "removed", gate: "new", victims: "inprogress", running: "inprogress", failed: "removed", done: "success" };
@@ -58,6 +60,19 @@ function App() {
         <Stat label="Fixes blocked" value={fmt(totals.blocked)} />
         <Stat label="People with a notice task" value={fmt(totals.told)} />
       </Inline>
+
+      {rows.length > 0 && (
+        <Inline space="space.200" shouldWrap alignBlock="start">
+          <Box xcss={chartBox}>
+            <DonutChart data={t.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" title="Open bugs by severity" subtitle="fixed rule: dose > money > other" showMarkLabels height={240} />
+          </Box>
+          {t.people.length > 0 && (
+            <Box xcss={chartBoxWide}>
+              <StackBarChart data={t.people} xAccessor="bug" yAccessor="people" colorAccessor="kind" title="People who saw each bug" subtitle="told (notice task) vs not yet told" height={240} />
+            </Box>
+          )}
+        </Inline>
+      )}
 
       {rows.length === 0 ? (
         <EmptyState

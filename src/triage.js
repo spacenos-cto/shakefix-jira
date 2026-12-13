@@ -37,6 +37,25 @@ function nextStep(gate, v, audience) {
 
 // issues: [{ key, fields: { summary, status, created }, properties: { "shakefix-shake": shake } }]
 // load(key) -> { gate, victims } from storage
+// Where open bugs stand, stage by stage, and the stage holding the most of them (the bottleneck to clear first).
+function pipelineOf(open) {
+  const stages = [
+    { key: "reported", label: "Reported", bugs: open.length, people: null },
+    { key: "gated", label: "Fix checked", bugs: open.filter(r => r.verdict).length },
+    { key: "allowed", label: "Fix allowed", bugs: open.filter(r => r.verdict === "ALLOW").length },
+    { key: "found", label: "Who saw it found", bugs: open.filter(r => r.victims != null).length, people: open.reduce((n, r) => n + (r.victims ?? 0), 0) },
+    { key: "told", label: "People told", bugs: open.filter(r => r.noticeKey).length, people: open.reduce((n, r) => n + (r.noticeKey ? r.victims ?? 0 : 0), 0) },
+  ];
+  const waiting = [
+    { stage: "gated", bugs: open.filter(r => !r.verdict).length, action: "Check the AI fix on these bugs" },
+    { stage: "allowed", bugs: open.filter(r => r.verdict && r.verdict !== "ALLOW").length, action: "A person approves or reworks these fixes" },
+    { stage: "found", bugs: open.filter(r => r.verdict === "ALLOW" && r.victims == null).length, action: "Find who else saw these bugs" },
+    { stage: "told", bugs: open.filter(r => r.victims && !r.noticeKey).length, action: `Create notice tasks: ${open.reduce((n, r) => n + r.untold, 0).toLocaleString("en-US")} people are waiting` },
+  ];
+  const bottleneck = waiting.filter(w => w.bugs).sort((a, b) => b.bugs - a.bugs || (b.stage === "told") - (a.stage === "told"))[0] ?? null;
+  return { stages, waiting, bottleneck };
+}
+
 export async function triage(issues, load) {
   const shaken = issues.filter(i => i.properties?.["shakefix-shake"]);
   const rows = await Promise.all(shaken.map(async i => {
@@ -74,6 +93,9 @@ export async function triage(issues, load) {
       blocked: open.filter(r => r.verdict === "BLOCK").length,
       critical: open.filter(r => r.severity === "critical").length,
     },
+    pipeline: pipelineOf(open),
+    bySeverity: ["critical", "high", "medium"].map(level => ({ level, bugs: open.filter(r => r.severity === level).length })).filter(x => x.bugs),
+    people: open.filter(r => r.victims != null).map(r => [{ bug: r.key, kind: "told", people: r.victims - r.untold }, { bug: r.key, kind: "not yet told", people: r.untold }]).flat(),
     rules: SEVERITY_RULES.map(r => ({ level: r.level, why: r.why, chip: r.chip })),
     ranking: "Severity, then people not yet told, then fixes waiting on a person, then oldest first.",
   };

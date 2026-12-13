@@ -422,6 +422,22 @@ await ok("win back: of the 554 patients, who has not come back since the fix, on
   assert.equal(real.source.users, 10);
 });
 
+await ok("charts: risk radar (6 fixed axes) + lifecycle, pipeline bottleneck, victim breakdown and timeline", async () => {
+  const r = await R.getRisk(asPanel("MED-1"));
+  assert.equal(r.axes.length, 6);
+  assert.ok(r.axes.every(a => a.value >= 0 && a.value <= 1 && a.raw && a.rule));
+  assert.equal(r.axes.find(a => a.key === "severity").value, 1, "a wrong dose is critical");
+  assert.ok(r.score > 0 && r.score <= 100);
+  assert.deepEqual(r.steps.map(s => s.label), ["Reported", "Scoped", "Fix gated", "Who saw it", "Told", "Won back"]);
+  const t = await R.getTriage({ context: { extension: { project: { key: "TRI" } } } });
+  assert.equal(t.pipeline.stages[0].bugs, t.totals.open);
+  assert.ok(t.pipeline.bottleneck?.action);
+  assert.ok(t.bySeverity.some(x => x.level === "critical"));
+  const v = await R.getVictims(asPanel("MED-1"));
+  assert.equal(v.charts.byItem.reduce((n, x) => n + x.people, 0) <= 554, true);
+  assert.equal(v.charts.timeline.at(-1).people, 554, "the timeline ends at everyone affected");
+});
+
 await ok("free vs Pro: an unlicensed paid install keeps scope/gate/map but gets a clear upgrade message on Pro features", async () => {
   const unlicensed = { context: { extension: { project: { key: "TRI" } }, license: { active: false } } };
   await assert.rejects(R.getTriage(unlicensed), /ShakeFix Pro/);

@@ -153,6 +153,8 @@ resources:
     path: src/frontend/gadget.jsx
   - key: map
     path: static/map
+  - key: risk
+    path: static/risk
   - key: agent-prompt
     path: resources/agent
   - key: icons

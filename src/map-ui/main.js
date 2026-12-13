@@ -79,5 +79,45 @@ async function load(key) {
   catch (e) { document.getElementById("head").textContent = `Could not draw the map: ${e.message}`; }
 }
 
+// Release pipeline: open bugs stage by stage; red pills = bugs waiting before a stage; the bottleneck is highlighted.
+function drawPipeline(t) {
+  const root = document.getElementById("pipe"), fix = document.getElementById("fix");
+  root.textContent = ""; fix.textContent = "";
+  const p = t.pipeline; if (!p || !p.stages[0].bugs) { root.textContent = "No open reported bugs."; return; }
+  const n = p.stages.length, BW = 160, BH = 96, GAP = 78, W = 20 + n * BW + (n - 1) * GAP + 20, H = BH + 70;
+  const svg = el("svg", { width: "100%", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "xMinYMin meet", role: "img", "aria-label": "Release pipeline" }, root);
+  svg.style.maxWidth = `${W}px`;
+  el("defs", {}, svg).innerHTML = '<marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8590A2"/></marker>';
+  const neck = p.bottleneck?.stage;
+  const total = p.stages[0].bugs;
+  p.stages.forEach((s, i) => {
+    const x = 20 + i * (BW + GAP), y = 26;
+    if (i > 0) {
+      el("path", { d: `M ${x - GAP + 2} ${y + BH / 2} L ${x - 4} ${y + BH / 2}`, class: "parrow", "marker-end": "url(#pa)" }, svg);
+      const w = p.waiting.find(q => q.stage === s.key);
+      if (w?.bugs) {
+        const g = el("g", { transform: `translate(${x - GAP / 2 - 30},${y + BH / 2 - 34})`, class: "pwait" }, svg);
+        el("rect", { width: 60, height: 18, rx: 9 }, g);
+        el("text", { x: 30, y: 13, "text-anchor": "middle" }, g).textContent = `${w.bugs} waiting`;
+      }
+    }
+    const g = el("g", { transform: `translate(${x},${y})`, class: `pstage ${s.key === neck ? "neck" : s.bugs === total ? "full" : ""}` }, svg);
+    el("rect", { width: BW, height: BH, rx: 10 }, g);
+    el("text", { x: 14, y: 22, class: "plabel" }, g).textContent = s.label;
+    el("text", { x: 14, y: 52, class: "pnum" }, g).textContent = `${s.bugs}/${total}`;
+    if (s.people != null) el("text", { x: 14, y: 72, class: "ppeople" }, g).textContent = `${s.people.toLocaleString("en-US")} people`;
+    el("rect", { x: 14, y: 80, width: BW - 28, height: 6, rx: 3, class: "pbar" }, g);
+    el("rect", { x: 14, y: 80, width: Math.max(2, (BW - 28) * (s.bugs / total)), height: 6, rx: 3, class: "pbarfill" }, g);
+  });
+  if (p.bottleneck) {
+    const b = document.createElement("b"); b.textContent = "Clear this first: ";
+    fix.appendChild(b); fix.appendChild(document.createTextNode(`${p.bottleneck.action} (${p.bottleneck.bugs} bug${p.bottleneck.bugs === 1 ? "" : "s"}).`));
+  }
+}
+async function loadPipeline() {
+  try { drawPipeline(await invoke("getTriage")); } catch (e) { document.getElementById("pipe").textContent = e.message; }
+}
+
 events.on("SHAKEFIX_MAP", p => load(p?.key));
 load();
+loadPipeline();
