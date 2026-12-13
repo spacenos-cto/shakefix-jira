@@ -12,7 +12,7 @@ const raised = {
   borderRadius: "radius.large",
 };
 export const cardStyle = xcss({ ...raised, padding: "space.250" });
-const tileStyle = xcss({ ...raised, padding: "space.200", minWidth: "168px", flexGrow: 1, flexBasis: "0" });
+const tileStyle = xcss({ ...raised, padding: "space.200", minWidth: "150px", flexGrow: 1, flexBasis: "0" });
 const bandStyle = xcss({
   backgroundColor: "color.background.accent.blue.subtlest",
   borderColor: "color.border.brand", borderWidth: "border.width", borderStyle: "solid",

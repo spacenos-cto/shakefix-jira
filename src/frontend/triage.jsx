@@ -34,9 +34,9 @@ function App() {
   if (error && !t) return <SectionMessage appearance={/licence isn.t active/.test(error) ? "discovery" : "error"} title={/licence isn.t active/.test(error) ? "Start your ShakeFix subscription" : "ShakeFix could not load"}><Text>{error}</Text></SectionMessage>;
   if (!t) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Ranking every reported bug…</Text></Inline>;
   const { totals, rows } = t;
-  const top = rows[0];
+  const top = rows.find(r => r.next.step !== "done" && !r.noticeKey) ?? rows[0]; // first bug that still needs a person
   const neck = t.pipeline?.bottleneck;
-  const activeMap = mapKey ?? top?.key;
+  const activeMap = mapKey ?? rows[0]?.key;
 
   return (
     <Stack space="space.300">
@@ -51,7 +51,7 @@ function App() {
         <Spotlight
           tone={NEXT_TONE[top.next.step] ?? "brand"}
           icon={NEXT_ICON[top.next.step] ?? "lightbulb"}
-          kicker={`DO THIS NEXT · #1 IN THE QUEUE · ${top.severity.toUpperCase()}`}
+          kicker={`DO THIS NEXT · #${top.rank} IN THE QUEUE · ${top.severity.toUpperCase()}`}
           title={`${top.key}: ${top.next.text}`}
           body={neck ? `${top.summary} · Pipeline bottleneck: ${neck.action}` : top.summary}
           aside={<Inline space="space.150" alignBlock="center">{top.verdict && <Verdict v={top.verdict} />}<Link href={`/browse/${top.key}`}>{`Open ${top.key}`}</Link></Inline>}
@@ -66,10 +66,9 @@ function App() {
 
       <StatRow>
         <Stat label="Open reported bugs" value={fmt(totals.open)} sub="carry a shake or a report" look="brand" icon="issues" />
-        <Stat label="People not yet told" value={fmt(totals.untold)} sub="saw a bug, no notice yet" look={totals.untold > 0 ? "alarm" : "good"} />
+        <Stat label="People not yet told" value={fmt(totals.untold)} sub={`${fmt(totals.told)} already have a notice task`} look={totals.untold > 0 ? "alarm" : "good"} />
         <Stat label="Fixes waiting on a person" value={fmt(totals.waiting)} sub="HOLD: a person approves" look={totals.waiting > 0 ? "warn" : "neutral"} icon={totals.waiting > 0 ? undefined : "person"} />
         <Stat label="Fixes blocked" value={fmt(totals.blocked)} sub="missed the reported screen" icon="cross-circle" />
-        <Stat label="People with a notice task" value={fmt(totals.told)} sub="drafted for review" icon="people-group" />
       </StatRow>
 
       {rows.length === 0 ? (

@@ -178,9 +178,9 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 </div></nav>
 
 <header class="hero"><div class="wrap">
-  <span class="eyebrow"><b>New</b> · A Forge app for Jira, Rovo and coding agents</span>
+  <span class="eyebrow"><b>New</b> · For Jira teams shipping AI-written fixes</span>
   <h1>Stop AI fixes from <span class="mark">breaking other screens.</span></h1>
-  <p class="lead">Before an AI-written fix merges, ShakeFix proves it only touches the screen the user reported, and finds every user who saw the bug but never said a word.</p>
+  <p class="lead">One patient reported a wrong dose. <b>554 saw it and said nothing.</b> The AI fix passed its test and would have broken 3 other screens. ShakeFix catches both, inside Jira.</p>
   <div class="ctas">
     <a class="btn primary" href="https://marketplace.atlassian.com/apps/1264161343">Get ShakeFix for Jira →</a>
     <a class="btn ghost" href="#how">See how it works</a>
@@ -211,9 +211,9 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 </div></div>
 
 <section class="center"><div class="wrap">
-  <div class="kicker">The problem</div>
-  <h2>One person reports a bug. Hundreds saw it.</h2>
-  <p class="sub2">AI agents now write many bug fixes. A fix can pass its test and still change a component three other screens use. And nobody asks who else hit the bug. ShakeFix answers both, inside Jira.</p>
+  <div class="kicker">9:14 AM, Monday</div>
+  <h2>One patient reported it. 554 never said a word.</h2>
+  <p class="sub2">A medication list showed 3 mg instead of 2.5 mg. An AI agent fixed it in minutes and the test went green. It also edited a component three other screens draw. Nobody asked who else had seen the wrong dose.</p>
   <div class="stats">
     <div class="stat"><b>554</b><span>patients saw a wrong medication dose; 1 reported it</span><small>Foo Medical patient portal, open-source demo</small></div>
     <div class="stat"><b>1,450</b><span>shoppers saw a wrong cart price before the fix</span><small>OpenTelemetry Astronomy Shop demo</small></div>
@@ -223,24 +223,24 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
 <section id="how" class="dark"><div class="wrap center">
   <div class="kicker">How it works</div>
-  <h2>From the user's screen to the line that broke, and back to everyone it hurt.</h2>
-  <p class="sub2">One path through your code graph decides what a fix may touch, and who else saw the bug.</p>
+  <h2>Three steps. Under a second. Zero AI guessing.</h2>
+  <p class="sub2">One path through your code graph answers both questions: what may this fix touch, and who else saw the bug?</p>
   <div class="flow" style="text-align:left">
-    <div class="node"><div class="n">01 · REPORT</div><h3>Shake to report</h3><p>Users shake, press Ctrl+Shift+K or tap "Report a problem". The Jira issue arrives with the page, the components, the build and a screenshot.</p></div>
+    <div class="node"><div class="n">01 · REPORT</div><h3>A shake becomes a Jira bug</h3><p>The user shakes or taps "Report a problem". Jira gets the screen, the component, the build and a screenshot.</p></div>
     <div class="arrow">→</div>
-    <div class="node"><div class="n">02 · GATE</div><h3>Check every fix</h3><p>Each file in a diff gets a verdict with the reason and the code path.</p><div class="verdicts"><span class="pill allow">ALLOW</span><span class="pill hold">HOLD</span><span class="pill block">BLOCK</span></div></div>
+    <div class="node"><div class="n">02 · GATE</div><h3>Every file gets a verdict</h3><p>ALLOW, HOLD or BLOCK, with the reason and the exact code path.</p><div class="verdicts"><span class="pill allow">ALLOW</span><span class="pill hold">HOLD</span><span class="pill block">BLOCK</span></div></div>
     <div class="arrow">→</div>
-    <div class="node"><div class="n">03 · TELL</div><h3>Find the silent victims</h3><p>Every session on a bad build that drew the broken code, a notice drafted for review, and who to win back.</p></div>
+    <div class="node"><div class="n">03 · TELL</div><h3>Everyone who saw it, found</h3><p>Every session on the bad build, a notice drafted for a person to review, and who to win back.</p></div>
   </div>
 </div></section>
 
 <section id="features"><div class="wrap">
-  <div class="center"><div class="kicker">Features</div><h2>Everything a team needs after a bug report.</h2></div>
+  <div class="center"><div class="kicker">Features</div><h2>What your team sees the morning after.</h2></div>
 
   <div class="feature">
     <div class="txt">
       <span class="num">01 / 04</span><h3>A gate your coding agent can't argue with.</h3>
-      <p>Paste a diff, or let Claude Code or Cursor check their own patch over MCP before they finish.</p>
+      <p>Claude Code or Cursor checks its own patch over MCP before it says "done". HOLD means stop.</p>
       <ul><li>ALLOW on the reported path, HOLD if other screens share the file, BLOCK if it misses</li><li>Readable rule cards explain every verdict</li><li>A HOLD is never approved automatically</li></ul>
     </div>
     <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/gate.jpg" alt="The fix gate on a Jira issue with rule cards"></div>
@@ -248,8 +248,8 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
   <div class="feature rev">
     <div class="txt">
-      <span class="num">02 / 04</span><h3>See the blast radius before you merge.</h3>
-      <p>A live map from the screen the user saw, through every file a change reaches, to the other screens it would affect.</p>
+      <span class="num">02 / 04</span><h3>See what a fix reaches before it merges.</h3>
+      <p>One map from the screen the user saw, through every file, to every other screen that would change.</p>
       <ul><li>Render path from route to component</li><li>Other screens that draw the same code</li><li>Risk radar and lifecycle per bug</li></ul>
     </div>
     <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/map.jpg" alt="Blast radius map"></div>
@@ -257,8 +257,8 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
   <div class="feature">
     <div class="txt">
-      <span class="num">03 / 04</span><h3>Tell the people who never reported it.</h3>
-      <p>ShakeFix counts everyone who hit the bug, with a timeline, and drafts a notice task for a person to review. It never sends anything itself.</p>
+      <span class="num">03 / 04</span><h3>554 people. One click to tell them.</h3>
+      <p>ShakeFix counts everyone who hit the bug and drafts the notice for a person to review. It never sends anything itself.</p>
       <ul><li>Victim count and timeline per bug</li><li>Win back: users who left or uninstalled</li><li>Every session it ruled out, explained</li></ul>
     </div>
     <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/victims.jpg" alt="Victim charts for a bug"></div>
@@ -266,8 +266,8 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
   <div class="feature rev">
     <div class="txt">
-      <span class="num">04 / 04</span><h3>Autopilot for release managers.</h3>
-      <p>Policies, SLA deadlines for telling the people affected, locked guardrails and an audit log of every action, across all projects.</p>
+      <span class="num">04 / 04</span><h3>Your release, on Autopilot.</h3>
+      <p>Policies, deadlines for telling the people affected, locked guardrails and an audit log of every action.</p>
       <ul><li>Triage queue ranked worst first by a fixed rule</li><li>Dashboard gadget and weekly report</li><li>Ask ShakeFix in Rovo from any row</li></ul>
     </div>
     <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>Jira · ShakeFix</span></div><img src="img/autopilot.jpg" alt="ShakeFix Autopilot"></div>

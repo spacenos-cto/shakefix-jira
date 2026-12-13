@@ -85,8 +85,7 @@ function App() {
         <Stat look="brand" icon="dashboard" label="Actions this week" value={fmt(m.actions)} sub={`${fmt(m.automatic)} by Autopilot`} />
         <Stat icon="cross-circle" label="Risky AI edits stopped" value={fmt(m.blocked)} sub="BLOCK or HOLD this week" />
         <Stat icon="people-group" label="People found" value={fmt(m.found)} sub={`${fmt(m.told)} covered by a notice`} />
-        <Stat label="SLA breached" value={fmt(m.breached)} sub={`${fmt(m.atRisk)} at risk`} look={m.breached ? "alarm" : "good"} />
-        <Stat icon="recent" label="Median found → notice" value={m.medianHoursToTell == null ? "–" : `${m.medianHoursToTell} h`} sub="time to cover the people affected" />
+        <Stat label="SLA breached" value={fmt(m.breached)} sub={`${fmt(m.atRisk)} at risk${m.medianHoursToTell == null ? "" : ` · median ${m.medianHoursToTell} h to notice`}`} look={m.breached ? "alarm" : "good"} />
       </StatRow>
 
       <Inline space="space.200" shouldWrap alignBlock="start">
