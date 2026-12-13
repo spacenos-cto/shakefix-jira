@@ -31,13 +31,12 @@ Two things go wrong next on every team. An AI coding agent "fixes" the bug and, 
 
 ## What it does
 
-ShakeFix for Jira turns one shaken bug report into three answers. Graph queries decide; the AI only explains.
+ShakeFix for Jira turns one shaken bug report into three answers: who else was hurt, what a fix may touch, and whether a patch may ship. Graph queries decide; the AI only explains.
 
-1. **Fix scope.** The only files a fix may change: the render path from the screen the user saw to the component they pointed at. Each file shows which other screens draw it (ALLOW or HOLD if edited). Also listed: the guard tests a fix may not touch.
-2. **Patch gate.** Paste any `git diff` and get ALLOW, HOLD or BLOCK for each file and function, with the reason and the code path behind a BLOCK. HOLD always needs a person.
-3. **Silent victims.** The fix tells ShakeFix which function was broken. It follows that function through every screen that draws it, to every session on the build that carried it. Then it replays the fix on exactly what each person saw. Result: 1,450 found, a draft notice, and one click to create a linked task to tell them.
-
-4. **Every session accounted for.** An impact window (first bad build → fix) and a "ruled out, and why" table cover all 4,000 sessions: 1,450 victims, 123 where the fix's replay shows the right price, 1 reporter, 1,257 on a build without the bug, 1,169 who never drew the cart line. That is the "0 false alarms" made visible.
+1. **Silent victims.** The fix tells ShakeFix which function was broken. It follows that function through every screen that draws it, to every session on the build that carried it. Then it replays the fix on exactly what each person saw. Result: 1,450 found, a draft notice, and one click to create a linked task to tell them.
+2. **Every session accounted for.** An impact window (first bad build → fix) and a "ruled out, and why" table cover all 4,000 sessions: 1,450 victims, 123 where the fix's replay shows the right price, 1 reporter, 1,257 on a build without the bug, 1,169 who never drew the cart line. That is the "0 false alarms" made visible.
+3. **Fix scope.** The only files a fix may change: the render path from the screen the user saw to the component they pointed at. Each file shows which other screens draw it (ALLOW or HOLD if edited). Also listed: the guard tests a fix may not touch.
+4. **Patch gate.** Paste any `git diff` and get ALLOW, HOLD or BLOCK for each file and function, with the reason and the code path behind a BLOCK. HOLD always needs a person.
 5. **Who to call, with Teamwork Graph context.** Each file in scope and each other screen gets its owner (from ShakeFix settings). Teamwork Graph then adds what a code owner list can't: the owner's **team**, **backups** from that team, **how much open work they carry right now**, and the bug's **linked work and fix pull requests**. All read as the signed-in user, with curated queries.
 6. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
 7. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
