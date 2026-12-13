@@ -106,7 +106,7 @@ function Report() {
         <Textfield label="Project key" name="reportProject" defaultValue={project} onChange={e => setProject(e.target.value)} />
         <ButtonGroup><Button appearance="primary" onClick={save}>Save</Button><Button onClick={now}>Send a report now</Button></ButtonGroup>
         {msg && <SectionMessage appearance="success"><Text>{msg}</Text></SectionMessage>}
-        {error && <SectionMessage appearance={/ShakeFix Pro/.test(error) ? "discovery" : "error"} title={/ShakeFix Pro/.test(error) ? "ShakeFix Pro" : "Something went wrong"}><Text>{error}</Text></SectionMessage>}
+        {error && <SectionMessage appearance={/licence isn.t active/.test(error) ? "discovery" : "error"} title={/licence isn.t active/.test(error) ? "Start your ShakeFix subscription" : "Something went wrong"}><Text>{error}</Text></SectionMessage>}
       </Stack>
     </Box>
   );

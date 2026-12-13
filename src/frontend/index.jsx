@@ -19,7 +19,7 @@ function Verdict({ v }) {
 
 function Problem({ error }) {
   if (!error) return null;
-  if (/ShakeFix Pro/.test(error)) return <SectionMessage appearance="discovery" title="ShakeFix Pro"><Text>{error}</Text></SectionMessage>;
+  if (/licence isn.t active/.test(error)) return <SectionMessage appearance="discovery" title="Start your ShakeFix subscription"><Text>{error}</Text></SectionMessage>;
   return <SectionMessage appearance="error" title="Something went wrong"><Text>{error}</Text></SectionMessage>;
 }
 

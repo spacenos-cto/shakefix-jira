@@ -28,7 +28,7 @@ function App() {
     try { const r = await invoke("loadDemoBugs"); setMade(r); await load(); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
-  if (error && !t) return <SectionMessage appearance={/ShakeFix Pro/.test(error) ? "discovery" : "error"} title={/ShakeFix Pro/.test(error) ? "ShakeFix Pro" : "ShakeFix could not load"}><Text>{error}</Text></SectionMessage>;
+  if (error && !t) return <SectionMessage appearance={/licence isn.t active/.test(error) ? "discovery" : "error"} title={/licence isn.t active/.test(error) ? "Start your ShakeFix subscription" : "ShakeFix could not load"}><Text>{error}</Text></SectionMessage>;
   if (!t) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Ranking every reported bug…</Text></Inline>;
   const { totals, rows } = t;
 

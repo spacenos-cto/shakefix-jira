@@ -228,6 +228,10 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
 // ---------- issue panel resolver ----------
 
 const resolver = new Resolver();
+{
+  const define = resolver.define.bind(resolver);
+  resolver.define = (name, fn) => define(name, async req => { requireLicence(req); return fn(req); });
+}
 const keyFrom = req => issueKeyOrThrow(req.context?.extension?.issue?.key);
 
 resolver.define("getState", async req => {
@@ -374,10 +378,13 @@ async function triageFor(jql, as = "user") {
 // Forge only sends a license object for a paid production listing; installs without one (the judges' install link,
 // development, free listings) get every feature.
 export const PAID_FEATURE = "PAID_FEATURE";
-function requirePaid(req, feature) {
+// One plan: every feature is free for sites with up to 10 users (Atlassian issues them an active free licence).
+// Larger sites need a subscription; without one (or after the trial) Atlassian marks the licence inactive.
+// Installs without licensing (development, install links) have no licence object and get everything.
+function requireLicence(req) {
   const lic = req?.context?.license;
   if (lic && lic.active !== true) {
-    const e = new Error(`${feature} is part of ShakeFix Pro. A site admin can start a free trial in Atlassian Administration → Apps.`);
+    const e = new Error("Your ShakeFix licence isn't active. ShakeFix is free for up to 10 users; larger sites need a subscription. A site admin can start a free 30-day trial in Atlassian Administration → Apps.");
     e.code = PAID_FEATURE;
     throw e;
   }
@@ -390,14 +397,12 @@ const projectKeyFrom = req => {
 };
 
 resolver.define("getTriage", async req => {
-  requirePaid(req, "ShakeFix Triage");
   const project = projectKeyFrom(req);
   return { project, ...(await triageFor(`project = ${project} ORDER BY created DESC`)) };
 });
 
 // The dashboard gadget: the whole site, most recently updated bugs.
 resolver.define("getGadget", async req => {
-  requirePaid(req, "The release-risk gadget");
   const t = await triageFor("updated >= -180d ORDER BY updated DESC");
   return { totals: t.totals, top: t.rows.filter(r => !r.done).slice(0, 5), bySeverity: t.bySeverity, pipeline: t.pipeline };
 });
@@ -438,13 +443,11 @@ async function winBackFor(issueKey) {
 }
 
 resolver.define("getWinBack", async req => {
-  requirePaid(req, "Win them back");
   const r = await winBackFor(keyFrom(req));
   return r.status === "done" ? { ...r, rows: r.rows.slice(0, 25) } : r;
 });
 
 resolver.define("createWinBackTask", async req => {
-  requirePaid(req, "Win them back");
   const issueKey = keyFrom(req);
   const v = await store.getVictims(issueKey);
   if (v?.status !== "done") throw new Error("Find the silent victims first.");
@@ -531,7 +534,6 @@ export function slaOf(row, pol, now = Date.now()) {
 }
 
 resolver.define("getAutopilot", async req => {
-  requirePaid(req, "ShakeFix Autopilot");
   const [t, pol, log, admin] = await Promise.all([triageFor("updated >= -90d ORDER BY updated DESC"), policy(), store.getSetting("auditLog"), canAdminister().catch(() => false)]);
   const now = Date.now(), week = now - 7 * 86400_000;
   const entries = (log ?? []).slice(0, 60);
@@ -612,7 +614,7 @@ resolver.define("saveReportProject", async req => {
   await store.setSetting("reportProject", p || null);
   return { project: p };
 });
-resolver.define("sendReportNow", async req => { adminOnly(req); requirePaid(req, "The weekly report"); return weeklyReport("user"); });
+resolver.define("sendReportNow", async req => { adminOnly(req); return weeklyReport("user"); });
 
 // One click for a judge or a new team: create the 3 demo bugs in this project, each with its demo shake.
 resolver.define("loadDemoBugs", async req => {
@@ -665,7 +667,6 @@ resolver.define("getOwnSessions", async req => {
 });
 
 resolver.define("huntOwnVictims", async req => {
-  requirePaid(req, "Finding silent victims");
   const issueKey = keyFrom(req);
   const shake = await requireShake(issueKey);
   if (!shake.codeMap) throw new Error("This bug uses a demo app: use the normal search.");
@@ -687,7 +688,6 @@ resolver.define("huntOwnVictims", async req => {
 });
 
 resolver.define("huntVictims", async req => {
-  requirePaid(req, "Finding silent victims");
   const issueKey = keyFrom(req);
   let v = await store.getVictims(issueKey);
   if (!v || v.status === "failed" || req.payload?.restart) {
@@ -749,7 +749,6 @@ async function createNotice(issueKey, as = "user", by = "person") {
   return { key: created.key };
 }
 resolver.define("createNoticeTask", async req => {
-  requirePaid(req, "Telling the people affected");
   return createNotice(keyFrom(req), "user", "person");
 });
 

@@ -114,7 +114,7 @@ Use the installation link on the Devpost page → install on your Jira site → 
 
 **Your own sessions.** Export page views from your analytics (session, user id, time, URL, build) and your build list, then `node cli/sessions.mjs --file views.csv --builds builds.csv --project KEY`. ShakeFix maps each URL to a screen of your code map and keeps only ids, builds and screens. When a fix is gated, Relate's `blast_radius` query lists the screens that draw the fixed code, and ShakeFix lists every session (not the reporter's) that opened one of them on a bad build, with every other session accounted for. There is no replay rule for your bug, so these are people who opened the broken screen, not proof that each saw the wrong value. Smoke check 29.
 
-**Free and Pro.** Free: fix scope, the gate, the blast radius map, the Rovo/MCP tools and the Bitbucket check. Pro (Marketplace licence): silent victims, notices, win back, ShakeFix Triage, the gadget and the weekly report. Installs without a licence object (the judges' link, development, free listing) get everything. Smoke check 33.
+**One plan.** Every feature is free for sites with up to 10 users (Atlassian issues an active free licence); larger sites need a subscription, and without one every screen shows one clear message (`requireLicence`, applied to every resolver). Installs without a licence object (the judges' link, development) get everything. Smoke check: "one plan".
 
 **Weekly release-risk report.** Pick a project in ShakeFix settings: every week ShakeFix files one issue there with the queue worst first, people not yet told and fixes waiting on a person, so leads get it through Jira's email notifications. Smoke check 34.
 

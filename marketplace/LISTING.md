@@ -43,8 +43,8 @@ Add one step to CI: it scans your Next.js or React TypeScript app with the TypeS
 - Read-only Teamwork Graph access, as the user. Nothing is sent to your users by the app.
 - Open source: https://github.com/spacenos-cto/shakefix-jira
 
-**Free and Pro**
-Free: fix scope, the gate, the blast radius map, Rovo agent, MCP tools and the Bitbucket check. Pro: silent victims, notices, win back, ShakeFix Triage, Autopilot, the dashboard gadget and the weekly report.
+**One plan, every feature**
+Every feature is free for sites with up to 10 users. Larger sites pay per user (free 30-day trial); there are no feature locks.
 
 ## Categories
 Primary: Code review / Developer tools. Secondary: IT & helpdesk (bug triage), Project management.
@@ -60,7 +60,7 @@ AI code review, bug triage, AI agents, MCP, Rovo, blast radius, impact analysis,
 - End-user agreement: Atlassian's standard customizable end-user agreement (select it in the listing)
 
 ## Pricing (proposal)
-Free for up to 10 users (Atlassian's standard). Pro per user per month, paid via Atlassian. Set the price in the listing's pricing page.
+Every feature free for up to 10 users; 11+ users pay 20% of Jira's price per user per month ($1.94 at 1–100 users), paid via Atlassian.
 
 ## Privacy & Security tab answers
 - **Where data is stored:** only in Atlassian's Forge storage for your site (Forge KVS and Jira issue properties). No other storage.

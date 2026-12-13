@@ -474,13 +474,14 @@ await ok("autopilot: audit log of every action, policies (admins only), auto-dra
   await R.saveAutopilot({ payload: { autoHunt: true, autoNoticeCritical: false } });
 });
 
-await ok("free vs Pro: an unlicensed paid install keeps scope/gate/map but gets a clear upgrade message on Pro features", async () => {
-  const unlicensed = { context: { extension: { project: { key: "TRI" } }, license: { active: false } } };
-  await assert.rejects(R.getTriage(unlicensed), /ShakeFix Pro/);
-  await assert.rejects(R.huntVictims({ ...asPanel("MED-1"), context: { ...asPanel("MED-1").context, license: { active: false } } }), /ShakeFix Pro/);
-  assert.ok((await R.getMap(unlicensed)).nodes.length > 0, "the map stays free");
-  assert.ok((await R.getState({ ...asPanel("MED-1"), context: { ...asPanel("MED-1").context, license: { active: false } } })).scope, "scope stays free");
-  assert.ok((await R.getTriage({ context: { extension: { project: { key: "TRI" } }, license: { active: true } } })).rows.length > 0, "a paid licence works");
+await ok("one plan: every feature works with an active licence (incl. free up to 10 users) or none; an inactive licence gets one clear message", async () => {
+  const ctx = active => ({ context: { extension: { project: { key: "TRI" } }, license: { active } } });
+  assert.ok((await R.getTriage(ctx(true))).rows.length > 0, "Triage works on an active (free or paid) licence");
+  assert.ok((await R.getMap(ctx(true))).nodes.length > 0, "the map works on an active licence");
+  assert.ok((await R.getTriage({ context: { extension: { project: { key: "TRI" } } } })).rows.length > 0, "no licensing (dev or install link): everything works");
+  await assert.rejects(R.getTriage(ctx(false)), /licence isn't active.*free for up to 10 users/);
+  await assert.rejects(R.getMap(ctx(false)), /licence isn't active/);
+  await assert.rejects(R.getState({ ...asPanel("MED-1"), context: { ...asPanel("MED-1").context, license: { active: false } } }), /licence isn't active/);
 });
 
 await ok("weekly release-risk report: admin picks a project; the scheduled run and 'send now' file one issue with the queue", async () => {

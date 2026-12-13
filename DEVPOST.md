@@ -95,7 +95,7 @@ The best context for a fix isn't more context. It's the exact path from what the
 
 ShakeFix is submitted as a paid Marketplace app (Marketplace app 1264161343, review ticket ECOHELP-196863), built as a separate Forge app from the same code with Marketplace licensing on.
 
-- **Free for up to 10 users**, then 20% of Jira's price ($1.94 per user per month for 1–100 users). The free tier keeps fix scope, the gate, the blast radius map and the Rovo and MCP tools. Pro adds silent victims, notices, win back, ShakeFix Triage, ShakeFix Autopilot, the dashboard gadget and the weekly report.
+- **One plan: every feature is free for up to 10 users**, then 20% of Jira's price ($1.94 per user per month for 1–100 users). No feature locks; a larger site without a subscription sees one clear message. The judges' install link has every feature.
 - **Listing:** hero image, 3 highlights, 3 extra images, privacy statement and terms in the repository (`marketplace/`).
 - **Privacy:** ShakeFix stores Atlassian account ids only, never names or emails, and reports them to Atlassian's personal data reporting API every week; closed accounts are erased (`src/privacy.js`, covered by the smoke test).
 - **Runs on Atlassian:** no outbound calls and no language-model calls.

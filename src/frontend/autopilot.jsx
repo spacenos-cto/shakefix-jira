@@ -47,7 +47,7 @@ function App() {
   const [error, setError] = useState(null);
   const load = useCallback(() => invoke("getAutopilot").then(setA).catch(e => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
-  if (error && !a) return <SectionMessage appearance={/ShakeFix Pro/.test(error) ? "discovery" : "error"} title={/ShakeFix Pro/.test(error) ? "ShakeFix Pro" : "Autopilot could not load"}><Text>{error}</Text></SectionMessage>;
+  if (error && !a) return <SectionMessage appearance={/licence isn.t active/.test(error) ? "discovery" : "error"} title={/licence isn.t active/.test(error) ? "Start your ShakeFix subscription" : "Autopilot could not load"}><Text>{error}</Text></SectionMessage>;
   if (!a) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Loading the control centre…</Text></Inline>;
   const m = a.metrics;
   const slaCounts = ["met", "on track", "at risk", "breached"].map(state => ({ state, bugs: a.sla.filter(x => x.state === state).length })).filter(x => x.bugs);
