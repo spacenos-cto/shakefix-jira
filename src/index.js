@@ -19,6 +19,7 @@ import {
 import { teamworkContext } from "./twg.js";
 import { triage, severityOf } from "./triage.js";
 import { buildMap } from "./map.js";
+import { noteAccount, reportAccounts } from "./privacy.js";
 import { winBack } from "./winback.js";
 import { saveActivity, loadActivity } from "./activity.js";
 import { saveSessions, loadSessions, getSessionsMeta, ownVictims } from "./sessions.js";
@@ -314,7 +315,7 @@ resolver.define("createReportKey", async req => {
 resolver.define("saveOwners", async req => {
   // Only the Jira admin page (shown to Jira admins) may change owners.
   if (req.context?.moduleKey !== "shakefix-settings") throw new Error("Owners can only be changed in Apps → ShakeFix settings.");
-  const rows = (req.payload?.owners ?? []).filter(o => o.prefix && o.accountId).map(o => ({ prefix: String(o.prefix).trim(), accountId: String(o.accountId), name: String(o.name ?? "") }));
+  const rows = (req.payload?.owners ?? []).filter(o => o.prefix && o.accountId).map(o => ({ prefix: String(o.prefix).trim(), accountId: String(o.accountId) })); // account ids only: names are shown live by Jira, never stored
   await store.setOwners(rows.slice(0, 50));
   return { owners: rows };
 });
@@ -354,6 +355,7 @@ resolver.define("confirmAndRecord", async req => {
     adf.p("Decided by Cypher on the code graph (Relate, inside the Forge function). Sessions in this demo are simulated."),
   ));
   await store.setGate(issueKey, { ...gate, confirmedBy: accountId ?? null, confirmedAt: Date.now() });
+  await noteAccount(accountId, issueKey);
   return { ok: true };
 });
 
@@ -597,6 +599,8 @@ async function weeklyReport(as = "app") {
   return { key: created.key, totals: t.totals };
 }
 export async function weeklyReportTrigger() {
+  // Report stored Atlassian account ids every week, whether or not a report project is set.
+  try { await reportAccounts(); } catch (e) { console.error(`personal data report: ${e.message}`); }
   try { return await weeklyReport("app"); } catch (e) { console.error(`weekly report: ${e.message}`); return { error: e.message }; }
 }
 resolver.define("getReportSettings", async req => { adminOnly(req); return { project: (await store.getSetting("reportProject")) ?? "" }; });

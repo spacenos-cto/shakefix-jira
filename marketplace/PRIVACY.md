@@ -23,7 +23,7 @@ People in your Atlassian site with access to the related Jira issues and project
 ShakeFix drafts notices as Jira tasks for a person in your team to review. The app never contacts your users.
 
 ## Retention and deletion
-Data stays until you delete the related issues or settings, or uninstall the app. Uninstalling removes the app's Forge storage. ShakeFix follows Atlassian's Forge personal data reporting for Atlassian accounts.
+Data stays until you delete the related issues or settings, or uninstall the app. Uninstalling removes the app's Forge storage. ShakeFix stores Atlassian account ids only (never names or emails) and reports them to Atlassian's personal data reporting API every week; when an account is closed, ShakeFix erases that id from its settings and gate records.
 
 ## Your choices
 Admins decide whether to upload code maps, sessions or return activity, and can replace upload and report keys at any time in ShakeFix settings.

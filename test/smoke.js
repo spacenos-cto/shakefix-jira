@@ -497,6 +497,20 @@ await ok("weekly release-risk report: admin picks a project; the scheduled run a
   assert.ok((await R.sendReportNow(admin())).key);
 });
 
+await ok("personal data: stored account ids are reported weekly and a closed account is erased", async () => {
+  await R.saveOwners({ payload: { owners: [{ prefix: "src/", accountId: "acc-owner", name: "Not stored" }, { prefix: "lib/", accountId: "acc-closed" }] }, context: { moduleKey: "shakefix-settings" } });
+  assert.ok((await R.getOwners()).owners.every(o => !("name" in o)), "names are never stored");
+  world.closedAccounts = ["acc-closed", "acc-123"];
+  world.reported = [];
+  await app.weeklyReportTrigger();
+  assert.deepEqual(world.reported.map(a => a.accountId).sort(), ["acc-123", "acc-closed", "acc-owner"]);
+  assert.notEqual(world.kv.get(`gate:${key}`)?.confirmedBy, "acc-123", "the reviewer on a gate is erased when their account closes");
+  assert.ok(!("acc-123" in (world.kv.get("privacy:accounts") ?? {})));
+  assert.ok(world.reported.every(a => !Number.isNaN(Date.parse(a.updatedAt))));
+  assert.deepEqual((await R.getOwners()).owners.map(o => o.accountId), ["acc-owner"]);
+  world.closedAccounts = [];
+});
+
 await ok("panel and actions call Jira as the user; only intake, the scheduled report and Autopilot use the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
   assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/") || u === "/rest/api/3/issue" || u.includes("/properties/") || u.endsWith("/attachments") || u === "/rest/api/3/search/jql" || u.startsWith("/rest/api/3/issue/AUT-") || u === "/rest/api/3/issueLink"));
