@@ -20,7 +20,7 @@ d = ImageDraw.Draw(im)
 
 # screenshot card on the right, slightly rotated
 sh = L.shot("05")
-sw = 600
+sw = 470
 sh = sh.resize((sw, int(sh.height * sw / sh.width)))
 card = Image.new("RGBA", (sw + 16, sh.height + 16), (255, 255, 255, 255))
 card.paste(sh, (8, 8))
@@ -28,27 +28,28 @@ card = card.rotate(-4, expand=True, resample=Image.BICUBIC)
 shadow = Image.new("RGBA", card.size, (0, 0, 0, 0))
 shadow.paste((0, 0, 0, 150), mask=card.split()[3])
 shadow = shadow.filter(ImageFilter.GaussianBlur(18))
-cx, cy = 690, 150
+cx, cy = 650, 170
 im.paste(shadow, (cx + 14, cy + 22), shadow)
 im.paste(card, (cx, cy), card)
 d = ImageDraw.Draw(im)
 
 # hook text
-big = L.font(L.BOLD, 150)
-d.text((60, 70), "554", font=big, fill=(61, 220, 151))
-d.text((60, 225), "SAW IT.", font=L.font(L.BOLD, 96), fill=(255, 255, 255))
-d.text((60, 335), "1 SAID IT.", font=L.font(L.BOLD, 96), fill=(255, 92, 92))
-d.text((64, 470), "A wrong medicine dose, and", font=L.font(L.SEMI, 34), fill=(205, 216, 236))
-d.text((64, 512), "the AI fix that broke 3 more screens", font=L.font(L.SEMI, 34), fill=(205, 216, 236))
+big = L.font(L.BOLD, 132)
+X = 165  # Devpost embeds crop ~10% each side: keep everything inside x 150..1130
+d.text((X, 80), "554", font=big, fill=(61, 220, 151))
+d.text((X, 220), "SAW IT.", font=L.font(L.BOLD, 84), fill=(255, 255, 255))
+d.text((X, 318), "1 SAID IT.", font=L.font(L.BOLD, 84), fill=(255, 92, 92))
+d.text((X + 2, 440), "A wrong dose, and an AI fix", font=L.font(L.SEMI, 32), fill=(205, 216, 236))
+d.text((X + 2, 480), "that broke 3 more screens", font=L.font(L.SEMI, 32), fill=(205, 216, 236))
 
 # brand strip
 logo = L.LOGO.resize((64, 64))
-im.paste(logo, (60, 606), logo)
-d.text((140, 638), "ShakeFix for Jira", font=L.font(L.BOLD, 38), fill=(255, 255, 255), anchor="lm")
+im.paste(logo, (X, 590), logo)
+d.text((X + 80, 622), "ShakeFix for Jira", font=L.font(L.BOLD, 38), fill=(255, 255, 255), anchor="lm")
 tag = "Codegeist 2026"
 tf = L.font(L.SEMI, 26); tw = d.textlength(tag, font=tf)
-d.rounded_rectangle([W - 60 - tw - 36, 614, W - 60, 662], 24, fill=(38, 132, 255))
-d.text((W - 60 - tw / 2 - 18, 638), tag, font=tf, fill=(255, 255, 255), anchor="mm")
+d.rounded_rectangle([1115 - tw - 36, 598, 1115, 646], 24, fill=(38, 132, 255))
+d.text((1115 - tw / 2 - 18, 622), tag, font=tf, fill=(255, 255, 255), anchor="mm")
 
 im.save(OUT, optimize=True)
 print(OUT, OUT.stat().st_size // 1024, "KB")
