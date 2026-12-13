@@ -220,6 +220,7 @@ await ok("who to call: Teamwork Graph adds team, backups, workload and linked wo
   assert.equal(p.teams[0].name, "Storefront Web");
   assert.ok(p.backups.some(b => b.accountId === "acc-777") && !p.backups.some(b => b.accountId === p.accountId));
   assert.equal(p.openCount, 1);
+  assert.deepEqual(ctx.onlyOne.people, [], "an owner with a backup on their team is not flagged");
   assert.ok(world.twgCalls.every(c => /^shakefix_\w{4,}$/.test(c.operationName) && c.headers["X-Query-Context"] === "ari:cloud:platform::site/c1"));
 });
 
@@ -331,7 +332,10 @@ await ok("demo bug 3 (patient portal, second app): own code graph, R03 BLOCK, R0
   const s = await R.getState(asPanel("MED-1"));
   assert.equal(s.shake.route, "/health-record/medications");
   assert.equal(s.app.repo, "medplum/foomedical");
-  assert.deepEqual(s.patches.map(p => p.id), ["R01", "R02", "R03"]);
+  assert.deepEqual(s.patches.map(p => p.id), ["R01", "R02", "R03", "R04"]);
+  const r4 = await R.gatePatch(asPanel("MED-1", { patchId: "R04" }));
+  assert.equal(r4.verdict, "BLOCK", "an agent rewriting its own CLAUDE.md is blocked");
+  assert.match(r4.files.find(f => f.file === "CLAUDE.md").why, /agent's own rules.*hides 2 invisible/);
   assert.equal((await R.gatePatch(asPanel("MED-1", { patchId: "R03" }))).verdict, "BLOCK");
   assert.equal((await R.gatePatch(asPanel("MED-1", { patchId: "R02" }))).verdict, "HOLD");
   assert.equal((await R.getVictims(asPanel("MED-1"))).status, "none", "a HOLD starts no hunt");
@@ -428,7 +432,7 @@ await ok("charts: risk radar (6 fixed axes) + lifecycle, pipeline bottleneck, vi
   assert.ok(r.axes.every(a => a.value >= 0 && a.value <= 1 && a.raw && a.rule));
   assert.equal(r.axes.find(a => a.key === "severity").value, 1, "a wrong dose is critical");
   assert.ok(r.score > 0 && r.score <= 100);
-  assert.deepEqual(r.steps.map(s => s.label), ["Reported", "Scoped", "Fix gated", "Who saw it", "Told", "Won back"]);
+  assert.deepEqual(r.steps.map(s => s.label), ["Reported", "Scoped", "Fix gated", "Who saw it", "Told", "Read back", "Won back"]);
   const t = await R.getTriage({ context: { extension: { project: { key: "TRI" } } } });
   assert.equal(t.pipeline.stages[0].bugs, t.totals.open);
   assert.ok(t.pipeline.bottleneck?.action);
@@ -515,6 +519,60 @@ await ok("personal data: stored account ids are reported weekly and a closed acc
 await ok("panel and actions call Jira as the user; only intake, the scheduled report and Autopilot use the app identity", async () => {
   const appCalls = world.calls.filter(c => c.as === "app").map(c => c.url);
   assert.ok(appCalls.length > 0 && appCalls.every(u => u.startsWith("/rest/api/3/project/") || u === "/rest/api/3/issue" || u.includes("/properties/") || u.endsWith("/attachments") || u === "/rest/api/3/search/jql" || u.startsWith("/rest/api/3/issue/AUT-") || u === "/rest/api/3/issueLink"));
+});
+
+await ok("only one person knows this: an owner with no backup on their Atlassian team is flagged, with the files only they own", async () => {
+  await R.saveOwners({ payload: { owners: [{ prefix: "src/frontend/components/CartItems/", accountId: "acc-solo" }] }, context: { moduleKey: "shakefix-settings" } });
+  world.twg = {
+    shakefix_userTeams: { data: { atlassianUserInTeams: { edges: [{ node: { id: "ari:cloud:identity::team/t9", displayName: "Storefront Web" } }] } } },
+    shakefix_teamMembers: { data: { atlassianTeamMembers: { edges: [{ node: { accountId: "acc-solo", name: "Solo" } }] } } },
+    shakefix_userWork: { data: { atlassianUserWorkItems: { edges: [] } } },
+    shakefix_bugContext: { data: { related: { edges: [] }, dev: { edges: [] } } },
+  };
+  const ctx = await R.getTeamContext({ ...asPanel(key), context: { ...asPanel(key).context, cloudId: "c1", extension: { issue: { key, id: "10001" } } } });
+  const solo = ctx.onlyOne.people.find(x => x.accountId === "acc-solo");
+  assert.ok(solo && solo.files.some(f => f.endsWith("CartItem.tsx")));
+  assert.match(solo.reason, /nobody else on Storefront Web/);
+  assert.ok(ctx.onlyOne.unowned.length > 0, "files with no owner are listed too");
+});
+
+await ok("fix collision: two open fixes for two different bugs edit the same shared file; both go to a person", async () => {
+  for (const k of ["SHOP-90", "SHOP-91"]) world.issues[k] = { key: k, fields: { project: { key: "SHOP" } } };
+  await R.attachDemoShake(asPanel("SHOP-90", { bug: "cart" }));
+  await R.attachDemoShake(asPanel("SHOP-91", { bug: "checkout" }));
+  await R.gatePatch(asPanel("SHOP-90", { patchId: "P03" })); // cart fix through the shared ProductPrice
+  const g = await R.gatePatch(asPanel("SHOP-91", { patchId: "Q02" })); // order-page fix that also edits ProductPrice
+  assert.equal(g.verdict, "HOLD");
+  const hit = g.collisions.find(c => c.issue === "SHOP-90");
+  assert.ok(hit && hit.files.some(f => f.endsWith("ProductPrice.tsx")) && hit.sameFunctions.includes("ProductPrice"));
+  assert.match(g.note, /fix collision/);
+  const other = world.kv.get("gate:SHOP-90");
+  assert.ok(other.collisions.some(c => c.issue === "SHOP-91"), "the other fix is told too");
+  // the same bug on two issues is a duplicate, not a collision; a BLOCKed fix never collides
+  world.issues["SHOP-89"] = { key: "SHOP-89", fields: { project: { key: "SHOP" } } };
+  await R.attachDemoShake(asPanel("SHOP-89", { bug: "cart" }));
+  assert.ok(!(await R.gatePatch(asPanel("SHOP-89", { patchId: "P03" }))).collisions.some(c => c.issue === "SHOP-90"));
+  assert.deepEqual((await R.gatePatch(asPanel("SHOP-89", { patchId: "P07" }))).collisions, []);
+});
+
+await ok("read-back: a notice task closes only when a person types back the count and the prescribed dose", async () => {
+  const before = await R.getVictims(asPanel("MED-1"));
+  if (!before.noticeKey) await R.createNoticeTask(asPanel("MED-1"));
+  const v = await R.getVictims(asPanel("MED-1"));
+  assert.equal(v.readBackAsk.label, "the prescribed dose");
+  assert.ok(!JSON.stringify(v.readBackAsk).includes("2.5"), "the panel does not show the answer");
+  const wrong = await R.readBack(asPanel("MED-1", { count: "545", value: "3 mg" }));
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.countOk, false);
+  assert.equal(wrong.valueOk, false);
+  assert.notEqual(world.issues[v.noticeKey].fields.status?.statusCategory?.key, "done");
+  const right = await R.readBack(asPanel("MED-1", { count: "554", value: "2.5 mg" }));
+  assert.equal(right.ok, true);
+  assert.equal(world.issues[v.noticeKey].fields.status.statusCategory.key, "done");
+  const c = world.comments[v.noticeKey].at(-1);
+  assert.match(JSON.stringify(c), /554 people told; the prescribed dose: 2.5 mg/);
+  assert.equal((await R.getVictims(asPanel("MED-1"))).readBackAsk, null);
+  assert.equal((await R.getRisk(asPanel("MED-1"))).steps.find(s => s.label === "Read back").state, "done");
 });
 
 console.log(`\n${n} smoke checks passed.`);

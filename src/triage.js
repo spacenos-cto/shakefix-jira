@@ -32,6 +32,7 @@ function nextStep(gate, v, audience) {
   if (v.status === "running") return { step: "running", text: "Finding who else saw it…" };
   if (v.status === "failed") return { step: "failed", text: "Victim search stopped: see the issue" };
   if (!v.noticeKey && v.confirmed > 0) return { step: "tell", text: `Tell ${v.confirmed.toLocaleString("en-US")} ${audience}` };
+  if (v.noticeKey && !v.readBack && v.confirmed > 0) return { step: "readback", text: `Read back ${v.noticeKey}: confirm ${v.confirmed.toLocaleString("en-US")} told` };
   return { step: "done", text: v.noticeKey ? `Notice task ${v.noticeKey}` : "Nobody else saw it" };
 }
 

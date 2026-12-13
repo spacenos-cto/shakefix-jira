@@ -29,6 +29,10 @@ function handle(as, url, init = {}) {
     (world.attachments ??= []).push({ key: m[1], name: file?.name, type: file?.type, size: file?.size, noCheck: init.headers?.["X-Atlassian-Token"] });
     return json(200, [{ id: "att1" }]);
   }
+  if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\/transitions$/))) {
+    if (method === "POST") { const i = world.issues[m[1]]; if (i) i.fields.status = { name: "Done", statusCategory: { key: "done" } }; return json(204, null); }
+    return json(200, { transitions: [{ id: "11", name: "Start", to: { name: "In Progress", statusCategory: { key: "indeterminate" } } }, { id: "31", name: "Done", to: { name: "Done", statusCategory: { key: "done" } } }] });
+  }
   if ((m = url.match(/^\/rest\/api\/3\/issue\/([^/?]+)\/comment$/))) {
     (world.comments[m[1]] ??= []).push(body.body);
     return json(201, { id: String(world.next++) });

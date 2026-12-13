@@ -98,6 +98,15 @@ export async function linkIssues(fromKey, toKey, as = "user") {
   });
 }
 
+// Move an issue to the first transition that lands in a "done" status (read-back closes the notice task).
+export async function transitionToDone(key, as = "user") {
+  const t = await jira(as, route`/rest/api/3/issue/${key}/transitions`);
+  const done = (t?.transitions ?? []).find(x => x.to?.statusCategory?.key === "done");
+  if (!done) return null;
+  await jira(as, route`/rest/api/3/issue/${key}/transitions`, { method: "POST", body: JSON.stringify({ transition: { id: done.id } }) });
+  return done.to?.name ?? done.name;
+}
+
 export async function issueTypes(projectKey, as = "user") {
   const p = await jira(as, route`/rest/api/3/project/${projectKey}`);
   return (p?.issueTypes ?? []).filter(t => !t.subtask).map(t => t.name);

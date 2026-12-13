@@ -14,7 +14,7 @@ import PHARMACY_SESSIONS from "./data/sessions-pharmacy.js";
 const sessionsFor = shake => (svc.bugOf(shake).pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS);
 import {
   issueKeyOrThrow, getIssue, getShake, setShake, addComment, createIssue, linkIssues, issueTypes,
-  store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText, addAttachment, canAdminister,
+  store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText, addAttachment, canAdminister, transitionToDone,
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
 import { triage, severityOf } from "./triage.js";
@@ -101,7 +101,7 @@ async function audit(entry) {
 }
 
 const VICTIM_PAGE = 25;
-const MAX_ROWS = 3000; // a hunt larger than this does not fit one Forge storage key and means the fix is too broad
+const MAX_ROWS = 1600; // a hunt larger than this does not fit one Forge storage key (240 KiB, about 135 bytes a row) and means the fix is too broad
 const CHUNK = 1000; // sessions per step
 const BUDGET_MS = 14000; // stop starting new chunks after this, to stay well inside a 25 s call
 
@@ -164,6 +164,10 @@ async function requireShake(issueKey, as = "user") {
 async function runGate(issueKey, diff, { patchId = null, as = "user", by = "panel" } = {}) {
   const shake = await requireShake(issueKey, as);
   const r = svc.checkPatch(shake, diff, await mapOf(shake));
+  await checkCollisions(issueKey, r, {
+    base: shake.codeMap ? `map:${shake.project ?? projectOf(issueKey)}` : `demo:${svc.bugOf(shake).pack ?? "shop"}`, // one codebase
+    bug: shake.codeMap ? `${shake.route}|${shake.ownerFile}` : svc.bugOf(shake).id,
+  });
   const saved = { ...r, patchId, by, at: Date.now() };
   await store.setGate(issueKey, saved);
   await audit({ kind: "gate", issueKey, by: by === "agent" ? "agent" : "person", detail: `${r.verdict}${patchId ? ` (${patchId})` : ""}: ${r.files.length} file${r.files.length === 1 ? "" : "s"} checked` });
@@ -175,6 +179,39 @@ async function runGate(issueKey, diff, { patchId = null, as = "user", by = "pane
     if (!same) await startVictimHunt(issueKey, shake, r.fixedSymbols);
   }
   return saved;
+}
+
+// ---- Fix collision: two open fixes editing the same file ----
+// Every gated, non-blocked fix is remembered for 14 days (files + functions it edits, no personal data).
+// A new fix that edits a file another open fix also edits goes to a person (HOLD), and so does the other one:
+// whichever merges second changes code the first was checked against. The overlap is a Cypher query (Relate).
+const FIX_TTL = 14 * 24 * 3600_000;
+// base: which codebase (a demo app or a project's uploaded code map); only fixes to the same codebase can collide.
+// bug: what was reported (screen + component). Two issues about the same bug are duplicates, not a collision.
+async function checkCollisions(issueKey, r, { base, bug }) {
+  const now = Date.now();
+  const all = (await store.getSetting("openFixes")) ?? {};
+  for (const k of Object.keys(all)) if (now - all[k].at > FIX_TTL) delete all[k];
+  const mine = { issue: issueKey, edits: r.files.filter(f => !svc.isTestFile(f.file)).map(f => ({ file: f.file, fn: f.fn })) };
+  const others = Object.entries(all).filter(([k, x]) => k !== issueKey && x.base === base && x.bug !== bug).map(([k, x]) => ({ issue: k, edits: x.edits }));
+  const hits = r.verdict === "BLOCK" || !mine.edits.length || !others.length ? [] : svc.fixCollisions(issueKey, [mine, ...others]);
+  r.collisions = hits;
+  if (hits.length) {
+    if (r.verdict === "ALLOW") r.verdict = "HOLD";
+    const words = hits.map(c => `${c.issue} (${c.files.map(f => f.split("/").pop()).join(", ")})`).join("; ");
+    r.note = [r.note, `fix collision: another open fix also edits ${words}. Merge one, then gate the other again`].filter(Boolean).join("; ");
+  }
+  if (r.verdict !== "BLOCK" && mine.edits.length) all[issueKey] = { edits: mine.edits, at: now, verdict: r.verdict, base, bug };
+  else delete all[issueKey];
+  await store.setSetting("openFixes", all);
+  for (const c of hits) {
+    const og = await store.getGate(c.issue);
+    if (!og) continue;
+    const list = (og.collisions ?? []).filter(x => x.issue !== issueKey).concat({ issue: issueKey, files: c.files, sameFunctions: c.sameFunctions });
+    await store.setGate(c.issue, { ...og, verdict: og.verdict === "ALLOW" ? "HOLD" : og.verdict, collisions: list,
+      note: [og.note && !og.note.startsWith("fix collision") ? og.note : null, `fix collision: ${issueKey}'s open fix also edits ${c.files.map(f => f.split("/").pop()).join(", ")}. Merge one, then gate the other again`].filter(Boolean).join("; ") });
+  }
+  if (hits.length) await audit({ kind: "collision", issueKey, by: "person", detail: `Fix collision with ${hits.map(c => c.issue).join(", ")}: both held for a person` });
 }
 
 // Chart data for the victims tab: who saw what (by medication / product / screen) and when (first seen, per hour).
@@ -221,6 +258,8 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     total: v.rows.length,
     sampleNotice: v.rows.length ? noticeFor(unpackVictim(v.rows[0]), v) : null,
     noticeKey: v.noticeKey ?? null,
+    readBack: v.readBack ?? null,
+    readBackAsk: v.noticeKey && !v.readBack ? { label: svc.readBackFacts(v).label, needsValue: !!svc.readBackFacts(v).value } : null,
     note: v.note,
   };
 }
@@ -275,8 +314,23 @@ resolver.define("getTeamContext", async req => {
   const shake = await requireShake(issueKey);
   const who = whoToCall(await store.getOwners(), await scopeOf(shake));
   const owners = [...new Map([...who.files, ...who.screens].filter(x => x.owner).map(x => [x.owner.accountId, { accountId: x.owner.accountId, name: x.owner.name }])).values()].slice(0, 4);
-  return teamworkContext({ cloudId: req.context?.cloudId, issueId: req.context?.extension?.issue?.id, owners });
+  const ctx = await teamworkContext({ cloudId: req.context?.cloudId, issueId: req.context?.extension?.issue?.id, owners });
+  // "Only one person knows this": owners of files on the fix path with no backup on their Atlassian team.
+  if (ctx.available) ctx.onlyOne = onlyOneKnows(who, ctx.people ?? []);
+  return ctx;
 });
+
+export function onlyOneKnows(who, people) {
+  const out = [];
+  for (const p of people) {
+    if (p.backups?.length) continue;
+    const files = who.files.filter(f => f.owner?.accountId === p.accountId).map(f => f.file);
+    if (!files.length) continue;
+    out.push({ accountId: p.accountId, name: p.name, files, reason: p.teams?.length ? `nobody else on ${p.teams[0].name}` : "not on any Atlassian team" });
+  }
+  const unowned = who.files.filter(f => !f.owner).map(f => f.file);
+  return { people: out, unowned };
+}
 
 resolver.define("getOwners", async () => ({ owners: await store.getOwners() }));
 
@@ -511,6 +565,7 @@ resolver.define("getRisk", async req => {
     { label: "Fix gated", state: !gate ? "current" : gate.verdict === "ALLOW" ? "done" : "warn", detail: !gate ? "check the AI fix" : `${gate.verdict}${gate.patchId ? ` (${gate.patchId})` : ""}${gate.verdict === "HOLD" ? " · a person approves" : gate.verdict === "BLOCK" ? " · do not ship" : ""}` },
     { label: "Who saw it", state: done ? "done" : v?.status === "running" ? "current" : gate?.verdict === "ALLOW" ? "current" : "todo", detail: done ? `${confirmed.toLocaleString("en-US")} found` : v?.status === "running" ? "searching…" : "after an allowed fix" },
     { label: "Told", state: v?.noticeKey ? "done" : done ? "current" : "todo", detail: v?.noticeKey ? `task ${v.noticeKey}` : done ? `${confirmed.toLocaleString("en-US")} to tell` : "–" },
+    { label: "Read back", state: v?.readBack ? "done" : v?.noticeKey ? "current" : "todo", detail: v?.readBack ? `${v.readBack.count.toLocaleString("en-US")} told, confirmed` : v?.noticeKey ? "a person confirms the count" : "–" },
     { label: "Won back", state: v?.winBackKey ? "done" : v?.noticeKey ? "current" : "todo", detail: v?.winBackKey ? `task ${v.winBackKey}` : "invite back who left" },
   ];
   return { issueKey, score, axes, steps, severity: sev.level };
@@ -752,6 +807,39 @@ resolver.define("createNoticeTask", async req => {
   return createNotice(keyFrom(req), "user", "person");
 });
 
+// Read-back (13 Dec): a notice task closes only when a person types back how many people were told and the right
+// value (the prescribed dose, the right price). A mismatch is refused and logged. Like a lab read-back: the loop is
+// closed by a human repeating the facts, not by a click. The person is named in the Jira comment; nothing about
+// them is stored by the app.
+const norm = x => String(x ?? "").toLowerCase().replace(/[\s$,]/g, "").replace(/mg$/, "");
+resolver.define("readBack", async req => {
+  const issueKey = keyFrom(req);
+  const v = await store.getVictims(issueKey);
+  if (v?.status !== "done" || !v.noticeKey) throw new Error("Create the notice task first.");
+  if (v.readBack) return { ok: true, already: true, readBack: v.readBack };
+  const f = svc.readBackFacts(v);
+  const { count, value } = req.payload ?? {};
+  const countOk = Number(String(count ?? "").replace(/[,\s]/g, "")) === f.count;
+  const valueOk = !f.value || norm(value) === norm(f.value);
+  if (!countOk || !valueOk) {
+    await audit({ kind: "readback", issueKey, by: "person", detail: `Read-back refused: ${[!countOk && "count", !valueOk && "value"].filter(Boolean).join(" and ")} did not match` });
+    return { ok: false, countOk, valueOk,
+      message: `${!countOk ? `The count does not match what ShakeFix found.` : ""}${!countOk && !valueOk ? " " : ""}${!valueOk ? `That is not ${f.label} from the report.` : ""} Check the list and the notice, then read it back again.` };
+  }
+  const accountId = req.context?.accountId;
+  await addComment(v.noticeKey, adf.doc(
+    adf.h(3, "Read back: loop closed"),
+    { type: "paragraph", content: [{ type: "text", text: "Read back by " }, ...(accountId ? [{ type: "mention", attrs: { id: accountId } }] : [{ type: "text", text: "a reviewer" }]),
+      { type: "text", text: `: ${f.count.toLocaleString("en-US")} people told${f.value ? `; ${f.label}: ${f.value}` : ""}. Matches what ShakeFix found for ${issueKey}.` }] },
+  ));
+  let status = null;
+  try { status = await transitionToDone(v.noticeKey); } catch (e) { console.error(`readBack transition: ${e.message}`); }
+  const readBack = { at: Date.now(), count: f.count, value: f.value, status };
+  await store.setVictims(issueKey, { ...v, readBack });
+  await audit({ kind: "readback", issueKey, by: "person", detail: `Read back on ${v.noticeKey}: ${f.count} told${f.value ? `, ${f.value}` : ""}${status ? ` · moved to ${status}` : ""}` });
+  return { ok: true, readBack };
+});
+
 export const resolverHandler = resolver.getDefinitions();
 
 // ---------- Rovo actions = MCP tools ----------
@@ -759,7 +847,7 @@ export const resolverHandler = resolver.getDefinitions();
 
 const keyFromAction = payload => issueKeyOrThrow(payload?.issueKey ?? payload?.context?.jira?.issueKey);
 
-const RULES = "ALLOW = on the render path from the screen the user saw and drawn only there. HOLD = on the path but also drawn on other screens, or no new regression test: a person must approve. BLOCK = off the path, or edits an existing guard test. Never ship a BLOCK; never call a HOLD approved.";
+const RULES = "ALLOW = on the render path from the screen the user saw and drawn only there. HOLD = on the path but also drawn on other screens, or no new regression test: a person must approve. BLOCK = off the path, edits an existing guard test, edits the agent's own rules (CLAUDE.md, .cursorrules, MCP config), or adds hidden characters. A fix collision (another open fix edits the same file) is a HOLD. Never ship a BLOCK; never call a HOLD approved.";
 
 export async function getFixScope(payload) {
   try {
@@ -793,6 +881,7 @@ export async function checkPatch(payload) {
       verdict: r.verdict,
       note: r.note,
       files: r.files.map(f => ({ file: f.file, function: f.fn, verdict: f.verdict, why: f.why, path: f.via?.length ? f.via.join(" -> ") : undefined })),
+      collisions: r.collisions?.length ? r.collisions : undefined,
       rules: RULES,
       whatToDo: r.verdict === "ALLOW" ? "You may open the pull request." : r.verdict === "HOLD" ? "Stop and ask a person to review the HOLD rows; do not merge on your own." : "Remove or revert the BLOCK rows, then check again.",
     };

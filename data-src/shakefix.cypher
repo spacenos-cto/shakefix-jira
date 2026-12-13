@@ -63,7 +63,7 @@ RETURN count(*) AS guards;
 // LAYER 1 — the gate. One row per file/function an agent's patch touches.
 // ALLOW: on the render path and drawn only on this screen.  HOLD: on the path but also drawn on
 // other screens (a human approves, with those screens listed).  BLOCK: off the path, or an edit
-// to an existing guard test.  New test files are allowed (that is the regression test).
+// to an existing guard test, or to the agent's own rules, or hidden characters.  New test files are allowed (that is the regression test).
 UNWIND $touches AS t
 MATCH (sh:Shake {id: $shakeId})
 OPTIONAL MATCH (sh)-[r:IN_SCOPE]->(:File {path: t.file})
@@ -71,6 +71,8 @@ OPTIONAL MATCH (sh)-[:GUARDED_BY]->(g:Test {file: t.file})
 OPTIONAL MATCH (sym:Symbol {id: t.symbol})
 WITH t, r, g, sym,
      CASE
+       WHEN coalesce(t.agentRules, false) THEN 'BLOCK'
+       WHEN coalesce(t.hidden, 0) > 0 THEN 'BLOCK'
        WHEN g IS NOT NULL THEN 'BLOCK'
        WHEN t.newFile AND (t.file CONTAINS '/cypress/e2e/' OR coalesce(t.isTest, false)) THEN 'ALLOW'
        WHEN r IS NULL THEN 'BLOCK'
@@ -80,6 +82,8 @@ WITH t, r, g, sym,
 RETURN t.file AS file, coalesce(sym.name, CASE WHEN t.newFile THEN '(new file)' ELSE '(file level)' END) AS fn,
        verdict,
        CASE
+         WHEN coalesce(t.agentRules, false) THEN "edits the coding agent's own rules (agent instructions, settings or MCP servers): a person must make that change" + CASE WHEN coalesce(t.hidden, 0) > 0 THEN "; it also hides " + toString(t.hidden) + " invisible or text-reversing character(s)" ELSE "" END
+         WHEN coalesce(t.hidden, 0) > 0 THEN 'adds ' + toString(t.hidden) + ' invisible or text-reversing character(s) a reviewer cannot see'
          WHEN g IS NOT NULL THEN 'edits an existing test that guards this screen'
          WHEN verdict = 'ALLOW' AND t.newFile THEN 'new regression test'
          WHEN r IS NULL THEN 'not on the path from the screen the user saw'
@@ -167,3 +171,21 @@ MATCH (b:Build)<-[:RAN]-(s:Session)-[:STEP]->(st:Step)-[:ON]->(sc)
 WHERE EXISTS { (st)-[:SHOWED]->(:Product) }
 WITH DISTINCT s, (b.deployedAt >= intro.deployedAt AND (fix IS NULL OR b.deployedAt < fix.deployedAt)) AS inWindow
 RETURN inWindow, count(s) AS sessions;
+
+// name: load_fixes
+// FIX COLLISION (13 Dec): every open fix and the files/functions it edits, in a throwaway graph.
+UNWIND $fixes AS x
+MERGE (f:Fix {issue: x.issue})
+WITH f, x
+UNWIND x.edits AS e
+MERGE (file:File {path: e.file})
+CREATE (f)-[:EDITS {fn: e.fn}]->(file);
+
+// name: fix_collisions
+// Two open fixes that edit the same file: whichever merges second changes code the first one was checked against.
+// Both go to a person (HOLD). sameFunctions: the functions both fixes change.
+MATCH (me:Fix {issue: $issue})-[a:EDITS]->(file:File)<-[b:EDITS]-(other:Fix)
+WHERE other.issue <> $issue
+RETURN other.issue AS issue, collect(DISTINCT file.path) AS files,
+       collect(DISTINCT CASE WHEN a.fn = b.fn AND a.fn <> '(file level)' AND a.fn <> '(new file)' THEN a.fn ELSE null END) AS sameFunctions
+ORDER BY issue;

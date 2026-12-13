@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
   Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Select,
   Spinner, Stack, ProgressBar, User, Tab, TabList, TabPanel, Tabs, Text, TextArea, Code, Link, xcss, EmptyState,
-  Tag, TagGroup, Frame, BarChart, LineChart,
+  Tag, TagGroup, Frame, BarChart, LineChart, Textfield, Label,
 } from "@forge/react";
 import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
@@ -155,6 +155,19 @@ function WhoTab() {
           </Box>
         );
       })}
+      {g?.onlyOne?.people?.length > 0 && (
+        <SectionMessage appearance="warning" title="Only one person knows this code">
+          <Stack space="space.075">
+            {g.onlyOne.people.map(p => (
+              <Inline key={p.accountId} space="space.100" alignBlock="center" shouldWrap>
+                <User accountId={p.accountId} />
+                <Text>{`is the only one who can review ${p.files.map(short).join(", ")}: ${p.reason}.`}</Text>
+              </Inline>
+            ))}
+            <Text size="small">If they are away, this fix waits. Name a backup on their Atlassian team before you need one.</Text>
+          </Stack>
+        </SectionMessage>
+      )}
       {unowned > 0 && <Text size="small" color="color.text.subtlest">{unowned} file(s) on the path have no owner in ShakeFix settings.</Text>}
       <Box xcss={card}>
         <Stack space="space.100">
@@ -197,7 +210,8 @@ function nextStep(state, stage) {
   if (v?.status === "running") return { tone: "discovery", icon: "refresh", title: "Finding everyone who saw the bug", body: `Searched ${fmt(v.searched)} of ${fmt(v.total)} sessions so far.` };
   if (stage === 2) return { tone: "discovery", icon: "people-group", title: "Find who else saw this bug", body: "The fix is allowed. Open Silent victims to follow the broken code to every session on the bad build." };
   if (stage === 3) return { tone: "danger", icon: "error", title: `Tell ${fmt(v.confirmed)} ${who} who never reported it`, body: "Create the notice task in Silent victims. ShakeFix drafts it for a person to review; it never sends anything." };
-  return { tone: "success", icon: "check-circle", title: "Everyone affected is covered", body: `Notice task ${v.noticeKey} is drafted for review.` };
+  if (v?.noticeKey && !v.readBack && v.readBackAsk) return { tone: "warning", icon: "warning", title: `Read back ${v.noticeKey} to close the loop`, body: `In Silent victims, a person types back how many were told${v.readBackAsk.needsValue ? ` and ${v.readBackAsk.label}` : ""}. A click is not enough.` };
+  return { tone: "success", icon: "check-circle", title: "Everyone affected is covered", body: v?.readBack ? `${fmt(v.readBack.count)} people told and read back on ${v.noticeKey}.` : `Notice task ${v.noticeKey} is drafted for review.` };
 }
 
 function Header({ state }) {
@@ -320,6 +334,16 @@ function GateTab({ patches, gate, route, onGated }) {
             <Stack space="space.100">
               {gate.files.map((f, i) => <RuleCard key={`g${i}`} f={f} route={route} />)}
             </Stack>
+            {gate.collisions?.length > 0 && (
+              <SectionMessage appearance="warning" title="Fix collision: another open fix edits the same code">
+                <Stack space="space.050">
+                  {gate.collisions.map(c => (
+                    <Text key={c.issue}><Link href={`/browse/${c.issue}`}>{c.issue}</Link>{` also edits ${c.files.map(short).join(", ")}${c.sameFunctions?.length ? ` (same function: ${c.sameFunctions.join(", ")})` : ""}.`}</Text>
+                  ))}
+                  <Text>Whichever merges second changes code the first was checked against. Merge one, then gate the other again. Both stay on HOLD until a person decides.</Text>
+                </Stack>
+              </SectionMessage>
+            )}
             {gate.verdict === "HOLD" && <SectionMessage appearance="warning" title="A person must approve this"><Text>HOLD is never treated as approved, by the app or by the Rovo agent.</Text></SectionMessage>}
             {gate.verdict === "BLOCK" && <SectionMessage appearance="error" title="Do not ship"><Text>Remove the BLOCK rows and check again.</Text></SectionMessage>}
             <TrustNote />
@@ -327,6 +351,42 @@ function GateTab({ patches, gate, route, onGated }) {
         </Card>
       )}
     </Stack>
+  );
+}
+
+// Read-back: the notice task closes only when a person types back the count and the right value. A click is not enough.
+function ReadBack({ v, onRefresh }) {
+  const [count, setCount] = useState("");
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  if (!v?.noticeKey) return null;
+  if (v.readBack) {
+    return (
+      <SectionMessage appearance="success" title={`Loop closed: read back on ${v.noticeKey}`}>
+        <Text>{`${fmt(v.readBack.count)} people told${v.readBack.value ? `; ${v.readBack.value}` : ""}. Matches what ShakeFix found.${v.readBack.status ? ` ${v.noticeKey} moved to ${v.readBack.status}.` : ""}`}</Text>
+      </SectionMessage>
+    );
+  }
+  const ask = v.readBackAsk;
+  if (!ask) return null;
+  const go = async () => {
+    setBusy(true); setRes(null);
+    try { const r = await invoke("readBack", { count, value }); setRes(r); if (r.ok) await onRefresh(); } catch (e) { setRes({ ok: false, message: e.message }); } finally { setBusy(false); }
+  };
+  return (
+    <Box xcss={card}>
+      <Stack space="space.100">
+        <Kicker>READ-BACK · CLOSE THE LOOP</Kicker>
+        <Text>{`Before ${v.noticeKey} closes, a person reads the facts back, the way a lab reads back a critical result: how many people were told${ask.needsValue ? ` and ${ask.label}` : ""}. A click is not enough.`}</Text>
+        <Inline space="space.150" alignBlock="end" shouldWrap>
+          <Stack space="space.050"><Label labelFor="rb-count">People told</Label><Textfield id="rb-count" value={count} onChange={e => setCount(e.target.value)} placeholder="e.g. 1,234" /></Stack>
+          {ask.needsValue && <Stack space="space.050"><Label labelFor="rb-value">{ask.label[0].toUpperCase() + ask.label.slice(1)}</Label><Textfield id="rb-value" value={value} onChange={e => setValue(e.target.value)} placeholder="as written in the report" /></Stack>}
+          <Button appearance="primary" onClick={go} isDisabled={busy || !count.trim() || (ask.needsValue && !value.trim())}>{busy ? "Checking…" : `Read back and close ${v.noticeKey}`}</Button>
+        </Inline>
+        {res && !res.ok && <SectionMessage appearance="error" title="Read-back does not match"><Text>{res.message}</Text></SectionMessage>}
+      </Stack>
+    </Box>
   );
 }
 
@@ -463,6 +523,7 @@ function VictimsTab({ state, onRefresh }) {
         <Button onClick={() => hunt(true)} isDisabled={busy}>Search again</Button>
       </ButtonGroup>
       <Problem error={error} />
+      <ReadBack v={v} onRefresh={onRefresh} />
       <WinBack total={v.confirmed} />
     </Stack>
   );

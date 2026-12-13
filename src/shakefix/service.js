@@ -2,6 +2,7 @@
 // Forge handlers (src/index.js), the Rovo/MCP actions and the offline proof (scripts/proof.mjs) all call
 // exactly this code. Every decision is a Cypher statement run by Relate (data/queries.js); AI never decides.
 import { createCore } from "./core.js";
+import { isTestFile } from "./gate.js";
 import { loadCodeGraph } from "./load.js";
 import { Graph, initMs } from "./graph.js";
 import QUERIES from "../data/queries.js";
@@ -15,6 +16,29 @@ const core = packCores.shop;
 const Q = core.Q;
 
 export const demo = DEMO;
+export { isTestFile };
+
+// Fix collision: which other open fixes edit the same files (and functions) as this one. Cypher decides.
+// fixes: [{ issue, edits: [{ file, fn }] }] including this issue's own fix.
+export function fixCollisions(issue, fixes) {
+  const g = new Graph();
+  try {
+    g.run(Q.load_fixes, { fixes: fixes.filter(f => f.edits.length) });
+    return g.run(Q.fix_collisions, { issue }).map(r => ({ issue: r.issue, files: r.files, sameFunctions: (r.sameFunctions ?? []).filter(Boolean) }));
+  } finally {
+    g.close();
+  }
+}
+
+// Read-back: the count and the one value a person must type back before a notice task closes.
+// The value is the right one from the report itself ("My doctor prescribed 2.5 mg", "it should be $349.95").
+export function readBackFacts(v) {
+  if (v.own) return { count: v.confirmed, value: null, label: null };
+  const said = String(v.shake?.said ?? "");
+  const rx = bugOf(v.shake).rule === "roundDose";
+  const m = rx ? said.match(/\d+(?:\.\d+)?\s?mg/g) : said.match(/\$\d[\d,]*(?:\.\d+)?/g);
+  return { count: v.confirmed, value: m ? m[m.length - 1] : null, label: rx ? "the prescribed dose" : "the right price" };
+}
 
 // Two demo bugs on two screens. A shake names its bug in payload.demoBug; shakes without one are the cart bug.
 export const bugs = () => Object.values(DEMO.bugs).map(({ id, title, payload, introducedIn, fixedIn, truthCount }) => ({ id, title, route: payload.route, said: payload.said, introducedIn, fixedIn, truthCount }));
