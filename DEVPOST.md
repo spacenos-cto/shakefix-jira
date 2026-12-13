@@ -33,11 +33,13 @@ Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and
 
 Two real open-source apps, three bugs, 18 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (23 checks, no login).
 
+**Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, bugs, patches and code graphs are real; the user sessions are simulated from each app's own load model, and Margaret is illustrative. Connect your own app (settings → Connect your repo) to run it on real sessions.
+
 ## Inspiration
 
-Margaret, 78, opened her cart and saw the telescope line at $350.95. The product page said $349.95. She shook her phone and typed one line. She was one of 1,451 shoppers who saw a wrong cart line that day. The other 1,450 said nothing.
+Margaret, 78, opened her patient portal. Her blood thinner, warfarin, showed 3 mg; her doctor had prescribed 2.5 mg. She shook her phone and typed one line. 554 other patients saw a wrong dose on that screen and said nothing. The same happens in shops: one shopper reports a wrong cart price, 1,450 others just leave.
 
-Two things go wrong next on every team. An AI coding agent "fixes" the bug and, asked to make prices right everywhere, edits the shared price formatter: the test passes and three other screens break. And nobody tells the 1,450, because nobody knows who they are.
+Two things go wrong next on every team. An AI coding agent "fixes" the bug and, asked to make prices right everywhere, edits the shared price formatter: the test passes and three other screens break. And nobody tells the 554, because nobody knows who they are.
 
 ## What it does
 
@@ -50,17 +52,17 @@ ShakeFix for Jira turns one shaken bug report into three answers. Graph queries 
 4. **Every session accounted for.** An impact window (first bad build → fix) and a "ruled out, and why" table cover all 4,000 sessions: 1,450 victims, 123 where the fix's replay shows the right price, 1 reporter, 1,257 on a build without the bug, 1,169 who never drew the cart line. That is the "0 false alarms" made visible.
 5. **Who to call, with Teamwork Graph context.** Each file in scope and each other screen gets its owner (from ShakeFix settings). Teamwork Graph then adds what a code owner list can't: the owner's **team**, **backups** from that team, **how much open work they carry right now**, and the bug's **linked work and fix pull requests**. All read as the signed-in user, with curated queries.
 6. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
-6. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
+7. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
 
 **For leads and the whole team (new since the first build):**
 
-7. **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
-8. **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").
-9. **Do this next.** Every page leads with the one action that matters, picked from live data ("KAN-6: Tell 290 customers").
-10. **ShakeFix Triage** (project page): every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), charts and a release pipeline that names the bottleneck.
-11. **ShakeFix Autopilot** (global page): policies, SLA deadlines for telling the people affected, guardrails no setting can turn off, and an audit log of every action.
-12. **Win them back.** Users who left or uninstalled after the bug, so a person can invite them back once it's fixed.
-13. **Dashboard gadget and weekly report**, filed as a Jira issue.
+8. **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
+9. **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").
+10. **Do this next.** Every page leads with the one action that matters, picked from live data ("KAN-6: Tell 290 customers").
+11. **ShakeFix Triage** (project page): every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), charts and a release pipeline that names the bottleneck.
+12. **ShakeFix Autopilot** (global page): policies, SLA deadlines for telling the people affected, guardrails no setting can turn off, and an audit log of every action.
+13. **Win them back.** Users who left or uninstalled after the bug, so a person can invite them back once it's fixed.
+14. **Dashboard gadget and weekly report**, filed as a Jira issue.
 
 Two demo apps, both real open source: the OpenTelemetry Astronomy Shop (1,450 shoppers saw a wrong price) and the Foo Medical patient portal (554 patients saw a wrong warfarin dose; one reported it).
 
@@ -129,7 +131,7 @@ A code owner list answers "whose file is this?". Teamwork Graph answers the ques
 
 ## How it meets the technology requirement
 
-It is a Forge app (manifest with 9 module types and a UI Kit Frame (the blast radius map): issue panel, project page, dashboard gadget, admin page, action, rovo:agent, rovo:mcp, web trigger, function) that integrates with **Jira** (issue panel, triage project page, dashboard gadget, issue properties, comments, issue creation and links) and **Rovo** (agent, actions, `rovo:mcp`). ShakeFix existed before as a GitLab hackathon entry and a Relate graph-database entry. It was **rebuilt on Forge after 27 Oct 2026**: the Jira product, the Rovo agent, the MCP server, the chunked victim hunt and the web trigger are all new.
+It is a Forge app (manifest with 11 module types: Jira issue panel, project page, global page, dashboard gadget and admin page, action, rovo:agent, rovo:mcp, web trigger, scheduled trigger and function; plus two UI Kit Frames for the blast radius map and the risk radar) that integrates with **Jira** (issue panel, triage project page, dashboard gadget, issue properties, comments, issue creation and links) and **Rovo** (agent, actions, `rovo:mcp`). ShakeFix existed before as a GitLab hackathon entry and a Relate graph-database entry. It was **rebuilt on Forge after 27 Oct 2026**: the Jira product, the Rovo agent, the MCP server, the chunked victim hunt and the web trigger are all new.
 
 ## Testing instructions for judges
 
