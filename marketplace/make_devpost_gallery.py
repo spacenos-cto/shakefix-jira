@@ -53,7 +53,7 @@ def stat(d, x, y, big, small, colour=L.INK):
 # 1 · the problem and the promise
 im = L.background(W, H); d = ImageDraw.Draw(im)
 y = header(d, im, 1, "THE PROBLEM", "554 patients saw a wrong dose. 1 reported it.", mark="554",
-           sub="And the AI-written fix passed its test while quietly changing 3 other screens.")
+           sub="Our rebuild of a friend's real bug (simulated sessions). The AI fix passed its test and changed 3 other screens.")
 duo(im, y, L.shot("01"), L.shot("05"), 940, 600)
 footer(d, "ShakeFix for Jira: gate every AI fix to the broken screen, and find everyone who silently hit the bug")
 im.save(OUT / "1-problem.png", optimize=True)
