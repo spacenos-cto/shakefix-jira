@@ -1,4 +1,4 @@
-**▶ Watch the story (4 min):** https://youtu.be/bAVPEMIgP_Y · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
+**▶ Watch the story (4:47):** https://youtu.be/Iac9-MUVwk0 · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
 
 ## Judges: start here (2 minutes)
 
