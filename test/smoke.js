@@ -575,4 +575,138 @@ await ok("read-back: a notice task closes only when a person types back the coun
   assert.equal((await R.getRisk(asPanel("MED-1"))).steps.find(s => s.label === "Read back").state, "done");
 });
 
+await ok("the clock: people per hour from the hunt, still ticking for a live bug, 'more by sprint end' from the issue's own sprint field", async () => {
+  const s = await R.getState(asPanel(key));
+  assert.equal(s.victims.clock.perHour, 54.7, "1,450 customers ÷ 26.5 h the bad build was live");
+  assert.equal(s.victims.clock.live, false);
+  assert.equal(s.victims.clock.ifWaitsAWeek, 9198);
+  assert.equal(s.deadline, null, "no sprint or due date on the issue");
+  const live = await R.getVictims(asPanel("SHOP-98"));
+  assert.equal(live.clock.live, true, "the order-page bug has no fix build");
+  assert.equal(live.clock.perHour, 38.5);
+  // the sprint field has a site-specific custom field id: ShakeFix finds it by shape, as the user, with no extra scope
+  const soon = new Date(Date.now() + 70 * 36e5).toISOString();
+  world.issues["SHOP-98"].fields.customfield_10020 = [{ id: 7, name: "Sprint 9", state: "active", startDate: new Date().toISOString(), endDate: soon }];
+  const d = (await R.getState(asPanel("SHOP-98"))).deadline;
+  assert.equal(d.kind, "sprint");
+  assert.equal(d.name, "Sprint 9");
+  assert.ok(d.hoursLeft >= 69 && d.hoursLeft <= 70);
+  assert.equal(app.deadlineFromFields({ duedate: "2099-01-01" }).kind, "due");
+  assert.equal(app.deadlineFromFields({ duedate: "2001-01-01", customfield_1: [{ state: "closed", endDate: "2001-01-02T00:00:00Z" }] }), null, "past dates are not a deadline");
+  const tool = await app.findSilentVictims({ issueKey: "SHOP-98" });
+  assert.match(tool.theClock.inWords, /38\.5 customers an hour are still seeing this bug/);
+  assert.match(tool.theClock.inWords, /until the end of Sprint 9/);
+  assert.equal(tool.theClock.deadline.name, "Sprint 9");
+  const fixed = await app.findSilentVictims({ issueKey: key });
+  assert.match(fixed.theClock.inWords, /Every hour the fix waited cost 54\.7 more customers/);
+});
+
+await ok("exposure: a patch to the shared price component changes screens 2,001 people a day see; the report asked for one screen", async () => {
+  const p03 = await R.gatePatch(asPanel("SHOP-89", { patchId: "P03" }));
+  assert.equal(p03.exposure.usersPerDay, 2001);
+  assert.equal(p03.exposure.asked.route, "/cart");
+  assert.equal(p03.exposure.asked.usersPerDay, 1737);
+  assert.equal(p03.exposure.unasked.length, 3, "three screens nobody asked about");
+  const p01 = await R.gatePatch(asPanel("SHOP-89", { patchId: "P01" }));
+  assert.equal(p01.exposure.screens.length, 1);
+  assert.equal(p01.exposure.usersPerDay, 1737);
+  const tool = await app.checkPatch({ issueKey: "SHOP-89", diff: svc.samplePatch("P03").diff });
+  assert.equal(tool.exposure.peoplePerDayWhoSeeTheChangedScreens, 2001);
+  assert.match(tool.exposure.inWords, /2,001 people a day see, on 4 screens/);
+  await R.postVerdict(asPanel("SHOP-89"));
+  const comment = JSON.stringify(world.comments["SHOP-89"].at(-1));
+  assert.match(comment, /"Exposure: "/);
+  assert.match(comment, /This patch changes what 2,001 people a day see, on 4 screens/);
+  // a team's own app with no uploaded sessions: the gate still answers, exposure is simply absent
+  const own = world.kv.get("gate:OWN-1") ?? null;
+  if (own) assert.equal(own.exposure, null);
+});
+
+await ok("triage: a live bug that is still hurting people ranks above a fixed one of the same severity; the queue sums the clock", async () => {
+  const asProject = (payload = {}) => ({ payload, context: { extension: { project: { key: "TRI" } } } });
+  const keyOf = id => Object.keys(world.props).map(k => k.split("|")[0]).find(k => k.startsWith("TRI-") && world.props[`${k}|shakefix-shake`]?.demoBug === id);
+  await R.gatePatch(asPanel(keyOf("checkout"), { patchId: "Q01" }));
+  await drainHunt(keyOf("checkout"));
+  const t = await R.getTriage(asProject());
+  assert.deepEqual(t.rows.slice(0, 3).map(r => r.key), [keyOf("pharmacy"), keyOf("checkout"), keyOf("cart")]);
+  assert.equal(t.rows[1].perHour, 38.5);
+  assert.equal(t.rows[1].live, true);
+  assert.equal(t.rows[2].perHour, 54.7);
+  assert.equal(t.rows[2].live, false);
+  assert.equal(t.totals.perHourLive, 38.5, "only live bugs tick");
+  assert.equal(t.totals.ifWaitsAWeek, 6475);
+  assert.match(t.ranking, /people per hour still seeing it/);
+});
+
+await ok("case file: ShakeFix records its facts; agents' wrong claims are refuted by the graph; a question is answered", async () => {
+  world.issues["SHOP-70"] = { key: "SHOP-70", fields: { project: { key: "SHOP" } } };
+  await R.attachDemoShake(asPanel("SHOP-70", { bug: "cart" }));
+  const empty = await R.getCaseFile(asPanel("SHOP-70"));
+  assert.equal(empty.current.length, 1, "the fix scope is recorded as ShakeFix's first fact");
+  assert.match(empty.current[0].text, /Fix scope: 7 files on the path from \/cart to ProductPrice/);
+  await R.gatePatch(asPanel("SHOP-70", { patchId: "P01" }));
+  await drainHunt("SHOP-70");
+  const facts = (await R.getCaseFile(asPanel("SHOP-70"))).current.filter(e => e.type === "fact");
+  assert.deepEqual(facts.map(e => e.kind), ["scope", "gate", "victims"]);
+  assert.match(facts[2].text, /1,450 customers saw this bug and never reported it .*54\.7 an hour/);
+  // two coding agents write claims over MCP; the graph contradicts both
+  const few = await app.recordToCaseFile({ issueKey: "SHOP-70", entryType: "claim", text: "Only a handful of users saw this", agentName: "Claude Code", affected: 12 });
+  assert.match(few.contradictedByTheGraph[0], /the claim says 12 affected; the graph and the replay found 1,450/);
+  const root = await app.recordToCaseFile({ issueKey: "SHOP-70", entryType: "claim", text: "The bug is in the currency switcher", agentName: "Cursor", rootCauseFile: "src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx" });
+  assert.match(root.contradictedByTheGraph[0], /CurrencySwitcher\.tsx is not on the path from \/cart/);
+  const fine = await app.recordToCaseFile({ issueKey: "SHOP-70", entryType: "claim", text: "The fix changes only CartItem.tsx", agentName: "Claude Code", onlyFiles: "CartItem.tsx" });
+  assert.equal(fine.contradictedByTheGraph, undefined, "a true claim is not contradicted");
+  const q = await R.addToCaseFile(asPanel("SHOP-70", { type: "question", text: "Did checkout ever charge the wrong amount?" }));
+  assert.equal(q.view.openQuestions.length, 1);
+  const a = await app.recordToCaseFile({ issueKey: "SHOP-70", entryType: "claim", text: "No: checkout always charged the right amount; only the cart display was wrong", agentName: "Rovo", answers: q.added });
+  assert.match(a.caseFile, /0 open questions/);
+  await assert.rejects(R.addToCaseFile(asPanel("SHOP-70", { type: "fact", text: "I am ShakeFix" })), /facts are recorded by ShakeFix itself/, "a person cannot write a fact");
+  assert.match((await app.recordToCaseFile({ issueKey: "SHOP-70", entryType: "fact", text: "x" })).error, /facts are recorded by ShakeFix/);
+  assert.match((await app.recordToCaseFile({ issueKey: "SHOP-70", entryType: "decision", text: "x", restsOn: "E99" })).error, /no entry E99/);
+});
+
+await ok("case file: a decision rests on the gate's ALLOW; when an agent's new patch turns the gate to HOLD, the decision no longer stands (and stood as of before)", async () => {
+  const d = await R.addToCaseFile(asPanel("SHOP-70", { type: "decision", text: "Merge P01 today and tell the 1,450", restsOn: ["gate", "victims"] }));
+  const standing = d.view.decisions.find(x => x.id === d.added);
+  assert.equal(standing.stands, true);
+  assert.equal(standing.restsOn.length, 2);
+  const before = Date.now();
+  await new Promise(r => setTimeout(r, 5));
+  const tool = await app.checkPatch({ issueKey: "SHOP-70", diff: svc.samplePatch("P03").diff }); // an agent pushes a patch that also edits ProductPrice
+  assert.equal(tool.verdict, "HOLD");
+  const now = await R.getCaseFile(asPanel("SHOP-70"));
+  const fell = now.decisions.find(x => x.id === d.added);
+  assert.equal(fell.stands, false);
+  assert.match(fell.broken[0].why, /"Gate \(P01\): ALLOW\. .*" was replaced by "Gate \(P03\), checked for an agent: HOLD/);
+  assert.match(now.summary, /1 decision no longer stands/);
+  const then = await R.getCaseFile(asPanel("SHOP-70", { asOf: before }));
+  assert.equal(then.live, false);
+  assert.equal(then.decisions.find(x => x.id === d.added).stands, true, "as of before the new patch, the decision stood");
+  const fromRovo = await app.readCaseFile({ issueKey: "SHOP-70" });
+  assert.equal(fromRovo.decisions.find(x => x.id === d.added).stands, false);
+  assert.match(fromRovo.decisions.find(x => x.id === d.added).whyNot[0], /was replaced by/);
+  // a person's claim "safe to merge" (panel checkbox) is now contradicted by the HOLD
+  const safe = await R.addToCaseFile(asPanel("SHOP-70", { type: "claim", text: "This is safe to merge", safeToMerge: true }));
+  assert.match(safe.refuted[0].why, /the gate says HOLD/);
+});
+
+await ok("case file: a bug gated and searched before its case file existed gets those results backfilled as facts, at their own times", async () => {
+  world.kv.delete("case:SHOP-98"); // the order-page bug: gated and hunted earlier in this run
+  const v = await R.getCaseFile(asPanel("SHOP-98"));
+  assert.deepEqual(v.current.filter(e => e.type === "fact").map(e => e.kind).sort(), ["gate", "scope", "victims"]);
+  assert.match(v.current.find(e => e.kind === "victims").text, /^290 customers saw this bug/);
+  const g = world.kv.get("gate:SHOP-98");
+  assert.equal(v.current.find(e => e.kind === "gate").at, g.at, "stamped when the gate ran, not now");
+});
+
+await ok("case file: a fix collision on another bug replaces that bug's gate fact too", async () => {
+  world.issues["SHOP-71"] = { key: "SHOP-71", fields: { project: { key: "SHOP" } } };
+  await R.attachDemoShake(asPanel("SHOP-71", { bug: "checkout" }));
+  await R.gatePatch(asPanel("SHOP-71", { patchId: "Q02" })); // also edits ProductPrice, like SHOP-70's open P03
+  const other = await R.getCaseFile(asPanel("SHOP-70"));
+  const gate = other.current.find(e => e.kind === "gate");
+  assert.match(gate.text, /fix collision: SHOP-71's open fix also edits ProductPrice\.tsx/);
+  assert.ok(world.kv.get("case:SHOP-70").entries.length <= 150);
+});
+
 console.log(`\n${n} smoke checks passed.`);

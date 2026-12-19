@@ -1,7 +1,7 @@
 // Triage queue + dashboard numbers for every bug that carries a shake.
-// The ranking is a fixed, readable rule (below), not an AI: severity first, then people not yet told,
-// then fixes waiting on a person. Every number comes from the same stored gate and victim results the
-// issue panel shows.
+// The ranking is a fixed, readable rule (below), not an AI: severity first, then how fast the bug is still hurting
+// people (the clock: people per hour while its bad build is live), then people not yet told, then fixes waiting on
+// a person. Every number comes from the same stored gate and victim results the issue panel shows.
 import * as svc from "./shakefix/service.js";
 
 // Severity rules, as data. First match wins. Demo bugs match by their replay rule; a team's own bug
@@ -61,7 +61,7 @@ export async function triage(issues, load) {
   const shaken = issues.filter(i => i.properties?.["shakefix-shake"]);
   const rows = await Promise.all(shaken.map(async i => {
     const shake = i.properties["shakefix-shake"];
-    const { gate, victims: v } = await load(i.key);
+    const { gate, victims: v, clock = null } = await load(i.key);
     const rx = !shake.codeMap && svc.bugOf(shake).pack === "pharmacy";
     const audience = rx ? "patients" : "customers";
     const sev = severityOf(shake);
@@ -73,6 +73,9 @@ export async function triage(issues, load) {
       said: shake.said ?? "", route: shake.route ?? "", app: shake.codeMap ? (shake.repo || "your app") : (svc.bugOf(shake).pack === "pharmacy" ? "Patient portal (Foo Medical)" : "Shop (Astronomy Shop)"),
       severity: sev.level, severityWhy: sev.why, verdict: gate?.verdict ?? null, patchId: gate?.patchId ?? null,
       victims: confirmed, victimStatus: v?.status ?? "none", untold, audience, noticeKey: v?.noticeKey ?? null,
+      // the clock: people per hour while the bad build was live; still ticking while the bug is live
+      perHour: clock?.perHour ?? null, live: clock?.live ?? null, ifWaitsAWeek: clock?.ifWaitsAWeek ?? null,
+      stillHurting: clock?.live ? clock.perHour : 0,
       next: nextStep(gate, v, audience), created: i.fields?.created ?? "",
       foundAt: v?.status === "done" ? v.finishedAt ?? null : null, noticeAt: v?.noticeAt ?? null, gateBy: gate?.by ?? null,
     };
@@ -81,6 +84,7 @@ export async function triage(issues, load) {
   rows.sort((a, b) =>
     (a.done - b.done) ||
     (WEIGHT[b.severity] - WEIGHT[a.severity]) ||
+    (b.stillHurting - a.stillHurting) ||
     (b.untold - a.untold) ||
     ((b.verdict === "HOLD") - (a.verdict === "HOLD")) ||
     String(a.created).localeCompare(String(b.created)));
@@ -94,11 +98,14 @@ export async function triage(issues, load) {
       waiting: open.filter(r => r.verdict === "HOLD").length,
       blocked: open.filter(r => r.verdict === "BLOCK").length,
       critical: open.filter(r => r.severity === "critical").length,
+      // the clock across the queue: people per hour still being hurt by live bugs, and the week's cost if nothing ships
+      perHourLive: Math.round(open.reduce((s, r) => s + (r.stillHurting ?? 0), 0) * 10) / 10,
+      ifWaitsAWeek: open.reduce((s, r) => s + (r.live ? r.ifWaitsAWeek ?? 0 : 0), 0),
     },
     pipeline: pipelineOf(open),
     bySeverity: ["critical", "high", "medium"].map(level => ({ level, bugs: open.filter(r => r.severity === level).length })).filter(x => x.bugs),
     people: open.filter(r => r.victims != null).map(r => [{ bug: r.key, kind: "told", people: r.victims - r.untold }, { bug: r.key, kind: "not yet told", people: r.untold }]).flat(),
     rules: SEVERITY_RULES.map(r => ({ level: r.level, why: r.why, chip: r.chip })),
-    ranking: "Severity, then people not yet told, then fixes waiting on a person, then oldest first.",
+    ranking: "Severity, then people per hour still seeing it (live bugs first), then people not yet told, then fixes waiting on a person, then oldest first.",
   };
 }

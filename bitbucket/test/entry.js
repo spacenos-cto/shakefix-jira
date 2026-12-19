@@ -6,7 +6,9 @@ const ev = { workspace: { uuid: "{ws}" }, repository: { uuid: "{repo}" }, pullre
 const patch = id => DEMO.patches.find(p => p.id === id).diff;
 let n = 0; const ok = async (name, fn) => { await fn(); console.log(`PASS ${++n}. ${name}`); };
 world.shake = DEMO.payload;
-for (const p of DEMO.patches) await ok(`${p.id} → ${p.expect} (merge ${p.expect === "ALLOW" ? "passes" : "fails"})`, async () => {
+// The shake on this PR is the cart bug, so only its 12 labelled patches apply (bug 2 and the patient portal have their own).
+const cartPatches = DEMO.patches.filter(p => DEMO.bugs.cart.patchIds.includes(p.id));
+for (const p of cartPatches) await ok(`${p.id} → ${p.expect} (merge ${p.expect === "ALLOW" ? "passes" : "fails"})`, async () => {
   world.diff = p.diff; const r = await run(ev);
   assert.equal(r.success, p.expect === "ALLOW", r.message);
   assert.ok(r.message.startsWith(`ShakeFix ${p.expect}`), r.message);

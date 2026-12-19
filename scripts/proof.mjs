@@ -116,6 +116,31 @@ const ro3 = vic3.ruledOut, acc3 = vic3.confirmed + Object.values(ro3).reduce((a,
 check("Bug 3: every patient session accounted for", acc3 === RX_SESSIONS.length, `${vic3.confirmed} + ${ro3.replayShowedRightPrice} + ${ro3.reportedItThemselves} + ${ro3.drewItOnABuildWithoutTheBug} + ${ro3.neverDrewIt} = ${acc3}`);
 const doses = {}; for (const v of vic3.victims) doses[`${v.productName}: ${v.right} shown as ${v.shown}`] = (doses[`${v.productName}: ${v.right} shown as ${v.shown}`] ?? 0) + 1;
 
+// 7. The clock: people per hour while the bad build was live, a hold-out test of the projection, and exposure.
+// Independent arithmetic here (no clock.js): victims ÷ window hours, and distinct users per day on a screen.
+const ck = svc.bugClock(payload, vic.victims, SESSIONS);
+const wh = svc.windowHours(payload, SESSIONS);
+const plainRate = Math.round((vic.confirmed / (wh.toH - wh.fromH)) * 10) / 10;
+check("Clock: cart bug = victims ÷ hours the bad build was live", ck.perHour === plainRate && ck.live === false, `${ck.perHour} customers an hour for ${ck.hours} h (${vic.confirmed} people)`);
+const ck3 = svc.bugClock(pay3, vic3.victims, RX_SESSIONS);
+check("Clock: patient portal bug = victims ÷ hours", ck3.perHour === Math.round((vic3.confirmed / (wh.toH - wh.fromH)) * 10) / 10, `${ck3.perHour} patients an hour for ${ck3.hours} h`);
+const ck2 = svc.bugClock(pay2, vic2.victims, SESSIONS);
+check("Clock: the live bug (order page) is still ticking, measured to the end of the data", ck2.live === true && ck2.people === vic2.confirmed, `${ck2.perHour} an hour, ${ck2.hours} h so far; a week's wait = +${ck2.ifWaits(168)}`);
+// Hold-out: project from the first half (and the first quarter) of the window; compare with the full count. Published as is.
+const seenH = v => v.victims.map(x => x.firstSeen / 3600);
+const hold = [["cart", seenH(vic), wh], ["order page", seenH(vic2), svc.windowHours(pay2, SESSIONS)], ["patient portal", seenH(vic3), svc.windowHours(pay3, RX_SESSIONS)]]
+  .flatMap(([name, h, w]) => [0.25, 0.5].map(f => ({ name, fraction: f, ...svc.holdOut(h, { fromH: w.fromH, endH: w.toH ?? w.nowH }, f) })));
+const worst = Math.max(...hold.map(x => Math.abs(x.errorPct)));
+check("Clock hold-out: projections from a quarter and a half of each window, error published", hold.every(x => Number.isFinite(x.errorPct)), `worst ${worst}% (simulated load is flat; see MISSES.md)`);
+// Exposure: distinct users a day on /cart, counted here without clock.js, must equal the engine's number.
+const span = (Math.max(...SESSIONS.map(s => s.endH)) - Math.min(...SESSIONS.map(s => s.startH))) / 24;
+const cartUsers = new Set(SESSIONS.filter(s => s.steps.some(st => st.route === "/cart")).map(s => s.user)).size;
+const exP01 = svc.patchExposure(payload, svc.checkPatch(payload, svc.samplePatch("P01").diff).files, SESSIONS);
+const exP03 = svc.patchExposure(payload, svc.checkPatch(payload, svc.samplePatch("P03").diff).files, SESSIONS);
+check("Exposure: P01 (cart only) = distinct users a day on /cart, counted independently", exP01.usersPerDay === Math.round(cartUsers / span) && exP01.screens.length === 1, `${exP01.usersPerDay} a day`);
+check("Exposure: P03 (shared price component) reaches more people on more screens than the report asked for", exP03.usersPerDay > exP01.usersPerDay && exP03.screens.length > 1 && exP03.unasked.length === exP03.screens.length - 1,
+  `${exP03.usersPerDay} a day on ${exP03.screens.length} screens vs ${exP01.usersPerDay} on 1`);
+
 const B = D.baselines;
 const ms = Date.now() - t0;
 const cpu = os.cpus()[0]?.model ?? "unknown CPU";
@@ -231,6 +256,26 @@ Wrong doses shown (first one per patient):
 ${Object.entries(doses).sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k}: ${n}`).join("\n")}
 
 Sample notice: "${svc.noticeText(vic3.victims[0], pay3)}"
+
+## 7. The clock: the cost of waiting, in people
+
+People per hour = victims the hunt found ÷ hours the bad build was live. A projection is that rate × hours, nothing more.
+
+| Bug | People | Hours live | Per hour | Last 24 h | A day's wait | A week's wait |
+|---|---|---|---|---|---|---|
+| Cart (fixed in b3) | ${vic.confirmed} | ${ck.hours} | **${ck.perHour}** | ${ck.recent.perHour}/h (${ck.trend}) | +${ck.ifWaits(24)} | +${ck.ifWaits(168)} |
+| Order page (still live) | ${vic2.confirmed} | ${ck2.hours} so far | **${ck2.perHour}** | ${ck2.recent.perHour}/h (${ck2.trend}) | +${ck2.ifWaits(24)} | +${ck2.ifWaits(168)} |
+| Patient portal (fixed in b3) | ${vic3.confirmed} | ${ck3.hours} | **${ck3.perHour}** | ${ck3.recent.perHour}/h (${ck3.trend}) | +${ck3.ifWaits(24)} | +${ck3.ifWaits(168)} |
+
+Hold-out test of the projection: pretend only the first quarter (or half) of the window has happened, project the rest at that rate, compare with the full count.
+
+| Bug | Window seen | Victims by then | Projected | Actual | Error |
+|---|---|---|---|---|---|
+${hold.map(x => `| ${x.name} | first ${Math.round(x.fraction * 100)}% (${x.cutHours} h) | ${x.seenByCut} | ${x.projected} | ${x.actual} | ${x.errorPct > 0 ? "+" : ""}${x.errorPct}% |`).join("\n")}
+
+The simulated load is flat, so these errors are small; real traffic has peaks and quiet nights, and the same arithmetic will be further off there (MISSES.md).
+
+Exposure (who sees what a patch changes, distinct users a day over ${exP01.days} days of sessions): P01, the fix on the cart line only, changes a screen ${exP01.usersPerDay} people a day see. P03, which also edits the shared price component, changes ${exP03.screens.length} screens that ${exP03.usersPerDay} people a day see (${exP03.screens.map(s => `${s.route} ${s.usersPerDay}`).join(", ")}). The report came from one of them.
 `;
 
 fs.mkdirSync(path.join(root, "results"), { recursive: true });

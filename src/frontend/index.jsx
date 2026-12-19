@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
   Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Select,
   Spinner, Stack, ProgressBar, User, Tab, TabList, TabPanel, Tabs, Text, TextArea, Code, Link, xcss, EmptyState,
-  Tag, TagGroup, Frame, BarChart, LineChart, Textfield, Label,
+  Tag, TagGroup, Frame, BarChart, LineChart, Textfield, Label, Checkbox,
 } from "@forge/react";
 import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
@@ -220,9 +220,22 @@ function nextStep(state, stage) {
   return { tone: "success", icon: "check-circle", title: "Everyone affected is covered", body: v?.readBack ? `${fmt(v.readBack.count)} people told and read back on ${v.noticeKey}.` : `Notice task ${v.noticeKey} is drafted for review.` };
 }
 
+// The clock: people per hour while the bad build was (or is) live, and what waiting costs. Counted, not estimated.
+function clockLine(state) {
+  const c = state.victims?.clock, d = state.deadline;
+  if (!c) return null;
+  const who = state.bug?.id === "pharmacy" ? "patients" : "customers";
+  if (c.live) {
+    const until = d ? ` · until ${d.kind === "sprint" ? `${d.name} ends` : "the due date"} (${d.at.slice(0, 10)}): +${fmt(Math.round(c.perHour * d.hoursLeft))}` : "";
+    return { value: `${fmt(c.perHour)}/hour`, sub: `${who} still seeing it · a week's wait = +${fmt(c.ifWaitsAWeek)}${until}`, look: "alarm", title: `${fmt(c.perHour)} ${who} an hour are still seeing this bug`, body: `${fmt(c.people)} in ${fmt(c.hours)} h so far (${c.trend}). If the fix waits a day, ${fmt(c.ifWaitsADay)} more see it; a week, ${fmt(c.ifWaitsAWeek)} more${d ? `; by ${d.kind === "sprint" ? `the end of ${d.name}` : "the due date"}, ${fmt(Math.round(c.perHour * d.hoursLeft))} more` : ""}. Counted from the victims found and the hours the bad build has been live.` };
+  }
+  return { value: `${fmt(c.perHour)}/hour`, sub: `${who} while the bad build was live (${fmt(c.hours)} h)`, look: "warn", title: `Every hour this fix waited cost ${fmt(c.perHour)} ${who}`, body: `${fmt(c.people)} ${who} in ${fmt(c.hours)} hours, ${c.trend}. A week's delay would have been ${fmt(c.ifWaitsAWeek)} more. Counted from the victims found and the hours the bad build was live.` };
+}
+
 function Header({ state }) {
   const s = state.shake, g = state.gate, v = state.victims;
   const victims = v?.status === "done" ? fmt(v.confirmed) : v?.status === "running" ? `${fmt(v.foundSoFar)}…` : "–";
+  const ck = clockLine(state);
   const stage = !g ? 1 : v?.status !== "done" ? 2 : !v.noticeKey ? 3 : 4;
   const gateState = !g ? "current" : g.verdict === "ALLOW" ? "done" : "warn";
   const steps = [
@@ -261,12 +274,145 @@ function Header({ state }) {
         <Tile label="Files a fix may touch" value={state.scope.scope.length} icon="file" sub={`on the path from ${s.route}`} />
         <Tile label="Gate" value={g ? g.verdict : "–"} icon={g ? undefined : "search"} look={!g ? "neutral" : g.verdict === "ALLOW" ? "good" : g.verdict === "HOLD" ? "warn" : "alarm"} sub={g ? VERDICT_WORDS[g.verdict] : "no fix checked yet"} />
         <Tile label="Silent victims" value={victims} icon="people-group" look={v?.status === "done" && v.confirmed > 0 && !v.noticeKey ? "alarm" : "neutral"} sub={v?.status === "done" ? "saw it, never reported it" : "found after the gate"} />
+        <Tile label="The clock" value={ck ? ck.value : "–"} icon="stopwatch" look={ck ? ck.look : "neutral"} sub={ck ? ck.sub : "people per hour, once the victims are found"} />
         <Tile label={state.bug?.id === "pharmacy" ? "Patients told" : "Customers told"} value={v?.noticeKey ? v.noticeKey : "–"} icon="email" look={v?.noticeKey ? "good" : "neutral"} sub={v?.noticeKey ? <Link href={`/browse/${v.noticeKey}`}>open the notice task</Link> : "no notice task yet"} />
       </StatRow>
+
+      {ck && v?.clock?.live && <Card accent="danger" kicker="THE CLOCK · STILL TICKING"><Stack space="space.050"><Text weight="bold">{ck.title}</Text><Text>{ck.body}</Text></Stack></Card>}
 
       <Spotlight tone={n.tone} icon={n.icon} title={n.title} body={n.body} action={<AskButton state={state} stage={stage} />} />
 
       <Frame resource="risk" />
+    </Stack>
+  );
+}
+
+// ---------- tab: case file ----------
+// One shared record per bug for every agent and person working it. Relate answers: what do we believe now, what did
+// we believe then (the "as of" picker), where do we disagree, and does each decision still stand.
+const when = at => `${new Date(at).toISOString().slice(5, 16).replace("T", " ")} UTC`;
+const TYPE_LOOK = { fact: "success", claim: "default", decision: "new", question: "moved" };
+function Who({ e }) {
+  if (e.byKind === "person" && e.accountId) return <User accountId={e.accountId} />;
+  return <Text>{e.byKind === "shakefix" ? "ShakeFix (code graph)" : e.by}</Text>;
+}
+
+function AddToCase({ c, onAdded }) {
+  const [type, setType] = useState("claim");
+  const [text, setText] = useState("");
+  const [restsOn, setRestsOn] = useState([]);
+  const [answers, setAnswers] = useState(null);
+  const [affected, setAffected] = useState("");
+  const [safe, setSafe] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [formKey, setFormKey] = useState(0);
+  const entries = c.current.filter(e => e.type !== "question").map(e => ({ label: `${e.id} · ${e.text.slice(0, 70)}`, value: e.id }));
+  const open = c.openQuestions.map(q => ({ label: `${q.id} · ${q.text.slice(0, 70)}`, value: q.id }));
+  const add = async () => {
+    setBusy(true); setRes(null);
+    try {
+      const r = await invoke("addToCaseFile", { type, text, restsOn: type === "decision" ? restsOn : [], answers: answers ? [answers] : [], affected: type === "claim" ? affected : "", safeToMerge: type === "claim" && safe });
+      setRes(r); setText(""); setRestsOn([]); setAnswers(null); setAffected(""); setSafe(false); setFormKey(k => k + 1);
+      await onAdded(r.view);
+    } catch (e) { setRes({ error: e.message }); } finally { setBusy(false); }
+  };
+  return (
+    <Box xcss={card}>
+      <Stack space="space.100" key={`f${formKey}`}>
+        <Kicker>ADD TO THE CASE FILE</Kicker>
+        <Inline space="space.100" shouldWrap>
+          {["claim", "question", "decision"].map(t => <Button key={t} appearance={type === t ? "primary" : "default"} spacing="compact" onClick={() => setType(t)}>{t}</Button>)}
+        </Inline>
+        <Label labelFor="case-text">{type === "decision" ? "The decision, in one sentence" : type === "question" ? "The question" : "What you claim, in one sentence"}</Label>
+        <Textfield id="case-text" name="case-text" onChange={e => setText(e.target.value)} placeholder={type === "decision" ? "Merge the fix today" : type === "question" ? "Did checkout charge the wrong amount?" : "Only the cart line was affected"} />
+        {type === "decision" && <Select isMulti placeholder="Rests on… (pick the entries this decision depends on)" options={entries} onChange={v => setRestsOn((v ?? []).map(x => x.value))} />}
+        {type !== "question" && open.length > 0 && <Select isClearable placeholder="Answers an open question… (optional)" options={open} onChange={v => setAnswers(v?.value ?? null)} />}
+        {type === "claim" && (
+          <Inline space="space.200" alignBlock="end" shouldWrap>
+            <Stack space="space.050"><Label labelFor="case-affected">People affected (optional, checked by the graph)</Label><Textfield id="case-affected" name="case-affected" onChange={e => setAffected(e.target.value)} placeholder="e.g. 12" /></Stack>
+            <Checkbox label="This claim says the fix is safe to merge (checked against the gate)" onChange={e => setSafe(e.target.checked)} />
+          </Inline>
+        )}
+        <ButtonGroup><Button appearance="primary" onClick={add} isDisabled={busy || !text.trim() || (type === "decision" && !restsOn.length)}>{busy ? "Recording…" : `Record this ${type}`}</Button></ButtonGroup>
+        {res?.error && <SectionMessage appearance="error" title="Not recorded"><Text>{res.error}</Text></SectionMessage>}
+        {res?.refuted?.length > 0 && <SectionMessage appearance="warning" title="Recorded, and the code graph contradicts it"><Stack space="space.050">{res.refuted.map((x, i) => <Text key={`r${i}`}>{x.why}</Text>)}</Stack></SectionMessage>}
+        {res?.added && !res.refuted?.length && <SectionMessage appearance="success" title={`Recorded as ${res.added}`}><Text>Every agent and person working this bug now sees it.</Text></SectionMessage>}
+      </Stack>
+    </Box>
+  );
+}
+
+function CaseTab() {
+  const [c, setC] = useState(null);
+  const [error, setError] = useState(null);
+  const load = useCallback(asOf => invoke("getCaseFile", asOf ? { asOf } : {}).then(setC).catch(e => setError(e.message)), []);
+  useEffect(() => { load(null); }, [load]);
+  if (!c) return error ? <Problem error={error} /> : <Inline space="space.100" alignBlock="center"><Spinner /><Text>Reading the case file…</Text></Inline>;
+  const byId = Object.fromEntries(c.current.map(e => [e.id, e]));
+  const refuted = new Set(c.disagreements.filter(d => byId[d.from]?.type === "fact").map(d => d.to));
+  const moments = [{ label: "Now", value: "" }, ...[...c.moments].reverse().map(m => ({ label: `As of ${when(m.at)} · ${m.label}`, value: String(m.at) }))];
+  const falls = c.decisions.filter(d => !d.stands);
+  return (
+    <Stack space="space.200">
+      <Text>One record for everyone working this bug: coding agents over MCP, the Rovo agent, people here, and ShakeFix's own facts from the code graph. Nothing is deleted; a newer entry replaces an older one. Pick a moment to see what everyone believed then.</Text>
+      <Select options={moments} placeholder="Now" onChange={o => load(o?.value ? Number(o.value) : null)} />
+      <Card accent={falls.length ? "danger" : c.disagreements.length ? "warning" : "success"} kicker={c.live ? "CASE FILE · NOW" : `CASE FILE · AS OF ${when(c.asOf)}`}>
+        <Text weight="medium">{c.summary}</Text>
+      </Card>
+
+      {c.decisions.length > 0 && (
+        <Stack space="space.100">
+          <Heading size="xsmall">Does each decision still stand?</Heading>
+          {c.decisions.map(d => (
+            <Panel key={d.id} accent={d.stands ? "success" : "danger"}>
+              <Stack space="space.075">
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <Lozenge appearance={d.stands ? "success" : "removed"} isBold>{d.stands ? "stands" : "no longer stands"}</Lozenge>
+                  <Text weight="bold">{d.text}</Text>
+                  <Text size="small" color="color.text.subtlest">{`${d.id} · rests on ${d.restsOn.join(", ") || "nothing"}`}</Text>
+                </Inline>
+                {d.broken.map((b, i) => <Text key={`b${i}`}>{`Because ${b.why}.${b.chain.length > 2 ? ` Path: ${b.chain.join(" → ")}` : ""}`}</Text>)}
+              </Stack>
+            </Panel>
+          ))}
+        </Stack>
+      )}
+
+      {c.disagreements.length > 0 && (
+        <Stack space="space.100">
+          <Heading size="xsmall">Where the case file disagrees</Heading>
+          {c.disagreements.map((d, i) => (
+            <Panel key={`d${i}`} accent="warning">
+              <Stack space="space.050">
+                <Text weight="medium">{d.why || "These two entries disagree."}</Text>
+                <Text size="small">{`${d.from} (${d.fromBy}): ${d.fromText}`}</Text>
+                <Text size="small">{`${d.to} (${d.toBy}): ${d.toText}`}</Text>
+              </Stack>
+            </Panel>
+          ))}
+        </Stack>
+      )}
+
+      {c.openQuestions.length > 0 && (
+        <SectionMessage appearance="information" title={`${c.openQuestions.length} open question${c.openQuestions.length === 1 ? "" : "s"}`}>
+          <Stack space="space.050">{c.openQuestions.map(q => <Text key={q.id}>{`${q.id}: ${q.text}`}</Text>)}</Stack>
+        </SectionMessage>
+      )}
+
+      <DynamicTable
+        head={{ cells: ["", "Type", "By", "When", "Entry"].map(h => ({ key: h || "id", content: h })) }}
+        rows={[...c.current].reverse().map(e => ({ key: e.id, cells: [
+          { key: "id", content: <Text size="small">{e.id}</Text> },
+          { key: "t", content: <Inline space="space.050" shouldWrap><Lozenge appearance={TYPE_LOOK[e.type] ?? "default"}>{e.type}</Lozenge>{refuted.has(e.id) && <Lozenge appearance="removed">refuted by the graph</Lozenge>}</Inline> },
+          { key: "b", content: <Who e={e} /> },
+          { key: "w", content: <Text size="small">{when(e.at)}</Text> },
+          { key: "x", content: <Text>{e.text}</Text> },
+        ] }))}
+      />
+      {c.replaced.length > 0 && <Text size="small" color="color.text.subtlest">{`Replaced, kept for the record: ${c.replaced.map(r => `${r.id} (by ${r.replacedBy})`).join(", ")}. Pick an earlier moment to read them as they were.`}</Text>}
+      {c.live && <AddToCase c={c} onAdded={v => { if (v) setC(v); }} />}
+      <Inset><Inline spread="space-between" alignBlock="center" shouldWrap space="space.100"><Meta items={[["Engine", c.engine.name], ["Cypher statements", String(c.engine.statements)], ["Also from", "Rovo agent and MCP (read-case-file, record-to-case-file)"]]} /><TrustNote>Facts come from the code graph; a claim they contradict is refuted</TrustNote></Inline></Inset>
     </Stack>
   );
 }
@@ -301,6 +447,29 @@ function RuleCard({ f, route }) {
         </Inline>
         {f.via?.length > 0 && <Text size="small" color="color.text.subtlest">Path: {f.via.map(short).join(" → ")}</Text>}
         {(isAgent || hidden) && <Text size="small" color="color.text.subtle">{isAgent ? "An agent rewriting its own instructions is never a bug fix: a person changes these files. " : ""}{hidden ? "Zero-width and text-reversing characters change what a reviewer reads." : ""}</Text>}
+      </Stack>
+    </Panel>
+  );
+}
+
+// Exposure: how many people a day see the screens this patch changes, next to the one screen the report came from.
+// Screens come from the code graph (the gate's own blast_radius query); people from the sessions. Nothing estimated.
+function Exposure({ e }) {
+  const extra = e.unasked ?? [];
+  const tone = extra.some(s => s.usersPerDay > 0) ? "warning" : "success";
+  return (
+    <Panel accent={tone}>
+      <Stack space="space.075">
+        <Kicker>EXPOSURE · WHO SEES WHAT THIS PATCH CHANGES</Kicker>
+        <Text weight="bold">{`${fmt(e.usersPerDay)} people a day see the ${e.screens.length} screen${e.screens.length === 1 ? "" : "s"} this patch changes.`}</Text>
+        <Text>{`The report came from ${e.asked.route} (${fmt(e.asked.usersPerDay)} a day).`}</Text>
+        {extra.length > 0 && (
+          <Stack space="space.025">
+            <Text weight="medium">{`Nobody asked about ${extra.length === 1 ? "this screen" : `these ${extra.length} screens`}:`}</Text>
+            {extra.map(s => <Text key={s.route}>{`${s.route}: ${fmt(s.usersPerDay)} a day`}</Text>)}
+          </Stack>
+        )}
+        <Text size="small" color="color.text.subtlest">{`Distinct users a day over ${fmt(e.days)} days of sessions, on every screen that draws a changed file.`}</Text>
       </Stack>
     </Panel>
   );
@@ -342,6 +511,7 @@ function GateTab({ patches, gate, route, onGated }) {
               {gate.by === "agent" && <Lozenge appearance="new">checked by an agent (Rovo or MCP)</Lozenge>}
               {gate.note && <Text>{gate.note}</Text>}
             </Inline>
+            {gate.exposure && <Exposure e={gate.exposure} />}
             <Stack space="space.100">
               {gate.files.map((f, i) => <RuleCard key={`g${i}`} f={f} route={route} />)}
             </Stack>
@@ -473,6 +643,24 @@ function VictimsTab({ state, onRefresh }) {
         <SectionMessage appearance="discovery" title={`Impact window: ${v.window.from.at} (build ${v.window.from.build}, first with the bug) → ${v.window.to ? `${v.window.to.at} (build ${v.window.to.build}, the fix)` : "now"}`}>
           <Text>Only sessions on a build inside this window can have seen the bug, whatever time they were open.</Text>
         </SectionMessage>
+      )}
+      {v.clock && (
+        <Card accent={v.clock.live ? "danger" : "warning"} kicker={v.clock.live ? "THE CLOCK · STILL TICKING" : "THE CLOCK · WHAT WAITING COST"}>
+          <Stack space="space.100">
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Heading size="large">{`${fmt(v.clock.perHour)} ${rx ? "patients" : "customers"} an hour`}</Heading>
+              <Lozenge appearance={v.clock.live ? "removed" : "moved"}>{v.clock.live ? "still live" : "while the bad build was live"}</Lozenge>
+              <Lozenge>{v.clock.trend}</Lozenge>
+            </Inline>
+            <Text>{`${fmt(v.clock.people)} in ${fmt(v.clock.hours)} hours; the last ${fmt(v.clock.recent.hours)} hours ran at ${fmt(v.clock.recent.perHour)} an hour.`}</Text>
+            <StatRow>
+              <Tile label={v.clock.live ? "If the fix waits a day" : "A day's delay would have cost"} value={`+${fmt(v.clock.ifWaitsADay)}`} look={v.clock.live ? "alarm" : "neutral"} />
+              <Tile label={v.clock.live ? "If the fix waits a week" : "A week's delay would have cost"} value={`+${fmt(v.clock.ifWaitsAWeek)}`} look={v.clock.live ? "alarm" : "neutral"} />
+              {v.clock.live && state.deadline && <Tile label={`Until ${state.deadline.kind === "sprint" ? `${state.deadline.name} ends` : "the due date"} (${state.deadline.at.slice(0, 10)})`} value={`+${fmt(Math.round(v.clock.perHour * state.deadline.hoursLeft))}`} look="alarm" sub={`${fmt(state.deadline.hoursLeft)} hours away`} />}
+            </StatRow>
+            <Text size="small" color="color.text.subtlest">Victims found ÷ hours the bad build was live. A projection is that rate × hours, nothing more: no model, no estimate. The hold-out test in PROOF.md shows how far such a projection was off on these sessions.</Text>
+          </Stack>
+        </Card>
       )}
       {v.ruledOut && (
         <Box xcss={card}>
@@ -708,12 +896,14 @@ function App() {
           <Tab>{`Fix scope (${state.scope.scope.length})`}</Tab>
           <Tab>{state.gate ? `Gate: ${state.gate.verdict}` : "Gate a patch"}</Tab>
           <Tab>{v?.status === "done" ? `Silent victims (${fmt(v.confirmed)})` : "Silent victims"}</Tab>
+          <Tab>Case file</Tab>
           <Tab>Who to call</Tab>
           <Tab>Proof</Tab>
         </TabList>
         <TabPanel><Box paddingBlock="space.150"><ScopeTab scope={state.scope} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><GateTab patches={state.patches} gate={state.gate} route={state.shake.route} onGated={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><VictimsTab state={state} onRefresh={load} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><CaseTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><WhoTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><ProofTab state={state} /></Box></TabPanel>
       </Tabs>

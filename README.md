@@ -23,7 +23,7 @@ npm install
 npm run proof
 ```
 
-(23 checks across both apps and all 3 bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (30 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
+(29 checks across both apps and all 3 bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (48 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
 
 ---
 
@@ -45,9 +45,12 @@ Open any bug that carries a shake → **ShakeFix** panel, four tabs:
 | Tab | What you see |
 |---|---|
 | **Fix scope** | The 7 files on the render path from `/cart` to `CartItem`, which other screens draw each one (→ ALLOW or HOLD if edited), the 2 guard tests a fix may not touch. |
+| **Case file** | One shared record for every agent and person on the bug. ShakeFix records its facts (scope, each gate verdict, the victim count) and refutes claims that contradict them; each decision shows whether it **still stands** and why not; an "as of" picker shows what everyone believed at any earlier moment. Same record over MCP and the Rovo agent (`read-case-file`, `record-to-case-file`). |
 | **Who to call** | The owner of each file and of each other screen (ShakeFix settings), plus from **Teamwork Graph**: their team, backups, current open work, and the bug's linked work and fix pull requests. |
 | **Gate a patch** | Paste a `git diff` or pick one of 12 labelled sample patches → **ALLOW / HOLD / BLOCK**, per file and function, with the reason and the path that explains a BLOCK. One click posts it as a comment. |
 | **Silent victims** | Once a fix is gated, the hunt follows the fixed function through every screen that draws it to every session on the bad build, then replays the fix on exactly what each saw: **1,450 found**. The **impact window** (first bad build → fix) and a **ruled out, and why** table account for all 4,000 sessions. It finds support requests that already mention a victim ("3 of 1,450 already wrote in"), and offers **I checked this: record the evidence** (a comment naming the person who confirmed) and **Create a task to tell 1,450 customers**. |
+| **The clock** (header tile + Silent victims) | The cost of waiting, in people: victims found ÷ hours the bad build was live. Cart: **55 customers an hour**; patient portal: **21 patients an hour**; the still-live order-page bug: **38.5 an hour, +925 a day, +6,475 a week**, and "+N by the end of Sprint 9" when the issue sits in a sprint or has a due date (read from the issue's own fields, no extra scope). |
+| **Exposure** (Gate a patch, PR comment, MCP answer) | Who sees what a patch changes: distinct users a day on every screen that draws a changed file, next to the one screen the report came from. P01 (cart line only): **1,737 a day on 1 screen**. P03 (also edits the shared price component): **2,001 a day on 4 screens**, three of them nobody asked about. |
 | **Proof** | The measured numbers, how to rerun them, and the "No outbound calls, no LLM calls" note. |
 | **Apps → ShakeFix settings** | Jira admin page: code owners by path prefix (for "who to call"). |
 
@@ -80,6 +83,7 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 1. **Silent victims from a single report.** Bug tools count reports. ShakeFix uses the *fix* to find everyone the bug hurt: the function the patch changes → every screen that draws it → every session on the build that carried it → confirmed by replaying the fix. We found no other entry or tool that closes this loop inside Jira.
 2. **A scope gate keyed to what the user saw.** Not "which files are linked", but "which files are on the render path from the screen the user saw to the thing they pointed at". It lets an AI agent fix fast and still keeps it inside the lines.
 3. **Agents ask Jira for permission.** Through `rovo:mcp`, a coding agent calls `get-fix-scope` before editing and `check-patch` before finishing. Jira becomes the referee for AI-written code.
+4. **The clock: priority as a rate, not a label.** Because ShakeFix counts the people a bug hurt and knows how long the bad build was live, it can say what waiting costs: "21 patients an hour; a week's wait is 3,500 more; 1,464 more by the end of this sprint". Triage ranks live bugs by that rate. The same traffic, pointed at a patch, says how many people a day see the screens it changes. Both are counted from sessions; nothing is estimated by a model, and the hold-out test is published.
 
 ## Proof (with misses)
 
@@ -91,6 +95,9 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 | Log search / same-as-reporter | 805 false alarms / 25.5% recall | PROOF.md §4 |
 | Same agent, same ticket: alone vs with gate | **HOLD** (no test, unasked change) vs **ALLOW** | PROOF.md §3b |
 | 10 real human fixes from the shop's history | ALLOW 3 · HOLD 1 · **BLOCK 6** (a miss: real fixes reach wide) | PROOF.md §3 |
+| The clock: people per hour while the bad build was live | cart **54.7/h**, patient portal **20.9/h**, live order page **38.5/h** | [PROOF.md §7](PROOF.md) |
+| Hold-out projection from a quarter / half of the window | worst error **9%** (flat simulated load; real traffic will be worse) | PROOF.md §7 |
+| Exposure of a patch: cart-only fix vs shared price component | **1,737** a day on 1 screen vs **2,001** a day on 4 screens | PROOF.md §7 |
 
 App under test: [OpenTelemetry Astronomy Shop](https://github.com/open-telemetry/opentelemetry-demo) 3.1.0 (Apache-2.0), one injected one-token bug. **Sessions are simulated** from the shop's own load-generator model. Everything that did not work is in [MISSES.md](MISSES.md); every claim has a link in [CLAIMS.md](CLAIMS.md).
 

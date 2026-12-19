@@ -189,3 +189,57 @@ WHERE other.issue <> $issue
 RETURN other.issue AS issue, collect(DISTINCT file.path) AS files,
        collect(DISTINCT CASE WHEN a.fn = b.fn AND a.fn <> '(file level)' AND a.fn <> '(new file)' THEN a.fn ELSE null END) AS sameFunctions
 ORDER BY issue;
+
+// ===================== CASE FILE (added 19 Dec 2026) =====================
+// One shared case file per bug for everyone working it: coding agents over MCP, the Rovo agent, people in the
+// panel, and ShakeFix itself (its gate verdicts, victim counts and fix scope are recorded as facts).
+// Nothing is deleted: an entry is superseded by a REPLACES link. Every node and link carries the time it was
+// recorded, so each question below can be asked "as of" any moment ($asOf, epoch ms).
+// Entry.type: claim | question | decision | fact (fact = recorded by ShakeFix from the code graph).
+// Links: (a)-[:SUPPORTS]->(b) a backs b · (a)-[:CONTRADICTS]->(b) · (new)-[:REPLACES]->(old) · (a)-[:ANSWERS]->(q)
+
+// name: case_replaced
+// Superseded entries as of a moment, and what replaced them.
+MATCH (n:Entry)-[r:REPLACES]->(e:Entry)
+WHERE r.at <= $asOf
+RETURN e.id AS id, n.id AS replacedBy, n.text AS replacedByText;
+
+// name: case_current
+// What the case file says now (or as of $asOf): every entry recorded by then and not replaced by then.
+MATCH (e:Entry)
+WHERE e.at <= $asOf AND NOT e.id IN $gone
+RETURN e.id AS id, e.type AS type, e.kind AS kind, e.text AS text, e.by AS by, e.byKind AS byKind, e.at AS at
+ORDER BY at;
+
+// name: case_disagreements
+// Where the case file disagrees with itself: two current entries linked by CONTRADICTS.
+MATCH (a:Entry)-[r:CONTRADICTS]->(b:Entry)
+WHERE r.at <= $asOf AND a.at <= $asOf AND b.at <= $asOf AND NOT a.id IN $gone AND NOT b.id IN $gone
+RETURN a.id AS from, b.id AS to, r.why AS why
+ORDER BY from, to;
+
+// name: case_open_questions
+// Questions nobody has answered with a current entry.
+MATCH (q:Entry {type: 'question'})
+WHERE q.at <= $asOf AND NOT q.id IN $gone
+  AND NOT EXISTS { (a:Entry)-[r:ANSWERS]->(q) WHERE r.at <= $asOf AND a.at <= $asOf AND NOT a.id IN $gone }
+RETURN q.id AS id, q.text AS text, q.by AS by, q.at AS at
+ORDER BY at;
+
+// name: case_rests_on
+// Does each decision still stand? Follow SUPPORTS back from the decision, any number of steps. A decision falls
+// when anything it rests on (directly or further back) has been replaced, or is a claim contradicted by a current
+// entry. ShakeFix's own facts come from the code graph: a claim that contradicts one is refuted, the fact still stands.
+MATCH (d:Entry {type: 'decision'})
+WHERE d.at <= $asOf AND NOT d.id IN $gone
+OPTIONAL MATCH p = (s:Entry)-[:SUPPORTS]->+(d)
+WHERE s.at <= $asOf AND all(x IN relationships(p) WHERE x.at <= $asOf)
+WITH d, s, p,
+     CASE
+       WHEN s IS NULL THEN null
+       WHEN s.id IN $gone THEN 'replaced'
+       WHEN s.type <> 'fact' AND EXISTS { (c:Entry)-[k:CONTRADICTS]-(s) WHERE k.at <= $asOf AND c.at <= $asOf AND NOT c.id IN $gone } THEN 'contradicted'
+       ELSE null
+     END AS problem
+RETURN d.id AS decision, s.id AS support, problem,
+       CASE WHEN p IS NULL THEN [] ELSE [n IN nodes(p) | n.id] END AS chain;

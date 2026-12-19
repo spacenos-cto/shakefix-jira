@@ -56,11 +56,14 @@ modules:
         - What may a fix for this bug touch?
         - Check this patch for this bug
         - Who else hit this bug without reporting it?
+        - What does the case file say, and does our decision still stand?
       actions:
         - get-fix-scope
         - check-patch
         - find-silent-victims
         - draft-customer-notice
+        - read-case-file
+        - record-to-case-file
 
   action:
     - key: get-fix-scope
@@ -115,6 +118,79 @@ modules:
           required: true
           description: The Jira issue key of the bug, for example SHOP-1.
 
+    - key: read-case-file
+      name: Read the case file
+      function: read-case-file-fn
+      actionVerb: GET
+      description: "Reads the shared case file of a Jira bug: what every agent and person claimed, asked and decided, plus ShakeFix's facts from the code graph. Says where they disagree, what is still open, and whether each decision still stands."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the bug, for example SHOP-1.
+        asOf:
+          title: As of
+          type: string
+          required: false
+          description: Optional date and time (ISO 8601) to read the case file as it was then.
+    - key: record-to-case-file
+      name: Record to the case file
+      function: record-case-fn
+      actionVerb: CREATE
+      description: "Adds a claim, question or decision to a Jira bug's shared case file for other agents and people. ShakeFix checks claims against its code graph and says when one is contradicted. Fill affected, onlyFiles or rootCauseFile when stated."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the bug, for example SHOP-1.
+        entryType:
+          title: Entry type
+          type: string
+          required: true
+          description: claim, question or decision.
+        text:
+          title: Text
+          type: string
+          required: true
+          description: One plain sentence.
+        agentName:
+          title: Agent name
+          type: string
+          required: false
+          description: Who is writing, for example Claude Code, Cursor or Rovo.
+        restsOn:
+          title: Rests on
+          type: string
+          required: false
+          description: For a decision, the entries it depends on, comma separated (entry ids, or gate, victims, scope for ShakeFix's current facts).
+        answers:
+          title: Answers
+          type: string
+          required: false
+          description: The id of a question this entry answers.
+        replaces:
+          title: Replaces
+          type: string
+          required: false
+          description: The id of an earlier entry this one corrects.
+        affected:
+          title: People affected
+          type: number
+          required: false
+          description: If the claim states how many people saw the bug.
+        onlyFiles:
+          title: Only files
+          type: string
+          required: false
+          description: If the claim says a fix changes only these files, comma separated.
+        rootCauseFile:
+          title: Root cause file
+          type: string
+          required: false
+          description: If the claim names the file where the bug is.
+
   rovo:mcp:
     - key: shakefix-mcp
       name: ShakeFix gate
@@ -122,6 +198,8 @@ modules:
         - get-fix-scope
         - check-patch
         - find-silent-victims
+        - read-case-file
+        - record-to-case-file
 
   scheduledTrigger:
     - key: weekly-report
@@ -146,6 +224,10 @@ modules:
       handler: index.findSilentVictims
     - key: draft-notice-fn
       handler: index.draftNoticeFacts
+    - key: read-case-file-fn
+      handler: index.readCaseFile
+    - key: record-case-fn
+      handler: index.recordToCaseFile
     - key: intake-fn
       handler: index.shakeIntake
     - key: weekly-report-fn

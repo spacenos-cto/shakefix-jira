@@ -67,6 +67,7 @@ function App() {
       <StatRow>
         <Stat label="Open reported bugs" value={fmt(totals.open)} sub="carry a shake or a report" look="brand" icon="issues" />
         <Stat label="People not yet told" value={fmt(totals.untold)} sub={`${fmt(totals.told)} already have a notice task`} look={totals.untold > 0 ? "alarm" : "good"} />
+        <Stat label="Still hurting people" value={totals.perHourLive ? `${fmt(totals.perHourLive)}/hour` : "0/hour"} sub={totals.perHourLive ? `live bugs · a week's wait = +${fmt(totals.ifWaitsAWeek)} people` : "no live bug with a count yet"} look={totals.perHourLive > 0 ? "alarm" : "neutral"} icon="stopwatch" />
         <Stat label="Fixes waiting on a person" value={fmt(totals.waiting)} sub="HOLD: a person approves" look={totals.waiting > 0 ? "warn" : "neutral"} icon={totals.waiting > 0 ? undefined : "person"} />
         <Stat label="Fixes blocked" value={fmt(totals.blocked)} sub="missed the reported screen" icon="cross-circle" />
       </StatRow>
@@ -83,11 +84,11 @@ function App() {
         <Card
           kicker="QUEUE"
           title="Triage queue"
-          description="Ranked by severity, then people not yet told, then fixes waiting on a person, then oldest first"
+          description="Ranked by severity, then people per hour still seeing it, then people not yet told, then fixes waiting on a person, then oldest first"
           actions={<Lozenge appearance="inprogress">{`${rows.length} open`}</Lozenge>}
         >
           <DynamicTable
-            head={{ cells: ["#", "Bug", "Severity", "App", "Fix gate", "Saw it, silent", "Next step", ""].map(c => ({ key: c, content: c })) }}
+            head={{ cells: ["#", "Bug", "Severity", "App", "Fix gate", "Saw it, silent", "Per hour", "Next step", ""].map(c => ({ key: c, content: c })) }}
             rows={rows.map(r => ({
               key: r.key,
               cells: [
@@ -97,6 +98,7 @@ function App() {
                 { key: "a", content: <Text size="small">{r.app}</Text> },
                 { key: "g", content: r.verdict ? <Verdict v={r.verdict} /> : <Text size="small" color="color.text.subtlest">not checked</Text> },
                 { key: "v", content: r.victims == null ? <Text size="small" color="color.text.subtlest">{r.victimStatus === "running" ? "searching…" : "–"}</Text> : <Stack space="space.0"><Text weight="bold">{fmt(r.victims)}</Text><Text size="small" color="color.text.subtle">{r.audience}</Text></Stack> },
+                { key: "h", content: r.perHour == null ? <Text size="small" color="color.text.subtlest">–</Text> : <Stack space="space.0"><Text weight="bold" color={r.live ? "color.text.danger" : "color.text"}>{fmt(r.perHour)}</Text><Text size="small" color="color.text.subtle">{r.live ? "still live" : "while live"}</Text></Stack> },
                 { key: "x", content: r.noticeKey ? <Inline space="space.050" alignBlock="center"><Icon glyph="check-circle" label="" size="small" /><Link href={`/browse/${r.noticeKey}`}>{r.next.text}</Link></Inline> : <Badge appearance={NEXT[r.next.step] ?? "default"} bold={false}>{r.next.text}</Badge> },
                 { key: "m", content: <ButtonGroup><Button spacing="compact" appearance={activeMap === r.key ? "primary" : "default"} onClick={() => showMap(r.key)}>{activeMap === r.key ? "On map" : "Map"}</Button>{hasRovo && <Button spacing="compact" appearance="subtle" onClick={() => askShakeFix(questionFor(r.key, r.next.step))}>Ask</Button>}</ButtonGroup> },
               ],
@@ -145,7 +147,7 @@ function App() {
         </Inline>
         <Panel>
           <Inline space="space.075" alignBlock="center" shouldWrap>
-            <Text weight="bold">Then rank by</Text><Tag text="1 · severity" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="2 · people not yet told" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="3 · fixes waiting on a person" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="4 · oldest first" color="blueLight" />
+            <Text weight="bold">Then rank by</Text><Tag text="1 · severity" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="2 · people per hour still seeing it" color="redLight" /><Text color="color.text.subtlest">›</Text><Tag text="3 · people not yet told" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="4 · fixes waiting on a person" color="blueLight" /><Text color="color.text.subtlest">›</Text><Tag text="5 · oldest first" color="blueLight" />
           </Inline>
         </Panel>
       </Section>

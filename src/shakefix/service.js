@@ -7,6 +7,9 @@ import { loadCodeGraph } from "./load.js";
 import { Graph, initMs } from "./graph.js";
 import QUERIES from "../data/queries.js";
 import DEMO from "../data/demo-data.js";
+import { clock, clockView, holdOut, exposure, demoVisitors } from "./clock.js";
+
+export { clock, clockView, holdOut, exposure, demoVisitors };
 
 // Two demo apps ("packs"): the OpenTelemetry Astronomy Shop and the Foo Medical patient portal. Each has its own
 // code graph, catalog (products or medications) and builds.
@@ -216,6 +219,44 @@ export function impactWindow(payload) {
   const at = h => `day ${Math.floor(h / 24) + 1} ${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
   const intro = b[bug.introducedIn], fix = bug.fixedIn ? b[bug.fixedIn] : null;
   return { from: { build: intro.id, label: intro.label, at: at(intro.deployedAt) }, to: fix ? { build: fix.id, label: fix.label, at: at(fix.deployedAt) } : null };
+}
+
+// The bad-build window in hours on the data's clock, plus the latest moment the sessions cover ("now").
+export function windowHours(payload, sessions) {
+  const bug = bugOf(payload);
+  const b = Object.fromEntries(packOf(bug.pack).builds.map(x => [x.id, x]));
+  const fix = bug.fixedIn ? b[bug.fixedIn] : null;
+  return { fromH: b[bug.introducedIn].deployedAt, toH: fix ? fix.deployedAt : null, nowH: demoVisitors(sessions).nowH };
+}
+
+// THE CLOCK for a demo bug: people per hour while the bad build was live, from the victims the hunt found
+// (firstSeen is in seconds on the data's clock) and the impact window.
+export function bugClock(payload, victims, sessions) {
+  return clock(victims.map(v => v.firstSeen / 3600), windowHours(payload, sessions));
+}
+
+// EXPOSURE for a patch: the screens that draw each changed file (blast_radius Cypher on the code graph), then how
+// many distinct users a day opened any of them, next to the one screen the report came from.
+// files: the gate's rows [{ file, verdict, fn }]; tests and new files carry no screen.
+// traffic: { visitors, spanDays } (demoVisitors(sessions) for a demo app; a team's uploaded sessions for its own).
+export function patchExposure(payload, files, traffic, codegraph = null) {
+  const c = coreFor(codegraph, payload);
+  const changed = [...new Set(files.filter(f => !isTestFile(f.file) && f.fn !== "(new file)").map(f => f.file))];
+  const drawn = changed.length ? c.screensDrawing(changed) : [];
+  const { visitors, spanDays } = Array.isArray(traffic) ? demoVisitors(traffic) : traffic;
+  const perFile = drawn.map(r => ({ file: r.file, screens: r.screens ?? [] }));
+  const screens = [...new Set(perFile.flatMap(f => f.screens))];
+  const all = exposure(visitors, screens, spanDays);
+  const asked = exposure(visitors, [payload.route], spanDays);
+  const byRoute = Object.fromEntries(all.screens.map(s => [s.route, s.usersPerDay]));
+  return {
+    screens: all.screens,                               // every screen the patch can change, with users/day
+    usersPerDay: all.usersPerDay,                       // distinct users/day who see any of them
+    asked: { route: payload.route, usersPerDay: asked.usersPerDay },
+    perFile: perFile.map(f => ({ file: f.file, screens: f.screens, usersPerDay: f.screens.length ? exposure(visitors, f.screens, spanDays).usersPerDay : 0 })).sort((a, b) => b.usersPerDay - a.usersPerDay),
+    unasked: all.screens.filter(s => s.route !== payload.route).map(s => ({ route: s.route, usersPerDay: byRoute[s.route] })),
+    days: all.days,
+  };
 }
 
 // A notice a support team could send, in plain words (drafted, never sent by the app).

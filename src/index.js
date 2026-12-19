@@ -8,12 +8,123 @@ import * as ResolverModule from "@forge/resolver";
 // @forge/resolver is CommonJS; with "type": "module" the bundler hands us the module object, not its default export.
 const Resolver = ResolverModule.default?.default ?? ResolverModule.default ?? ResolverModule;
 import * as svc from "./shakefix/service.js";
+import * as cf from "./shakefix/casefile.js";
 import SHOP_SESSIONS from "./data/sessions.js";
 import PHARMACY_SESSIONS from "./data/sessions-pharmacy.js";
 // Each demo app has its own (simulated) sessions.
 const sessionsFor = shake => (svc.bugOf(shake).pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS);
+
+// ---- Case file: one shared record per bug for every agent and person working it (src/shakefix/casefile.js) ----
+// ShakeFix writes its own facts (fix scope, each gate verdict, the victim count); a new fact REPLACES the last one
+// of its kind, and every claim is checked against the facts again. Read-modify-write on one storage key per issue.
+async function withCase(issueKey, fn) {
+  const doc = (await store.getCase(issueKey)) ?? cf.newCase();
+  const out = await fn(doc);
+  await store.setCase(issueKey, doc);
+  return out;
+}
+const baseName = f => String(f).split("/").pop();
+async function ensureScopeFact(doc, shake) {
+  if (doc.facts.scope) return;
+  const s = await scopeOf(shake);
+  cf.recordFact(doc, "scope", `Fix scope: ${s.scope.length} file${s.scope.length === 1 ? "" : "s"} on the path from ${s.route} to ${s.element} (${s.scope.map(x => baseName(x.file)).join(", ")}); guard tests: ${s.guardTests.map(baseName).join(", ") || "none"}`,
+    { files: s.scope.map(x => x.file), route: s.route, element: s.element });
+}
+function gateFactText(r) {
+  const rows = r.files.map(f => `${f.verdict} ${baseName(f.file)}`).join(", ");
+  return `Gate${r.patchId ? ` (${r.patchId})` : ""}${r.by === "agent" ? ", checked for an agent" : ""}: ${r.verdict}. ${rows}${r.note ? `. ${r.note}` : ""}`;
+}
+async function recordGateFact(issueKey, shake, r) {
+  try {
+    await withCase(issueKey, async doc => {
+      await ensureScopeFact(doc, shake);
+      cf.recordFact(doc, "gate", gateFactText(r), { verdict: r.verdict, files: r.files.filter(f => !svc.isTestFile(f.file)).map(f => f.file), note: r.note ?? null });
+    });
+  } catch (e) { console.error(`case file ${issueKey}: ${e.message}`); }
+}
+async function recordVictimsFact(issueKey, job) {
+  try {
+    const rx = !job.own && svc.bugOf(job.shake).pack === "pharmacy";
+    const who = rx ? "patients" : "customers";
+    const ck = clockOf(job);
+    await withCase(issueKey, async doc => {
+      cf.recordFact(doc, "victims", job.own
+        ? `Up to ${n(job.confirmed)} people opened a screen drawing the fixed code on a bad build (own sessions, no replay: an upper bound)`
+        : `${n(job.confirmed)} ${who} saw this bug and never reported it (graph + replay, 0 false alarms)${ck ? `; ${n(ck.perHour)} an hour while the bad build was live` : ""}`,
+      { count: job.confirmed });
+    });
+  } catch (e) { console.error(`case file ${issueKey}: ${e.message}`); }
+}
+// Who is writing: a person in the panel (account id; Jira shows the name), or an agent over Rovo / MCP.
+const caseAuthor = (kind, accountId, agentName) => (kind === "agent"
+  ? { by: String(agentName || "an AI agent (Rovo or MCP)").slice(0, 60), byKind: "agent", accountId: accountId ?? null }
+  : { by: "a person", byKind: "person", accountId: accountId ?? null });
+// One entry from a person or an agent. asserts are the parts ShakeFix can check against the graph.
+async function addCaseEntry(issueKey, input, author) {
+  // Facts come only from ShakeFix's own engine (recordFact); people and agents write claims, questions and decisions.
+  if (!["claim", "question", "decision"].includes(String(input.type))) throw new Error("An entry is a claim, a question or a decision; facts are recorded by ShakeFix itself.");
+  const shake = await requireShake(issueKey);
+  const asserts = {};
+  if (input.affected != null && input.affected !== "") {
+    const k = Number(String(input.affected).replace(/,/g, ""));
+    if (!Number.isFinite(k) || k < 0) throw new Error("affected must be a number of people");
+    asserts.affected = k;
+  }
+  const files = [].concat(input.onlyFiles ?? []).flatMap(x => String(x).split(",")).map(x => x.trim()).filter(Boolean);
+  if (files.length) asserts.onlyFiles = files.slice(0, 20);
+  if (input.rootCauseFile) asserts.rootCauseFile = String(input.rootCauseFile).trim().slice(0, 200);
+  if (input.safeToMerge === true || input.safeToMerge === "true") asserts.safeToMerge = true;
+  const list = k => [].concat(input[k] ?? []).flatMap(x => String(x).split(",")).map(x => x.trim().toUpperCase()).filter(Boolean);
+  const out = await withCase(issueKey, async doc => {
+    await ensureScopeFact(doc, shake);
+    // "gate", "victims" and "scope" name ShakeFix's current fact of that kind, so an agent need not look up ids.
+    const resolve = ids => ids.map(id => (["GATE", "VICTIMS", "SCOPE"].includes(id) ? doc.facts[id.toLowerCase()]?.id : id)).filter(Boolean);
+    const e = cf.addEntry(doc, {
+      type: input.type, text: input.text, ...author, asserts: Object.keys(asserts).length ? asserts : null,
+      supports: resolve(list("supports")), contradicts: resolve(list("contradicts")), replaces: resolve(list("replaces")),
+      answers: resolve(list("answers")), restsOn: resolve(list("restsOn")), why: input.why ?? null,
+    });
+    const refuted = cf.checkClaims(doc).filter(c => c.to === e.id);
+    return { entry: e, refuted };
+  });
+  if (author.accountId) await noteAccount(author.accountId, issueKey);
+  await audit({ kind: "case", issueKey, by: author.byKind === "agent" ? "agent" : "person", detail: `${input.type} added to the case file${out.refuted.length ? ` (contradicted by the graph: ${out.refuted[0].why})` : ""}` });
+  return out;
+}
+
+// ---- The clock: the cost of waiting, in people (src/shakefix/clock.js) ----
+// Traffic for exposure: the demo app's sessions, or the team's own uploaded sessions (cli/sessions.mjs).
+async function trafficFor(shake, issueKey) {
+  if (!shake.codeMap) return svc.demoVisitors(sessionsFor(shake));
+  const own = await loadSessions(shake.project ?? projectOf(issueKey)).catch(() => null);
+  if (!own?.sessions?.length) return null;
+  let min = Infinity, max = -Infinity;
+  for (const s of own.sessions) { if (s.first < min) min = s.first; if (s.first > max) max = s.first; }
+  return { visitors: own.sessions.map(s => ({ user: s.user, routes: s.routes })), spanDays: Math.max((max - min) / 86_400_000, 1 / 24) };
+}
+// People per hour while the bad build was live, from a finished hunt (demo bugs; a team's own hunt has no replay, so no rate).
+function clockOf(v) {
+  if (v?.status !== "done" || v.own) return null;
+  return svc.clockView(svc.bugClock(v.shake, v.rows.map(unpackVictim), sessionsFor(v.shake)));
+}
+// The next date the team is working to: the issue's active (or next) sprint end, else its due date. Read as the user
+// from the issue's own fields, so no extra Jira Software scope is needed. null when the issue has neither.
+export function deadlineFromFields(fields, now = Date.now()) {
+  const sprints = Object.values(fields ?? {}).filter(x => Array.isArray(x) && x.length && x.every(s => s && typeof s === "object" && "endDate" in s && "state" in s)).flat();
+  const future = sprints.filter(s => s.endDate && Date.parse(s.endDate) > now).sort((a, b) => Date.parse(a.endDate) - Date.parse(b.endDate));
+  const sprint = future.find(s => s.state === "active") ?? future[0];
+  if (sprint) return { kind: "sprint", name: sprint.name, at: sprint.endDate, hoursLeft: Math.round((Date.parse(sprint.endDate) - now) / 36e5) };
+  if (fields?.duedate) {
+    const at = Date.parse(fields.duedate + "T23:59:59Z");
+    if (at > now) return { kind: "due", name: "due date", at: fields.duedate, hoursLeft: Math.round((at - now) / 36e5) };
+  }
+  return null;
+}
+async function deadlineOf(issueKey, as = "user") {
+  try { return deadlineFromFields(await getIssueFields(issueKey, as)); } catch { return null; }
+}
 import {
-  issueKeyOrThrow, getIssue, getShake, setShake, addComment, createIssue, linkIssues, issueTypes,
+  issueKeyOrThrow, getIssue, getIssueFields, getShake, setShake, addComment, createIssue, linkIssues, issueTypes,
   store, startVictimHunt, unpackVictim, packVictim, adf, searchIssues, adfText, addAttachment, canAdminister, transitionToDone,
 } from "./jira.js";
 import { teamworkContext } from "./twg.js";
@@ -147,6 +258,7 @@ async function advanceHunt(issueKey, budgetMs = BUDGET_MS) {
 // When a search finishes: log it, and (if the policy says so) draft the notice task for a critical bug.
 async function afterHunt(issueKey, job) {
   await audit({ kind: "hunt", issueKey, by: "autopilot", detail: `Found ${job.confirmed} people who saw the bug (${job.sessionsSearched} sessions searched)` });
+  await recordVictimsFact(issueKey, job);
   const pol = await policy();
   if (pol.autoNoticeCritical && job.confirmed > 0 && severityOf(job.shake).level === "critical" && !job.noticeKey) {
     try { await createNotice(issueKey, "app", "autopilot"); } catch (e) { await audit({ kind: "error", issueKey, by: "autopilot", detail: `Could not draft the notice task: ${e.message}` }); }
@@ -154,6 +266,23 @@ async function afterHunt(issueKey, job) {
 }
 
 // ---------- shared logic (panel + actions) ----------
+
+// The clock and the exposure in one sentence each (for tool answers and comments). Counted, never estimated by an AI.
+const n = x => Number(x).toLocaleString("en-US");
+export function clockWords(c, deadline, shake) {
+  const who = svc.bugOf(shake).pack === "pharmacy" ? "patients" : "customers";
+  const head = c.live
+    ? `${n(c.perHour)} ${who} an hour are still seeing this bug (${n(c.people)} in ${n(c.hours)} h, ${c.trend}).`
+    : `While the bad build was live, ${n(c.perHour)} ${who} an hour saw this bug (${n(c.people)} in ${n(c.hours)} h, ${c.trend}).`;
+  const wait = c.live
+    ? `If the fix waits a day, ${n(c.ifWaitsADay)} more; a week, ${n(c.ifWaitsAWeek)} more${deadline ? `; until ${deadline.kind === "sprint" ? `the end of ${deadline.name}` : "the due date"} (${deadline.at.slice(0, 10)}), ${n(Math.round(c.perHour * deadline.hoursLeft))} more` : ""}.`
+    : `Every hour the fix waited cost ${n(c.perHour)} more ${who}.`;
+  return { ...c, deadline: deadline ?? undefined, inWords: `${head} ${wait}`, method: "victims found by the hunt ÷ hours the bad build was live; projections are that rate × hours, nothing else" };
+}
+export function exposureWords(e) {
+  const others = e.unasked.length;
+  return `This patch changes what ${n(e.usersPerDay)} people a day see, on ${e.screens.length} screen${e.screens.length === 1 ? "" : "s"}. The report came from ${e.asked.route} (${n(e.asked.usersPerDay)} a day)${others ? `; the other ${others} screen${others === 1 ? "" : "s"} nobody asked about: ${e.unasked.map(s => `${s.route} (${n(s.usersPerDay)} a day)`).join(", ")}` : ""}.`;
+}
 
 async function requireShake(issueKey, as = "user") {
   const shake = await getShake(issueKey, as);
@@ -168,8 +297,14 @@ async function runGate(issueKey, diff, { patchId = null, as = "user", by = "pane
     base: shake.codeMap ? `map:${shake.project ?? projectOf(issueKey)}` : `demo:${svc.bugOf(shake).pack ?? "shop"}`, // one codebase
     bug: shake.codeMap ? `${shake.route}|${shake.ownerFile}` : svc.bugOf(shake).id,
   });
+  // Exposure: how many people a day see the screens this patch changes, next to the one screen the report came from.
+  try {
+    const traffic = await trafficFor(shake, issueKey);
+    r.exposure = traffic ? svc.patchExposure(shake, r.files, traffic, await mapOf(shake)) : null;
+  } catch (e) { console.error(`exposure ${issueKey}: ${e.message}`); r.exposure = null; }
   const saved = { ...r, patchId, by, at: Date.now() };
   await store.setGate(issueKey, saved);
+  await recordGateFact(issueKey, shake, saved);
   await audit({ kind: "gate", issueKey, by: by === "agent" ? "agent" : "person", detail: `${r.verdict}${patchId ? ` (${patchId})` : ""}: ${r.files.length} file${r.files.length === 1 ? "" : "s"} checked` });
   // The fix tells us which function was broken: start the silent-victim hunt in the background.
   // Only an ALLOW starts it on its own; a HOLD waits for a person (the "Find silent victims" button).
@@ -208,8 +343,12 @@ async function checkCollisions(issueKey, r, { base, bug }) {
     const og = await store.getGate(c.issue);
     if (!og) continue;
     const list = (og.collisions ?? []).filter(x => x.issue !== issueKey).concat({ issue: issueKey, files: c.files, sameFunctions: c.sameFunctions });
-    await store.setGate(c.issue, { ...og, verdict: og.verdict === "ALLOW" ? "HOLD" : og.verdict, collisions: list,
-      note: [og.note && !og.note.startsWith("fix collision") ? og.note : null, `fix collision: ${issueKey}'s open fix also edits ${c.files.map(f => f.split("/").pop()).join(", ")}. Merge one, then gate the other again`].filter(Boolean).join("; ") });
+    const changed = { ...og, verdict: og.verdict === "ALLOW" ? "HOLD" : og.verdict, collisions: list,
+      note: [og.note && !og.note.startsWith("fix collision") ? og.note : null, `fix collision: ${issueKey}'s open fix also edits ${c.files.map(f => f.split("/").pop()).join(", ")}. Merge one, then gate the other again`].filter(Boolean).join("; ") };
+    await store.setGate(c.issue, changed);
+    // The other bug's case file learns it too: its last gate fact is replaced, so a decision resting on its ALLOW falls.
+    const otherShake = await getShake(c.issue, "app").catch(() => null);
+    if (otherShake) await recordGateFact(c.issue, { ...otherShake, shakeId: c.issue }, changed);
   }
   if (hits.length) await audit({ kind: "collision", issueKey, by: "person", detail: `Fix collision with ${hits.map(c => c.issue).join(", ")}: both held for a person` });
 }
@@ -254,6 +393,7 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     ms: { total: v.ms },
     finishedAt: v.finishedAt,
     victims: v.rows.slice(offset, offset + limit).map(unpackVictim),
+    clock: clockOf(v),
     charts: victimCharts(v),
     total: v.rows.length,
     sampleNotice: v.rows.length ? noticeFor(unpackVictim(v.rows[0]), v) : null,
@@ -283,11 +423,12 @@ resolver.define("getState", async req => {
       codeMap: map ? { ...map.meta, screens: screensAndComponents(map.codegraph) } : null };
   }
   const payload = { ...shake, shakeId: issueKey };
-  const [gate, victims] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
+  const [gate, victims, deadline] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey), deadlineOf(issueKey)]);
   if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(issueKey, victims);
   return {
     issueKey,
     shake: payload,
+    deadline,
     scope: await scopeOf(payload),
     codeMap: payload.codeMap ? await getCodeMapMeta(payload.project) : null,
     gate: gate ?? null,
@@ -424,7 +565,7 @@ async function triageFor(jql, as = "user") {
   return triage(issues, async key => {
     const [gate, victims] = await Promise.all([store.getGate(key), store.getVictims(key)]);
     if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(key, victims, as);
-    return { gate, victims };
+    return { gate, victims, clock: clockOf(victims) };
   });
 }
 // Free vs paid (Marketplace licensing). Free: fix scope, the gate, the blast radius map, Rovo/MCP tools, Bitbucket check.
@@ -721,6 +862,35 @@ resolver.define("getOwnSessions", async req => {
   return { uploaded: true, sessions: meta.sessions, uploadedAt: meta.uploadedAt, builds: meta.builds, reportedBuild: shake.build, laterBuilds: order.includes(shake.build) ? later : [] };
 });
 
+// ---- Case file (panel) ----
+// A bug gated or searched before its case file existed: record those stored results as facts, at the time they happened.
+async function backfillFacts(doc, issueKey) {
+  const [gate, v] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
+  if (gate && !doc.facts.gate) cf.recordFact(doc, "gate", gateFactText(gate), { verdict: gate.verdict, files: gate.files.filter(f => !svc.isTestFile(f.file)).map(f => f.file), note: gate.note ?? null }, gate.at ?? Date.now());
+  if (v?.status === "done" && !doc.facts.victims) {
+    const rx = !v.own && svc.bugOf(v.shake).pack === "pharmacy", ck = clockOf(v);
+    cf.recordFact(doc, "victims", v.own
+      ? `Up to ${n(v.confirmed)} people opened a screen drawing the fixed code on a bad build (own sessions, no replay: an upper bound)`
+      : `${n(v.confirmed)} ${rx ? "patients" : "customers"} saw this bug and never reported it (graph + replay, 0 false alarms)${ck ? `; ${n(ck.perHour)} an hour while the bad build was live` : ""}`,
+      { count: v.confirmed }, v.finishedAt ?? Date.now());
+  }
+}
+async function caseView(issueKey, asOf = null) {
+  const shake = await requireShake(issueKey);
+  let doc = await store.getCase(issueKey);
+  if (!doc?.facts?.scope || !doc.backfilled) {
+    doc = await withCase(issueKey, async d => { await ensureScopeFact(d, { ...shake, shakeId: issueKey }); await backfillFacts(d, issueKey); d.backfilled = true; return d; });
+  }
+  const at = Number(asOf) > 0 ? Number(asOf) : Date.now();
+  return { issueKey, live: !(Number(asOf) > 0), ...cf.readCase(doc, at) };
+}
+resolver.define("getCaseFile", async req => caseView(keyFrom(req), req.payload?.asOf ?? null));
+resolver.define("addToCaseFile", async req => {
+  const issueKey = keyFrom(req);
+  const r = await addCaseEntry(issueKey, req.payload ?? {}, caseAuthor("person", req.context?.accountId));
+  return { added: r.entry.id, refuted: r.refuted, view: await caseView(issueKey) };
+});
+
 resolver.define("huntOwnVictims", async req => {
   const issueKey = keyFrom(req);
   const shake = await requireShake(issueKey);
@@ -761,6 +931,7 @@ resolver.define("postVerdict", async req => {
   await addComment(issueKey, adf.doc(
     adf.p(adf.b(`ShakeFix gate: ${gate.verdict}`), gate.patchId ? ` (sample patch ${gate.patchId})` : "", gate.note ? ` — ${gate.note}` : ""),
     adf.table(["File", "Function", "Verdict", "Why"], gate.files.map(f => [f.file.replace("src/frontend/", ""), f.fn, f.verdict, f.why])),
+    ...(gate.exposure ? [adf.p(adf.b("Exposure: "), exposureWords(gate.exposure))] : []),
     adf.p("Decided by Cypher queries on the code graph (Relate), not by an AI. HOLD needs a person to approve."),
   ));
   return { ok: true };
@@ -882,6 +1053,12 @@ export async function checkPatch(payload) {
       note: r.note,
       files: r.files.map(f => ({ file: f.file, function: f.fn, verdict: f.verdict, why: f.why, path: f.via?.length ? f.via.join(" -> ") : undefined })),
       collisions: r.collisions?.length ? r.collisions : undefined,
+      exposure: r.exposure ? {
+        peoplePerDayWhoSeeTheChangedScreens: r.exposure.usersPerDay,
+        screensChanged: r.exposure.screens.map(s => `${s.route} (${s.usersPerDay}/day)`),
+        theReportCameFrom: `${r.exposure.asked.route} (${r.exposure.asked.usersPerDay}/day)`,
+        inWords: exposureWords(r.exposure),
+      } : undefined,
       rules: RULES,
       whatToDo: r.verdict === "ALLOW" ? "You may open the pull request." : r.verdict === "HOLD" ? "Stop and ask a person to review the HOLD rows; do not merge on your own." : "Remove or revert the BLOCK rows, then check again.",
     };
@@ -897,9 +1074,11 @@ export async function findSilentVictims(payload) {
     const v = await store.getVictims(issueKey);
     if (v?.status === "done") {
       const view = victimsView(v, { limit: 10 });
+      const deadline = await deadlineOf(issueKey);
       return {
         issueKey,
         silentVictims: v.confirmed,
+        theClock: view.clock ? clockWords(view.clock, deadline, v.shake) : undefined,
         graphCandidates: v.candidates,
         droppedByReplay: v.candidates - v.confirmed,
         first10: view.victims,
@@ -918,6 +1097,50 @@ export async function findSilentVictims(payload) {
     if (job.status === "failed") return { issueKey, status: "failed", error: job.error };
     const total = sessionsFor(job.shake).length;
     return { issueKey, status: "running", searched: job.next, total, foundSoFar: job.rows.length, message: `Searched ${job.next} of ${total} sessions so far. Ask again to continue.` };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+// ---- Case file (Rovo agent + MCP tools): every agent working a bug reads and writes the same record ----
+export async function recordToCaseFile(payload, context) {
+  try {
+    const issueKey = keyFromAction(payload);
+    const type = String(payload?.entryType ?? "claim").toLowerCase();
+    if (!["claim", "question", "decision"].includes(type)) return { error: "entryType must be claim, question or decision (facts are recorded by ShakeFix itself)." };
+    const author = caseAuthor("agent", context?.principal?.accountId ?? payload?.context?.accountId ?? null, payload?.agentName);
+    const r = await addCaseEntry(issueKey, { ...payload, type }, author);
+    const v = await caseView(issueKey);
+    return {
+      issueKey,
+      recorded: r.entry.id,
+      contradictedByTheGraph: r.refuted.length ? r.refuted.map(x => x.why) : undefined,
+      caseFile: v.summary,
+      whatToDo: r.refuted.length
+        ? "ShakeFix's code graph contradicts this claim. Tell the user, and correct your work or your claim (record a new claim with replaces set to this entry's id)."
+        : type === "decision" ? "Recorded. If anything this decision rests on is replaced or contradicted later, the case file will say it no longer stands." : "Recorded.",
+    };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+export async function readCaseFile(payload) {
+  try {
+    const issueKey = keyFromAction(payload);
+    const asOf = payload?.asOf ? Date.parse(payload.asOf) : null;
+    if (payload?.asOf && Number.isNaN(asOf)) return { error: "asOf must be a date and time, for example 2026-12-19T14:00:00Z" };
+    const v = await caseView(issueKey, asOf);
+    return {
+      issueKey,
+      asOf: new Date(v.asOf).toISOString(),
+      summary: v.summary,
+      currentEntries: v.current.map(e => ({ id: e.id, type: e.type, by: e.byKind === "person" ? "a person" : e.by, at: new Date(e.at).toISOString(), text: e.text })),
+      disagreements: v.disagreements.map(d => ({ between: [d.from, d.to], why: d.why || `"${d.fromText}" vs "${d.toText}"` })),
+      openQuestions: v.openQuestions.map(q => ({ id: q.id, text: q.text })),
+      decisions: v.decisions.map(d => ({ id: d.id, text: d.text, stands: d.stands, restsOn: d.restsOn, whyNot: d.broken.map(b => b.why) })),
+      rules: "ShakeFix's facts (type fact) come from the code graph and the victim search; a claim they contradict is refuted. Read this before you work on the bug, and record your own claims and questions with record-to-case-file.",
+    };
   } catch (e) {
     return { error: e.message };
   }

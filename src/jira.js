@@ -40,6 +40,12 @@ export async function getIssue(key, as = "user") {
   return jira(as, route`/rest/api/3/issue/${key}?fields=summary,project,issuetype`);
 }
 
+// Every field of one issue (for the due date and the sprint field, whose custom field id differs per site).
+export async function getIssueFields(key, as = "user") {
+  const i = await jira(as, route`/rest/api/3/issue/${key}?fields=*all`);
+  return i?.fields ?? {};
+}
+
 export async function getShake(key, as = "user") {
   try {
     const p = await jira(as, route`/rest/api/3/issue/${key}/properties/${SHAKE_PROP}`);
@@ -132,6 +138,8 @@ export const store = {
   setGate: (key, v) => kvs.set(`gate:${key}`, v),
   getVictims: key => kvs.get(`victims:${key}`),
   setVictims: (key, v) => kvs.set(`victims:${key}`, v),
+  getCase: key => kvs.get(`case:${key}`),
+  setCase: (key, v) => kvs.set(`case:${key}`, v),
   getOwners: async () => (await kvs.get("settings:owners")) ?? [],
   setOwners: rows => kvs.set("settings:owners", rows),
   getSetting: k => kvs.get(`settings:${k}`),
