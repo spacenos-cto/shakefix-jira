@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import ForgeReconciler, {
   Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Select,
   Spinner, Stack, ProgressBar, User, Tab, TabList, TabPanel, Tabs, Text, TextArea, Code, Link, xcss, EmptyState,
-  Tag, TagGroup, Frame, BarChart, LineChart, Textfield, Label, Checkbox,
+  Tag, TagGroup, Frame, BarChart, LineChart, Textfield, Label, Checkbox, CodeBlock, Toggle,
 } from "@forge/react";
 import { invoke, events } from "@forge/bridge";
 import { askShakeFix, questionFor, rovoAvailable } from "./ask.js";
@@ -282,16 +282,16 @@ function Header({ state }) {
 
       <Spotlight tone={n.tone} icon={n.icon} title={n.title} body={n.body} action={<AskButton state={state} stage={stage} />} />
 
-      <Frame resource="risk" />
     </Stack>
   );
 }
 
 // ---------- tab: case file ----------
-// One shared record per bug for every agent and person working it. Relate answers: what do we believe now, what did
-// we believe then (the "as of" picker), where do we disagree, and does each decision still stand.
+// One shared record per bug for every agent and person working it. First screen: what changed for you, the summary,
+// decisions, disagreements (settle in one click), open questions, entries, add one. Search, the replay picture and
+// the Cypher behind each answer are one toggle away.
 const when = at => `${new Date(at).toISOString().slice(5, 16).replace("T", " ")} UTC`;
-const TYPE_LOOK = { fact: "success", claim: "default", decision: "new", question: "moved" };
+const TYPE_LOOK = { fact: "success", claim: "default", decision: "new", question: "moved", reply: "inprogress" };
 function Who({ e }) {
   if (e.byKind === "person" && e.accountId) return <User accountId={e.accountId} />;
   return <Text>{e.byKind === "shakefix" ? "ShakeFix (code graph)" : e.by}</Text>;
@@ -308,11 +308,11 @@ function AddToCase({ c, onAdded }) {
   const [res, setRes] = useState(null);
   const [formKey, setFormKey] = useState(0);
   const entries = c.current.filter(e => e.type !== "question").map(e => ({ label: `${e.id} · ${e.text.slice(0, 70)}`, value: e.id }));
-  const open = c.openQuestions.map(q => ({ label: `${q.id} · ${q.text.slice(0, 70)}`, value: q.id }));
+  const targets = [...c.openQuestions.map(q => ({ label: `${q.id} · question: ${q.text.slice(0, 64)}`, value: q.id })), ...entries];
   const add = async () => {
     setBusy(true); setRes(null);
     try {
-      const r = await invoke("addToCaseFile", { type, text, restsOn: type === "decision" ? restsOn : [], answers: answers ? [answers] : [], affected: type === "claim" ? affected : "", safeToMerge: type === "claim" && safe });
+      const r = await invoke("addToCaseFile", { type: answers && type === "claim" && !c.openQuestions.some(q => q.id === answers) ? "reply" : type, text, restsOn: type === "decision" ? restsOn : [], answers: answers ? [answers] : [], affected: type === "claim" ? affected : "", safeToMerge: type === "claim" && safe });
       setRes(r); setText(""); setRestsOn([]); setAnswers(null); setAffected(""); setSafe(false); setFormKey(k => k + 1);
       await onAdded(r.view);
     } catch (e) { setRes({ error: e.message }); } finally { setBusy(false); }
@@ -322,19 +322,19 @@ function AddToCase({ c, onAdded }) {
       <Stack space="space.100" key={`f${formKey}`}>
         <Kicker>ADD TO THE CASE FILE</Kicker>
         <Inline space="space.100" shouldWrap>
-          {["claim", "question", "decision"].map(t => <Button key={t} appearance={type === t ? "primary" : "default"} spacing="compact" onClick={() => setType(t)}>{t}</Button>)}
+          {[["claim", "Say what you found"], ["question", "Ask"], ["decision", "Decide"]].map(([t, label]) => <Button key={t} appearance={type === t ? "primary" : "default"} spacing="compact" onClick={() => setType(t)}>{label}</Button>)}
         </Inline>
-        <Label labelFor="case-text">{type === "decision" ? "The decision, in one sentence" : type === "question" ? "The question" : "What you claim, in one sentence"}</Label>
+        <Label labelFor="case-text">{type === "decision" ? "The decision, in one sentence" : type === "question" ? "The question" : "What you found, in one sentence"}</Label>
         <Textfield id="case-text" name="case-text" onChange={e => setText(e.target.value)} placeholder={type === "decision" ? "Merge the fix today" : type === "question" ? "Did checkout charge the wrong amount?" : "Only the cart line was affected"} />
-        {type === "decision" && <Select isMulti placeholder="Rests on… (pick the entries this decision depends on)" options={entries} onChange={v => setRestsOn((v ?? []).map(x => x.value))} />}
-        {type !== "question" && open.length > 0 && <Select isClearable placeholder="Answers an open question… (optional)" options={open} onChange={v => setAnswers(v?.value ?? null)} />}
+        {type === "decision" && <Select isMulti placeholder="Rests on… (what this decision depends on)" options={entries} onChange={v => setRestsOn((v ?? []).map(x => x.value))} />}
+        {type === "claim" && targets.length > 0 && <Select isClearable placeholder="Answers or replies to… (optional)" options={targets} onChange={v => setAnswers(v?.value ?? null)} />}
         {type === "claim" && (
           <Inline space="space.200" alignBlock="end" shouldWrap>
             <Stack space="space.050"><Label labelFor="case-affected">People affected (optional, checked by the graph)</Label><Textfield id="case-affected" name="case-affected" onChange={e => setAffected(e.target.value)} placeholder="e.g. 12" /></Stack>
-            <Checkbox label="This claim says the fix is safe to merge (checked against the gate)" onChange={e => setSafe(e.target.checked)} />
+            <Checkbox label="I say the fix is safe to merge (checked against the gate)" onChange={e => setSafe(e.target.checked)} />
           </Inline>
         )}
-        <ButtonGroup><Button appearance="primary" onClick={add} isDisabled={busy || !text.trim() || (type === "decision" && !restsOn.length)}>{busy ? "Recording…" : `Record this ${type}`}</Button></ButtonGroup>
+        <ButtonGroup><Button appearance="primary" onClick={add} isDisabled={busy || !text.trim() || (type === "decision" && !restsOn.length)}>{busy ? "Recording…" : "Record it"}</Button></ButtonGroup>
         {res?.error && <SectionMessage appearance="error" title="Not recorded"><Text>{res.error}</Text></SectionMessage>}
         {res?.refuted?.length > 0 && <SectionMessage appearance="warning" title="Recorded, and the code graph contradicts it"><Stack space="space.050">{res.refuted.map((x, i) => <Text key={`r${i}`}>{x.why}</Text>)}</Stack></SectionMessage>}
         {res?.added && !res.refuted?.length && <SectionMessage appearance="success" title={`Recorded as ${res.added}`}><Text>Every agent and person working this bug now sees it.</Text></SectionMessage>}
@@ -343,76 +343,153 @@ function AddToCase({ c, onAdded }) {
   );
 }
 
+// A Vine-style list: type, who, when, the entry, replies, and Withdraw for your own.
+function EntryList({ list, byId, refuted, me, busy, act, open = null }) {
+  if (!list.length) return null;
+  return (
+    <Stack space="space.100">
+      {list.map(e => (
+        <Box key={e.id} xcss={entryRow}>
+          <Stack space="space.050">
+            <Text>{e.text}</Text>
+            <Inline space="space.075" alignBlock="center" shouldWrap>
+              <Lozenge appearance={TYPE_LOOK[e.type] ?? "default"}>{e.type}</Lozenge>
+              {refuted.has(e.id) && <Lozenge appearance="removed">refuted by the graph</Lozenge>}
+              {open && (open.has(e.id) ? <Lozenge appearance="moved">open</Lozenge> : <Lozenge appearance="success">answered</Lozenge>)}
+              {e.signedByAgent && <Lozenge appearance="new">signed offline</Lozenge>}
+              <Who e={e} />
+              <Text size="small" color="color.text.subtlest">{`· ${when(e.at)} · ${e.id}`}</Text>
+              {e.replies.length > 0 && <Text size="small" color="color.text.subtle">{`· ${e.replies.length} repl${e.replies.length === 1 ? "y" : "ies"}: ${e.replies.map(r => `"${(byId[r]?.text ?? r).slice(0, 40)}"`).join(", ")}`}</Text>}
+              {e.authorId && e.authorId === me && e.type !== "fact" && <Button spacing="compact" appearance="subtle" isDisabled={busy} onClick={() => act("withdrawEntry", { id: e.id })}>Withdraw</Button>}
+            </Inline>
+          </Stack>
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+const searchBox = xcss({ width: "260px" });
+const entryRow = xcss({ paddingBlock: "space.100", borderBottomWidth: "border.width", borderBottomStyle: "solid", borderBottomColor: "color.border" });
+
 function CaseTab() {
   const [c, setC] = useState(null);
   const [error, setError] = useState(null);
-  const load = useCallback(asOf => invoke("getCaseFile", asOf ? { asOf } : {}).then(setC).catch(e => setError(e.message)), []);
-  useEffect(() => { load(null); }, [load]);
+  const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState(null);
+  const load = useCallback(() => invoke("getCaseFile").then(setC).catch(e => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
   if (!c) return error ? <Problem error={error} /> : <Inline space="space.100" alignBlock="center"><Spinner /><Text>Reading the case file…</Text></Inline>;
   const byId = Object.fromEntries(c.current.map(e => [e.id, e]));
-  const refuted = new Set(c.disagreements.filter(d => byId[d.from]?.type === "fact").map(d => d.to));
-  const moments = [{ label: "Now", value: "" }, ...[...c.moments].reverse().map(m => ({ label: `As of ${when(m.at)} · ${m.label}`, value: String(m.at) }))];
+  const refuted = new Set(c.disagreements.filter(d => d.fromType === "fact").map(d => d.to));
+  const act = async (name, payload) => {
+    setBusy(true); setError(null);
+    try { const r = await invoke(name, payload); if (r?.view) setC(r.view); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  const lookUp = async payload => { setFound(null); try { setFound(await invoke("getCaseFile", payload)); } catch (e) { setError(e.message); } };
   const falls = c.decisions.filter(d => !d.stands);
+  const claims = [...c.current].reverse().filter(e => e.type !== "question" && e.type !== "decision");
+  const questions = [...c.current].reverse().filter(e => e.type === "question");
+  const news = c.changed && !c.changed.first ? c.changed.items : [];
   return (
     <Stack space="space.200">
-      <Text>One record for everyone working this bug: coding agents over MCP, the Rovo agent, people here, and ShakeFix's own facts from the code graph. Nothing is deleted; a newer entry replaces an older one. Pick a moment to see what everyone believed then.</Text>
-      <Select options={moments} placeholder="Now" onChange={o => load(o?.value ? Number(o.value) : null)} />
-      <Card accent={falls.length ? "danger" : c.disagreements.length ? "warning" : "success"} kicker={c.live ? "CASE FILE · NOW" : `CASE FILE · AS OF ${when(c.asOf)}`}>
-        <Text weight="medium">{c.summary}</Text>
+      {news.length > 0 && (
+        <SectionMessage appearance="discovery" title={`Since you last looked (${when(c.changed.since)})`}>
+          <Stack space="space.050">{news.map((x, i) => <Text key={`n${i}`}>{x.text}</Text>)}{c.changed.newEntries > 0 && <Text size="small">{`${c.changed.newEntries} new entr${c.changed.newEntries === 1 ? "y" : "ies"} by others in all.`}</Text>}</Stack>
+        </SectionMessage>
+      )}
+      <Card accent={falls.length ? "danger" : c.disagreements.length ? "warning" : "success"} kicker="CASE FILE · ONE RECORD FOR EVERYONE ON THIS BUG">
+        <Stack space="space.075">
+          <Text weight="medium">{c.summary}</Text>
+          <Text size="small" color="color.text.subtle">Coding agents (over MCP), the Rovo agent, people here and ShakeFix all write to it. ShakeFix's facts come from the code graph, so a claim that contradicts them is marked refuted.</Text>
+        </Stack>
       </Card>
 
-      {c.decisions.length > 0 && (
-        <Stack space="space.100">
-          <Heading size="xsmall">Does each decision still stand?</Heading>
+      {c.live && <AddToCase c={c} onAdded={v => { if (v) setC(v); }} />}
+
+      <Tabs id="case-tabs">
+        <TabList>
+          <Tab>{`Claims ${claims.length}`}</Tab>
+          <Tab>{`Decisions ${c.decisions.length}${falls.length ? ` · ${falls.length} fell` : ""}`}</Tab>
+          <Tab>{`Questions ${questions.length}${c.openQuestions.length ? ` · ${c.openQuestions.length} open` : ""}`}</Tab>
+          <Tab>{`Conflicts ${c.disagreements.length}`}</Tab>
+        </TabList>
+        <TabPanel><Box paddingBlock="space.150"><EntryList list={claims} byId={byId} refuted={refuted} me={c.me} busy={busy} act={act} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><Stack space="space.100">
+          {c.decisions.length === 0 && <Text color="color.text.subtle">No decisions yet. Record one with "Decide", and pick what it rests on: if any of that is replaced or contradicted later, ShakeFix says it no longer stands.</Text>}
           {c.decisions.map(d => (
             <Panel key={d.id} accent={d.stands ? "success" : "danger"}>
               <Stack space="space.075">
                 <Inline space="space.100" alignBlock="center" shouldWrap>
                   <Lozenge appearance={d.stands ? "success" : "removed"} isBold>{d.stands ? "stands" : "no longer stands"}</Lozenge>
                   <Text weight="bold">{d.text}</Text>
-                  <Text size="small" color="color.text.subtlest">{`${d.id} · rests on ${d.restsOn.join(", ") || "nothing"}`}</Text>
                 </Inline>
-                {d.broken.map((b, i) => <Text key={`b${i}`}>{`Because ${b.why}.${b.chain.length > 2 ? ` Path: ${b.chain.join(" → ")}` : ""}`}</Text>)}
+                {d.broken.map((x, k) => <Text key={`b${k}`}>{`Because ${x.why}.`}</Text>)}
+                <Text size="small" color="color.text.subtlest">{`${d.id} · rests on ${d.restsOn.map(id => `${id} (${(byId[id]?.text ?? "").slice(0, 40)}…)`).join(", ") || "nothing"}`}</Text>
               </Stack>
             </Panel>
           ))}
-        </Stack>
-      )}
-
-      {c.disagreements.length > 0 && (
-        <Stack space="space.100">
-          <Heading size="xsmall">Where the case file disagrees</Heading>
-          {c.disagreements.map((d, i) => (
-            <Panel key={`d${i}`} accent="warning">
-              <Stack space="space.050">
+        </Stack></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><Stack space="space.100">
+          {questions.length === 0 && <Text color="color.text.subtle">No questions yet. Anyone, or any agent, can ask one; an answer closes it.</Text>}
+          <EntryList list={questions} byId={byId} refuted={refuted} me={c.me} busy={busy} act={act} open={new Set(c.openQuestions.map(q => q.id))} />
+        </Stack></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><Stack space="space.100">
+          {c.disagreements.length === 0 && <Text color="color.text.subtle">No conflicts. When two current entries disagree (or the code graph refutes a claim), they show here for a person to settle in one click.</Text>}
+          {c.disagreements.map((d, k) => (
+            <Panel key={`d${k}`} accent="warning">
+              <Stack space="space.075">
                 <Text weight="medium">{d.why || "These two entries disagree."}</Text>
                 <Text size="small">{`${d.from} (${d.fromBy}): ${d.fromText}`}</Text>
                 <Text size="small">{`${d.to} (${d.toBy}): ${d.toText}`}</Text>
+                <ButtonGroup>
+                  <Button spacing="compact" appearance="primary" isDisabled={busy || d.toType === "fact"} onClick={() => act("settleConflict", { keep: d.from, drop: d.to })}>{`Keep ${d.from}`}</Button>
+                  <Button spacing="compact" isDisabled={busy || d.fromType === "fact"} onClick={() => act("settleConflict", { keep: d.to, drop: d.from })}>{d.fromType === "fact" ? `${d.from} is a graph fact` : `Keep ${d.to}`}</Button>
+                </ButtonGroup>
               </Stack>
             </Panel>
           ))}
+        </Stack></Box></TabPanel>
+      </Tabs>
+      {c.replaced.length > 0 && <Text size="small" color="color.text.subtlest">{`Replaced, kept for the record: ${c.replaced.map(r => `${r.id} (by ${r.replacedBy})`).join(", ")}.`}</Text>}
+      <Problem error={error} />
+
+      <Inline space="space.100" alignBlock="center">
+        <Toggle id="case-more" isChecked={more} onChange={() => setMore(m => !m)} label="Show more" />
+        <Text size="small" color="color.text.subtle">More: search, replay any moment, and the Cypher behind each answer</Text>
+      </Inline>
+      {more && (
+        <Stack space="space.200">
+          <Box xcss={card}>
+            <Stack space="space.100">
+              <Kicker>SEARCH THIS CASE FILE</Kicker>
+              <Inline space="space.100" alignBlock="end" shouldWrap>
+                <Box xcss={searchBox}><Textfield id="case-q" name="case-q" onChange={e => setQuery(e.target.value)} placeholder="e.g. price rounding" /></Box>
+                <Button onClick={() => lookUp({ search: query })} isDisabled={!query.trim()}>Search</Button>
+              </Inline>
+              {c.topics.length > 0 && <Inline space="space.075" shouldWrap alignBlock="center"><Text size="small">About:</Text>{c.topics.map(t => <Button key={t.topic} spacing="compact" appearance="subtle" onClick={() => lookUp({ about: t.topic })}>{`${t.topic} (${t.entries})`}</Button>)}</Inline>}
+              {found?.search && (found.search.results.length ? found.search.results.map(r => <Text key={r.id}>{`${r.id}${r.replaced ? " (replaced)" : ""}: ${r.text}`}</Text>) : <Text>Nothing found.</Text>)}
+              {found?.about && (
+                <Stack space="space.050">
+                  <Text weight="medium">{`On this bug, about ${found.about.topic}:`}</Text>
+                  {found.about.entries.map(r => <Text key={r.id}>{`${r.id}${r.replaced ? " (replaced)" : ""}: ${r.text}`}</Text>)}
+                  {found.elsewhere?.length > 0 && <><Text weight="medium">{`Said on other bugs about ${found.about.topic}:`}</Text>{found.elsewhere.map((x, i) => <Text key={`o${i}`}>{`${x.issue} ${x.id} (${x.type}, ${x.by}): ${x.text}`}</Text>)}</>}
+                </Stack>
+              )}
+            </Stack>
+          </Box>
+          <Stack space="space.100">
+            <Kicker>REPLAY: DRAG TO ANY MOMENT</Kicker>
+            <Frame resource="case" />
+          </Stack>
+          <Stack space="space.100">
+            <Kicker>THE CYPHER BEHIND EACH ANSWER (RELATE, INSIDE THIS APP)</Kicker>
+            {Object.entries(c.cypher).map(([name, q]) => <Stack key={name} space="space.050"><Text weight="medium">{name}</Text><CodeBlock text={q} language="sql" showLineNumbers={false} /></Stack>)}
+          </Stack>
+          <Inset><Text size="small">{c.verified.ok ? `Tamper check: all ${c.verified.changes} changes are hash-chained and ${c.verified.signed} are signed (Ed25519); none were altered.` : `Tamper check FAILED at change ${c.verified.broken.c} (${c.verified.broken.id}): ${c.verified.broken.why}.`}</Text></Inset>
         </Stack>
       )}
-
-      {c.openQuestions.length > 0 && (
-        <SectionMessage appearance="information" title={`${c.openQuestions.length} open question${c.openQuestions.length === 1 ? "" : "s"}`}>
-          <Stack space="space.050">{c.openQuestions.map(q => <Text key={q.id}>{`${q.id}: ${q.text}`}</Text>)}</Stack>
-        </SectionMessage>
-      )}
-
-      <DynamicTable
-        head={{ cells: ["", "Type", "By", "When", "Entry"].map(h => ({ key: h || "id", content: h })) }}
-        rows={[...c.current].reverse().map(e => ({ key: e.id, cells: [
-          { key: "id", content: <Text size="small">{e.id}</Text> },
-          { key: "t", content: <Inline space="space.050" shouldWrap><Lozenge appearance={TYPE_LOOK[e.type] ?? "default"}>{e.type}</Lozenge>{refuted.has(e.id) && <Lozenge appearance="removed">refuted by the graph</Lozenge>}</Inline> },
-          { key: "b", content: <Who e={e} /> },
-          { key: "w", content: <Text size="small">{when(e.at)}</Text> },
-          { key: "x", content: <Text>{e.text}</Text> },
-        ] }))}
-      />
-      {c.replaced.length > 0 && <Text size="small" color="color.text.subtlest">{`Replaced, kept for the record: ${c.replaced.map(r => `${r.id} (by ${r.replacedBy})`).join(", ")}. Pick an earlier moment to read them as they were.`}</Text>}
-      {c.live && <AddToCase c={c} onAdded={v => { if (v) setC(v); }} />}
-      <Inset><Inline spread="space-between" alignBlock="center" shouldWrap space="space.100"><Meta items={[["Engine", c.engine.name], ["Cypher statements", String(c.engine.statements)], ["Also from", "Rovo agent and MCP (read-case-file, record-to-case-file)"]]} /><TrustNote>Facts come from the code graph; a claim they contradict is refuted</TrustNote></Inline></Inset>
     </Stack>
   );
 }
@@ -578,6 +655,7 @@ function VictimsTab({ state, onRefresh }) {
   const [busy, setBusy] = useState(false);
   const [task, setTask] = useState(null);
   const [error, setError] = useState(null);
+  const [evidence, setEvidence] = useState(false);
 
   // Each call searches the next chunks of sessions (well inside Forge's time limit) and saves progress.
   useEffect(() => {
@@ -662,6 +740,11 @@ function VictimsTab({ state, onRefresh }) {
           </Stack>
         </Card>
       )}
+      <Inline space="space.100" alignBlock="center">
+        <Toggle id="victims-evidence" isChecked={evidence} onChange={() => setEvidence(x => !x)} label="Show the evidence" />
+        <Text size="small" color="color.text.subtle">Show the evidence: every session accounted for, charts, and how other methods do</Text>
+      </Inline>
+      {evidence && (<Stack space="space.200">
       {v.ruledOut && (
         <Box xcss={card}>
           <Stack space="space.100">
@@ -707,6 +790,8 @@ function VictimsTab({ state, onRefresh }) {
       ) : (
         <Text size="small" color="color.text.subtlest">True count {fmt(state.truthCount)}, counted without the graph by recomputing every {rx ? "medication list" : "order page"} on the bad build (npm run proof).</Text>
       )}
+      </Stack>)}
+      <Heading size="small">{`Tell the ${fmt(v.confirmed)} ${rx ? "patients" : "customers"}`}</Heading>
       <WroteIn total={v.confirmed} />
       {v.sampleNotice && <SectionMessage appearance="information" title="Draft notice (never sent by the app)"><Text>{v.sampleNotice}</Text></SectionMessage>}
       <DynamicTable
@@ -860,16 +945,22 @@ function ProofTab({ state }) {
       <DynamicTable
         head={{ cells: [{ key: "c", content: "Claim" }, { key: "n", content: "Number" }] }}
         rows={[
-          ["Gate matches hand labels written before it ran", "18 / 18 patches (12 cart, 3 order page, 3 patient portal)"],
+          ["Gate matches hand labels written before it ran", "19 / 19 patches (12 cart, 3 order page, 4 patient portal)"],
           ["Harmful patches that pass their test and would ship without a gate", "4 (P03, P06, P07, P12) → 0 with ShakeFix"],
           ...(state.allBugs ?? []).map(b => [`Silent victims found / true count: ${b.title.toLowerCase()}`, `${fmt(b.truthCount)} / ${fmt(b.truthCount)}, 0 false alarms`]),
           ["Log search (no graph)", `${fmt(B.logSearch.found)} flagged, ${fmt(B.logSearch.falseAlarms)} false alarms`],
           ["Same screen + product as the reporter", `${B.sameAsReporter.recall}% recall`],
           ["10 real human fixes from the shop's history", "ALLOW 3 · HOLD 1 · BLOCK 6 (published as a miss)"],
           ["AI agent alone vs with the gate (same ticket)", "HOLD (no test, unasked extra change) vs ALLOW (new test, nothing extra)"],
+          ["24 real merged AI-agent PRs (one public app)", "both that later needed a fix were held or blocked; also 19 of 22 fine ones (too strict, published)"],
+          ["The clock: people an hour while the bad build was live", "cart 54.7 · patient portal 20.9 · order page 38.5 (live); hold-out error ≤ 9%"],
+          ["Exposure: people a day who see what a patch changes", "cart-only fix 1,737 on 1 screen · shared-component patch 2,001 on 4 screens"],
+          ["Case file: teammate questions answered (scripted story)", "shared record 10 / 10 · best single writer alone 1 / 10"],
         ].map(([c, n], i) => ({ key: `p${i}`, cells: [{ key: "c", content: c }, { key: "n", content: n }] }))}
       />
-      <Text size="small" color="color.text.subtlest">Sessions are simulated from the shop's own load-generator model. See MISSES.md in the repository for everything that did not work.</Text>
+      <Text size="small" color="color.text.subtlest">Sessions are simulated from each app's own load model. See MISSES.md in the repository for everything that did not work.</Text>
+      <Heading size="xsmall">Risk radar and lifecycle for this bug</Heading>
+      <Frame resource="risk" />
     </Stack>
   );
 }
@@ -893,21 +984,19 @@ function App() {
       <Header state={state} />
       <Tabs id="shakefix-tabs">
         <TabList>
-          <Tab>{`Fix scope (${state.scope.scope.length})`}</Tab>
-          <Tab>{state.gate ? `Gate: ${state.gate.verdict}` : "Gate a patch"}</Tab>
-          <Tab>{v?.status === "done" ? `Silent victims (${fmt(v.confirmed)})` : "Silent victims"}</Tab>
+          <Tab>{state.gate ? `Fix it safely · ${state.gate.verdict}` : "Fix it safely"}</Tab>
+          <Tab>{v?.status === "done" ? `Who it hurt (${fmt(v.confirmed)})` : "Who it hurt"}</Tab>
           <Tab>Case file</Tab>
           <Tab>Who to call</Tab>
           <Tab>Proof</Tab>
         </TabList>
-        <TabPanel><Box paddingBlock="space.150"><ScopeTab scope={state.scope} /></Box></TabPanel>
-        <TabPanel><Box paddingBlock="space.150"><GateTab patches={state.patches} gate={state.gate} route={state.shake.route} onGated={load} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><Stack space="space.300"><GateTab patches={state.patches} gate={state.gate} route={state.shake.route} onGated={load} /><Stack space="space.100"><Heading size="small">What a fix may touch</Heading><ScopeTab scope={state.scope} /></Stack></Stack></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><VictimsTab state={state} onRefresh={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><CaseTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><WhoTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><ProofTab state={state} /></Box></TabPanel>
       </Tabs>
-      <Text size="small" color="color.text.subtlest">{PROMISE} AI proposes, the graph decides, a person approves anything on HOLD. Also in Rovo chat (ShakeFix agent), for coding agents over MCP, and as a Bitbucket merge check.</Text>
+      <Text size="small" color="color.text.subtlest">Three jobs: find who the bug hurt, let AI fix it without breaking more, keep everyone on the same page. AI proposes, the graph decides, a person approves anything on HOLD. Also in Rovo chat, for coding agents over MCP, and as a Bitbucket merge check.</Text>
     </Stack>
   );
 }

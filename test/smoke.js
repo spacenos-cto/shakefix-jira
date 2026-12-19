@@ -709,4 +709,163 @@ await ok("case file: a fix collision on another bug replaces that bug's gate fac
   assert.ok(world.kv.get("case:SHOP-70").entries.length <= 150);
 });
 
+const asPerson = (key, accountId, payload = {}) => ({ payload, context: { accountId, extension: { issue: { key } } } });
+
+await ok("case file: when a decision falls, ShakeFix comments on the issue and names its author", async () => {
+  const c = (world.comments["SHOP-70"] ?? []).map(x => JSON.stringify(x)).find(x => x.includes("no longer stands"));
+  assert.ok(c, "a comment says the decision no longer stands");
+  assert.match(c, /Merge P01 today and tell the 1,450/);
+  assert.match(c, /was replaced by/);
+});
+
+await ok("case file: 'since you last looked' tells a person their question was answered, their decision fell, and a new disagreement", async () => {
+  world.issues["SHOP-72"] = { key: "SHOP-72", fields: { project: { key: "SHOP" } } };
+  await R.attachDemoShake(asPanel("SHOP-72", { bug: "cart" }));
+  await R.gatePatch(asPanel("SHOP-72", { patchId: "P01" }));
+  const q = await R.addToCaseFile(asPerson("SHOP-72", "acct-dana", { type: "question", text: "Did checkout charge the wrong amount?" }));
+  const d = await R.addToCaseFile(asPerson("SHOP-72", "acct-dana", { type: "decision", text: "Ship P01 tonight", restsOn: ["gate"] }));
+  assert.equal(d.view.changed.items.length, 0, "nothing new for Dana right after she wrote");
+  await app.recordToCaseFile({ issueKey: "SHOP-72", entryType: "claim", text: "No: checkout charged the right amount", agentName: "Rovo", answers: q.added });
+  await app.recordToCaseFile({ issueKey: "SHOP-72", entryType: "claim", text: "The bug is in the currency switcher", agentName: "Cursor", rootCauseFile: "CurrencySwitcher.tsx" });
+  await app.recordToCaseFile({ issueKey: "SHOP-72", entryType: "reply", text: "Agreed, tonight works", agentName: "Claude Code", answers: d.added });
+  await app.checkPatch({ issueKey: "SHOP-72", diff: svc.samplePatch("P03").diff });
+  const v = await R.getCaseFile(asPerson("SHOP-72", "acct-dana"));
+  const said = v.changed.items.map(i => i.text).join(" | ");
+  assert.match(said, /Your question E\d+ was answered by Rovo/);
+  assert.match(said, /Claude Code replied to your E\d+/);
+  assert.match(said, /Your decision E\d+ "Ship P01 tonight" no longer stands/);
+  assert.match(said, /New disagreement: CurrencySwitcher\.tsx is not on the path/);
+  assert.equal(v.me, "acct:acct-dana");
+  const again = await R.getCaseFile(asPerson("SHOP-72", "acct-dana"));
+  assert.equal(again.changed.items.length, 0, "read once, the digest empties");
+  const forAgent = await app.readCaseFile({ issueKey: "SHOP-72", agentName: "Cursor" });
+  assert.ok(Array.isArray(forAgent.sinceYouLastRead));
+});
+
+await ok("case file: settle a disagreement in one click (a graph fact can't be overruled), withdraw your own entry, search, and what other bugs said about a file", async () => {
+  const v = await R.getCaseFile(asPerson("SHOP-72", "acct-dana"));
+  const d = v.disagreements.find(x => /CurrencySwitcher/.test(x.why));
+  await assert.rejects(R.settleConflict(asPerson("SHOP-72", "acct-dana", { keep: d.to, drop: d.from })), /fact from the code graph/);
+  const s = await R.settleConflict(asPerson("SHOP-72", "acct-dana", { keep: d.from, drop: d.to }));
+  assert.equal(s.view.disagreements.filter(x => /CurrencySwitcher/.test(x.why)).length, 0);
+  assert.match(s.view.current.find(e => e.id === s.added).text, /^Settled: keep E\d+/);
+  const mine = s.view.current.find(e => e.authorId === "acct:acct-dana" && e.type === "question");
+  await assert.rejects(R.withdrawEntry(asPerson("SHOP-72", "acct-other", { id: mine.id })), /only the person or agent who wrote/);
+  const w = await R.withdrawEntry(asPerson("SHOP-72", "acct-dana", { id: mine.id }));
+  assert.ok(w.view.replaced.some(r => r.id === mine.id));
+  const found = await R.getCaseFile(asPerson("SHOP-72", "acct-dana", { search: "checkout charged" }));
+  assert.ok(found.search.results.some(r => /checkout charged the right amount/.test(r.text)));
+  assert.ok(found.cypher["Search"].includes("CONTAINS"), "the Cypher behind the search is shown");
+  await app.recordToCaseFile({ issueKey: "SHOP-70", entryType: "claim", text: "CartItem rounds up the carried cents", agentName: "Claude Code", rootCauseFile: "CartItem.tsx" });
+  const about = await R.getCaseFile(asPerson("SHOP-72", "acct-dana", { about: "CartItem.tsx" }));
+  assert.ok(about.elsewhere.some(x => x.issue === "SHOP-70" && /rounds up/.test(x.text)), "what another bug's case file said about CartItem.tsx");
+});
+
+await ok("case file: every change is hash-chained and signed; altering one stored character is caught and named", async () => {
+  const v = await R.getCaseFile(asPanel("SHOP-72"));
+  assert.equal(v.verified.ok, true);
+  assert.equal(v.verified.signed, v.verified.changes);
+  assert.ok(world.secrets.get("case:signingKey").privatePem.includes("PRIVATE KEY"), "the signing key lives in Forge secret storage");
+  const doc = world.kv.get("case:SHOP-72");
+  const victim = doc.entries.find(e => e.type === "fact");
+  victim.text = victim.text.replace("Fix scope", "Fix sc0pe");
+  const t = await R.getCaseFile(asPanel("SHOP-72"));
+  assert.equal(t.verified.ok, false);
+  assert.equal(t.verified.broken.id, victim.id);
+  assert.match(t.verified.broken.why, /changed after it was recorded/);
+  victim.text = victim.text.replace("Fix sc0pe", "Fix scope");
+  assert.equal((await app.readCaseFile({ issueKey: "SHOP-72" })).tamperCheck.startsWith("All "), true);
+});
+
+await ok("case file replay: the frame gets every entry and link with its time, and Relate answers as of any moment", async () => {
+  const g = await R.getCaseGraph(asPanel("SHOP-70"));
+  assert.ok(g.entries.length > 5 && g.links.length > 3);
+  const early = g.entries.find(e => e.kind === undefined && /Merge P01/.test(e.text));
+  const before = await R.getCaseAt(asPanel("SHOP-70", { asOf: early.at }));
+  assert.equal(before.decisions.find(d => d.id === early.id).stands, true);
+  const now = await R.getCaseAt(asPanel("SHOP-70", { asOf: Date.now() }));
+  assert.equal(now.decisions.find(d => d.id === early.id).stands, false);
+});
+
+await ok("offline agent copy: pull the signed case file, push entries written offline and signed by the agent's own key; forged or stolen names are refused", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const cfm = await import("../src/shakefix/casefile.js");
+  const k = generateKeyPairSync("ed25519");
+  const pem = k.publicKey.export({ type: "spki", format: "pem" });
+  world.secrets.set("settings:uploadKey", "ci-key-123");
+  const call = (body, key = "ci-key-123") => app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"], action: ["case"] }, headers: { "x-shakefix-key": [key] }, body: JSON.stringify(body) });
+  assert.equal((await call({ op: "pull", issueKey: "SHOP-72" }, "wrong")).statusCode, 401);
+  const pulled = JSON.parse((await call({ op: "pull", issueKey: "SHOP-72" })).body);
+  assert.ok(pulled.doc.entries.length > 5);
+  assert.equal(cfm.verifyChain(pulled.doc, pulled.keys).ok, true, "the agent can verify the whole chain itself");
+  const writtenAt = Date.now() - 3600_000; // written an hour ago, offline
+  const q = { tempId: "P1", type: "question", text: "Does the order page round too?", writtenAt };
+  const c = { tempId: "P2", type: "claim", text: "Yes, I reproduced it offline on the order page", writtenAt, answers: "P1", rootCauseFile: "CartItem.tsx" };
+  for (const ch of [q, c]) ch.sig = cfm.signAuthored(ch, "Laptop Claude", k.privateKey);
+  const bad = { tempId: "P3", type: "claim", text: "forged", writtenAt, sig: cfm.signAuthored({ type: "claim", text: "something else", writtenAt }, "Laptop Claude", k.privateKey) };
+  const pushed = JSON.parse((await call({ op: "push", issueKey: "SHOP-72", agent: { name: "Laptop Claude", publicKeyPem: pem }, changes: [q, c, bad] })).body);
+  assert.equal(pushed.applied.length, 2);
+  assert.equal(pushed.rejected[0].tempId, "P3");
+  const claim = pushed.doc.entries.find(e => e.id === pushed.applied[1].id);
+  assert.equal(claim.writtenAt, writtenAt);
+  assert.ok(pushed.doc.links.some(l => l.type === "ANSWERS" && l.from === claim.id && l.to === pushed.applied[0].id), "the offline answer is linked to the offline question");
+  assert.equal(cfm.verifyChain(pushed.doc, pushed.keys).ok, true, "the agent's own signature verifies inside the chain");
+  const other = generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" });
+  const stolen = await call({ op: "push", issueKey: "SHOP-72", agent: { name: "laptop claude", publicKeyPem: other }, changes: [] });
+  assert.equal(stolen.statusCode, 500);
+  assert.match(JSON.parse(stolen.body).error, /already registered/);
+  const v = await R.getCaseFile(asPanel("SHOP-72"));
+  assert.ok(v.current.some(e => e.signedByAgent && /reproduced it offline/.test(e.text)));
+});
+
+await ok("offline agent copy (cli/case-lib.mjs): reads offline from the verified local copy, queues signed entries, sends them on the next sync", async () => {
+  const os = await import("node:os");
+  const fsm = await import("node:fs");
+  const pathm = await import("node:path");
+  const { createClient } = await import("../cli/case-lib.mjs");
+  const { Graph } = await import("../src/shakefix/graph.js");
+  const QUERIES = (await import("../src/data/queries.js")).default;
+  const home = fsm.mkdtempSync(pathm.join(os.tmpdir(), "shakefix-case-"));
+  let online = true;
+  const post = async body => {
+    if (!online) throw new Error("fetch failed");
+    const r = await app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"], action: ["case"] }, headers: { "x-shakefix-key": ["ci-key-123"] }, body: JSON.stringify(body) });
+    const j = JSON.parse(r.body);
+    if (r.statusCode >= 400) throw new Error(j.error);
+    return j;
+  };
+  const c = createClient({ home, post, Graph, cypherText: QUERIES, name: "Desk Codex" });
+  const s = await c.sync("SHOP-72");
+  assert.equal(s.online, true);
+  online = false;
+  const offline = c.read("SHOP-72");
+  assert.ok(offline.current.length > 5, "reads work offline from the local copy");
+  const r = await c.record("SHOP-72", { type: "claim", text: "Only 3 users hit it", rootCauseFile: "Footer.tsx" });
+  assert.equal(r.online, false);
+  assert.match(r.message, /1 entry waits to sync/);
+  const local = c.read("SHOP-72");
+  assert.equal(local.waitingToSync, 1);
+  assert.ok(local.current.some(e => /Only 3 users hit it \[not synced yet\]/.test(e.text)));
+  online = true;
+  const back = await c.sync("SHOP-72");
+  assert.equal(back.sent.length, 1);
+  assert.match(back.sent[0].contradictedByTheGraph[0], /Footer\.tsx is not on the path/);
+  assert.equal(c.read("SHOP-72").waitingToSync, 0);
+  fsm.rmSync(home, { recursive: true, force: true });
+});
+
+await ok("who to call on a fresh site: with no code owners set, the bug's assignee owns every file (so Teamwork Graph has someone to look up)", async () => {
+  const saved = world.kv.get("settings:owners");
+  world.kv.delete("settings:owners");
+  world.issues["SHOP-72"].fields.assignee = { accountId: "acct-asha", accountType: "atlassian", displayName: "Asha" };
+  const w = await R.getWhoToCall(asPanel("SHOP-72"));
+  assert.equal(w.configured, true);
+  assert.match(w.source, /the bug's assignee \(no code owners set yet/);
+  assert.ok(w.files.every(f => f.owner?.accountId === "acct-asha"));
+  delete world.issues["SHOP-72"].fields.assignee;
+  world.issues["SHOP-72"].fields.reporter = { accountId: "app-1", accountType: "app" };
+  assert.equal((await R.getWhoToCall(asPanel("SHOP-72"))).configured, false, "an app reporter (the shake intake) is not a person to call");
+  if (saved) world.kv.set("settings:owners", saved);
+});
+
 console.log(`\n${n} smoke checks passed.`);

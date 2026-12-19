@@ -14,13 +14,48 @@ import PHARMACY_SESSIONS from "./data/sessions-pharmacy.js";
 // Each demo app has its own (simulated) sessions.
 const sessionsFor = shake => (svc.bugOf(shake).pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS);
 
-// ---- Case file: one shared record per bug for every agent and person working it (src/shakefix/casefile.js) ----
-// ShakeFix writes its own facts (fix scope, each gate verdict, the victim count); a new fact REPLACES the last one
-// of its kind, and every claim is checked against the facts again. Read-modify-write on one storage key per issue.
-async function withCase(issueKey, fn) {
-  const doc = (await store.getCase(issueKey)) ?? cf.newCase();
+// ---- Case file: one shared record per bug for every agent and person working it (src/shakefix/casefile*.js) ----
+// ShakeFix writes its own facts (fix scope, each gate verdict, the victim count); a new fact REPLACES the last one of its
+// kind, and every claim is checked against the facts again. Every change is hash-chained and signed with the app's
+// Ed25519 key (kept in Forge secret storage). When a change makes a decision fall, the decision's author is told in a
+// Jira comment. Read-modify-write on one storage key per issue.
+let signerReady = null;
+async function caseSigner() {
+  signerReady ??= (async () => {
+    let k = await kvs.getSecret("case:signingKey");
+    if (!k) {
+      const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+      k = { privatePem: privateKey.export({ type: "pkcs8", format: "pem" }), publicPem: publicKey.export({ type: "spki", format: "pem" }) };
+      await kvs.setSecret("case:signingKey", k);
+    }
+    const id = cf.keyId(k.publicPem);
+    const keys = (await kvs.get("case:keys")) ?? {};
+    if (!keys[id]) { keys[id] = { pem: k.publicPem, who: "ShakeFix for Jira (this site)", at: Date.now() }; await kvs.set("case:keys", keys); }
+    cf.setSigner({ keyId: id, privateKey: k.privatePem });
+    return id;
+  })();
+  return signerReady;
+}
+const publicKeys = async () => Object.fromEntries(Object.entries((await kvs.get("case:keys")) ?? {}).map(([id, v]) => [id, v.pem]));
+
+async function withCase(issueKey, fn, as = "user") {
+  await caseSigner();
+  const doc = cf.migrate((await store.getCase(issueKey)) ?? cf.newCase());
+  const stoodBefore = doc.entries.some(e => e.type === "decision") ? new Set(cf.readCase(doc).decisions.filter(d => d.stands).map(d => d.id)) : new Set();
   const out = await fn(doc);
   await store.setCase(issueKey, doc);
+  if (stoodBefore.size) {
+    const fell = cf.readCase(doc).decisions.filter(d => !d.stands && stoodBefore.has(d.id));
+    for (const d of fell) {
+      try {
+        await addComment(issueKey, adf.doc({ type: "paragraph", content: [
+          { type: "text", text: "ShakeFix case file: ", marks: [{ type: "strong" }] },
+          ...(d.accountId ? [{ type: "mention", attrs: { id: d.accountId } }, { type: "text", text: ", your " }] : [{ type: "text", text: "the " }]),
+          { type: "text", text: `decision ${d.id} "${d.text.slice(0, 120)}" no longer stands: ${d.broken[0].why}. Open the ShakeFix panel → Case file.` },
+        ] }), as);
+      } catch (e) { console.error(`case comment ${issueKey}: ${e.message}`); }
+    }
+  }
   return out;
 }
 const baseName = f => String(f).split("/").pop();
@@ -42,52 +77,59 @@ async function recordGateFact(issueKey, shake, r) {
     });
   } catch (e) { console.error(`case file ${issueKey}: ${e.message}`); }
 }
-async function recordVictimsFact(issueKey, job) {
-  try {
-    const rx = !job.own && svc.bugOf(job.shake).pack === "pharmacy";
-    const who = rx ? "patients" : "customers";
-    const ck = clockOf(job);
-    await withCase(issueKey, async doc => {
-      cf.recordFact(doc, "victims", job.own
-        ? `Up to ${n(job.confirmed)} people opened a screen drawing the fixed code on a bad build (own sessions, no replay: an upper bound)`
-        : `${n(job.confirmed)} ${who} saw this bug and never reported it (graph + replay, 0 false alarms)${ck ? `; ${n(ck.perHour)} an hour while the bad build was live` : ""}`,
-      { count: job.confirmed });
-    });
-  } catch (e) { console.error(`case file ${issueKey}: ${e.message}`); }
+function victimsFactText(v) {
+  const rx = !v.own && svc.bugOf(v.shake).pack === "pharmacy", ck = clockOf(v);
+  return v.own
+    ? `Up to ${n(v.confirmed)} people opened a screen drawing the fixed code on a bad build (own sessions, no replay: an upper bound)`
+    : `${n(v.confirmed)} ${rx ? "patients" : "customers"} saw this bug and never reported it (graph + replay, 0 false alarms)${ck ? `; ${n(ck.perHour)} an hour while the bad build was live` : ""}`;
 }
-// Who is writing: a person in the panel (account id; Jira shows the name), or an agent over Rovo / MCP.
+async function recordVictimsFact(issueKey, job) {
+  try { await withCase(issueKey, async doc => { cf.recordFact(doc, "victims", victimsFactText(job), { count: job.confirmed }); }); }
+  catch (e) { console.error(`case file ${issueKey}: ${e.message}`); }
+}
+// Who is writing: a person in the panel (account id; Jira shows the name), or an agent over Rovo / MCP / offline copy.
 const caseAuthor = (kind, accountId, agentName) => (kind === "agent"
-  ? { by: String(agentName || "an AI agent (Rovo or MCP)").slice(0, 60), byKind: "agent", accountId: accountId ?? null }
-  : { by: "a person", byKind: "person", accountId: accountId ?? null });
-// One entry from a person or an agent. asserts are the parts ShakeFix can check against the graph.
-async function addCaseEntry(issueKey, input, author) {
-  // Facts come only from ShakeFix's own engine (recordFact); people and agents write claims, questions and decisions.
-  if (!["claim", "question", "decision"].includes(String(input.type))) throw new Error("An entry is a claim, a question or a decision; facts are recorded by ShakeFix itself.");
-  const shake = await requireShake(issueKey);
-  const asserts = {};
-  if (input.affected != null && input.affected !== "") {
-    const k = Number(String(input.affected).replace(/,/g, ""));
-    if (!Number.isFinite(k) || k < 0) throw new Error("affected must be a number of people");
-    asserts.affected = k;
+  ? { by: String(agentName || "an AI agent (Rovo or MCP)").slice(0, 60), byKind: "agent", accountId: accountId ?? null, authorId: `agent:${String(agentName || "an AI agent (Rovo or MCP)").toLowerCase().slice(0, 60)}` }
+  : { by: "a person", byKind: "person", accountId: accountId ?? null, authorId: accountId ? `acct:${accountId}` : null });
+const readerOf = author => author.authorId;
+
+// Cross-bug memory: what has been said about one file or screen on any bug (latest 40, newest first).
+async function noteTopics(issueKey, entry) {
+  for (const topic of entry.about ?? []) {
+    const key = `caseabout:${topic}`.slice(0, 200);
+    const list = ((await kvs.get(key)) ?? []).filter(x => !(x.issue === issueKey && x.id === entry.id));
+    list.unshift({ issue: issueKey, id: entry.id, type: entry.type, text: entry.text.slice(0, 160), by: entry.byKind === "person" ? "a person" : entry.by, at: entry.at });
+    await kvs.set(key, list.slice(0, 40));
   }
-  const files = [].concat(input.onlyFiles ?? []).flatMap(x => String(x).split(",")).map(x => x.trim()).filter(Boolean);
-  if (files.length) asserts.onlyFiles = files.slice(0, 20);
-  if (input.rootCauseFile) asserts.rootCauseFile = String(input.rootCauseFile).trim().slice(0, 200);
-  if (input.safeToMerge === true || input.safeToMerge === "true") asserts.safeToMerge = true;
+}
+
+// One entry from a person or an agent. asserts are the parts ShakeFix can check against the graph.
+async function addCaseEntry(issueKey, input, author, as = "user") {
+  // Facts come only from ShakeFix's own engine (recordFact); people and agents write claims, questions, decisions, replies.
+  if (!["claim", "question", "decision", "reply"].includes(String(input.type))) throw new Error("An entry is a claim, a question, a decision or a reply; facts are recorded by ShakeFix itself.");
+  const shake = await requireShake(issueKey, as);
+  const asserts = cf.assertsFrom(input) ?? {};
   const list = k => [].concat(input[k] ?? []).flatMap(x => String(x).split(",")).map(x => x.trim().toUpperCase()).filter(Boolean);
   const out = await withCase(issueKey, async doc => {
     await ensureScopeFact(doc, shake);
     // "gate", "victims" and "scope" name ShakeFix's current fact of that kind, so an agent need not look up ids.
     const resolve = ids => ids.map(id => (["GATE", "VICTIMS", "SCOPE"].includes(id) ? doc.facts[id.toLowerCase()]?.id : id)).filter(Boolean);
+    // "answers" is a question it answers or any entry it replies to.
+    const targets = resolve(list("answers"));
+    const isQ = id => doc.entries.find(e => e.id === id)?.type === "question";
+    const about = [...[].concat(input.about ?? []), asserts.rootCauseFile, ...(asserts.onlyFiles ?? [])].filter(Boolean).map(baseName);
     const e = cf.addEntry(doc, {
-      type: input.type, text: input.text, ...author, asserts: Object.keys(asserts).length ? asserts : null,
+      type: input.type, text: input.text, ...author, asserts: Object.keys(asserts).length ? asserts : null, about,
       supports: resolve(list("supports")), contradicts: resolve(list("contradicts")), replaces: resolve(list("replaces")),
-      answers: resolve(list("answers")), restsOn: resolve(list("restsOn")), why: input.why ?? null,
+      answers: targets.filter(isQ), replyTo: [...resolve(list("replyTo")), ...targets.filter(id => !isQ(id))], restsOn: resolve(list("restsOn")), why: input.why ?? null,
+      ...(input.writtenAt ? { writtenAt: input.writtenAt } : {}), ...(input.as ? { as: input.as, ak: input.ak } : {}),
     });
     const refuted = cf.checkClaims(doc).filter(c => c.to === e.id);
+    cf.markRead(doc, readerOf(author));
     return { entry: e, refuted };
-  });
-  if (author.accountId) await noteAccount(author.accountId, issueKey);
+  }, as);
+  await noteTopics(issueKey, out.entry).catch(() => {});
+  if (author.accountId && author.byKind === "person") await noteAccount(author.accountId, issueKey);
   await audit({ kind: "case", issueKey, by: author.byKind === "agent" ? "agent" : "person", detail: `${input.type} added to the case file${out.refuted.length ? ` (contradicted by the graph: ${out.refuted[0].why})` : ""}` });
   return out;
 }
@@ -136,7 +178,9 @@ import { saveActivity, loadActivity } from "./activity.js";
 import { saveSessions, loadSessions, getSessionsMeta, ownVictims } from "./sessions.js";
 import { SHAKE_PROP } from "./jira.js";
 import * as apiNs from "@forge/api";
-import { timingSafeEqual, randomBytes } from "node:crypto";
+import { timingSafeEqual, randomBytes, generateKeyPairSync } from "node:crypto";
+import * as kvsNs from "@forge/kvs";
+const kvs = kvsNs.kvs ?? kvsNs.default?.kvs;
 import { saveCodeMap, loadCodeMap, getCodeMapMeta, listCodeMaps, screensAndComponents, uploadKey, reportKey } from "./codemap.js";
 import { shakeFromWidget, screenshotFrom } from "./widget-intake.js";
 
@@ -156,7 +200,7 @@ const SCREEN_ENTRY = Object.fromEntries(svc.demo.codegraph.rels.ENTRY.map(r => [
 
 // "Who to call": the owner of a file is the row with the longest matching path prefix in ShakeFix settings.
 function ownerOf(owners, file) {
-  return owners.filter(o => o.prefix && file.startsWith(o.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0] ?? null;
+  return owners.filter(o => typeof o.prefix === "string" && file.startsWith(o.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0] ?? null;
 }
 function whoToCall(owners, scope) {
   const files = scope.scope.map(s => ({ file: s.file, owner: ownerOf(owners, s.file) }));
@@ -442,10 +486,21 @@ resolver.define("getState", async req => {
   };
 });
 
+// Code owners from ShakeFix settings; until a team sets them, the bug's assignee (or the person who reported it) is the
+// owner of every file, so Teamwork Graph can still show their team, backups and workload on a fresh site.
+async function ownersFor(issueKey) {
+  const owners = await store.getOwners();
+  if (owners.length) return { owners, fallback: null };
+  const f = await getIssueFields(issueKey).catch(() => ({}));
+  const human = [f.assignee, f.reporter].find(p => p?.accountId && p.accountType !== "app");
+  return human ? { owners: [{ prefix: "", accountId: human.accountId }], fallback: human === f.assignee ? "the bug's assignee" : "the person who reported the bug" } : { owners: [], fallback: null };
+}
 resolver.define("getWhoToCall", async req => {
   const issueKey = keyFrom(req);
   const shake = await requireShake(issueKey);
-  return whoToCall(await store.getOwners(), await scopeOf(shake));
+  const { owners, fallback } = await ownersFor(issueKey);
+  const w = whoToCall(owners, await scopeOf(shake));
+  return fallback ? { ...w, source: `${fallback} (no code owners set yet: add them in Apps → ShakeFix settings)`, configured: true, fallback } : w;
 });
 
 // Teamwork Graph context for the people ShakeFix would call: their team, backups, current load, and the bug's
@@ -453,7 +508,7 @@ resolver.define("getWhoToCall", async req => {
 resolver.define("getTeamContext", async req => {
   const issueKey = keyFrom(req);
   const shake = await requireShake(issueKey);
-  const who = whoToCall(await store.getOwners(), await scopeOf(shake));
+  const who = whoToCall((await ownersFor(issueKey)).owners, await scopeOf(shake));
   const owners = [...new Map([...who.files, ...who.screens].filter(x => x.owner).map(x => [x.owner.accountId, { accountId: x.owner.accountId, name: x.owner.name }])).values()].slice(0, 4);
   const ctx = await teamworkContext({ cloudId: req.context?.cloudId, issueId: req.context?.extension?.issue?.id, owners });
   // "Only one person knows this": owners of files on the fix path with no backup on their Atlassian team.
@@ -537,6 +592,7 @@ resolver.define("confirmAndRecord", async req => {
   const w = svc.impactWindow(shake);
   const r = v.ruledOut ?? {};
   const support = await wroteIn(issueKey, v.rows);
+  const rxWords = !shake.codeMap && svc.bugOf(shake).pack === "pharmacy";
   await addComment(issueKey, adf.doc(
     adf.h(3, "ShakeFix evidence, confirmed"),
     { type: "paragraph", content: [{ type: "text", text: "Confirmed by " }, ...(accountId ? [{ type: "mention", attrs: { id: accountId } }] : [{ type: "text", text: "a reviewer" }]), { type: "text", text: ` on ${new Date().toISOString().slice(0, 10)}.` }] },
@@ -544,8 +600,8 @@ resolver.define("confirmAndRecord", async req => {
     adf.p(adf.b(`Gate: ${gate.verdict}`), gate.patchId ? ` (sample patch ${gate.patchId})` : "", ` — ${gate.files.map(f => `${f.verdict} ${f.file.split("/").pop()}`).join(", ")}.`),
     adf.p(adf.b("Impact window: "), `${w.from.at} (build ${w.from.build}) → ${w.to ? `${w.to.at} (build ${w.to.build})` : "now"}.`),
     adf.table(["Sessions", "Count"], [
-      ["Saw the wrong price (silent victims)", v.confirmed],
-      ["Replay of the fix shows the right price", r.replayShowedRightPrice ?? "?"],
+      [rxWords ? "Saw a wrong dose (silent victims)" : "Saw the wrong price (silent victims)", v.confirmed],
+      [rxWords ? "Replay of the fix shows the right dose" : "Replay of the fix shows the right price", r.replayShowedRightPrice ?? "?"],
       ["Reported it themselves", r.reportedItThemselves ?? "?"],
       ["Drew it on a build without the bug", r.drewItOnABuildWithoutTheBug ?? "?"],
       ["Never drew it", r.neverDrewIt ?? "?"],
@@ -867,28 +923,56 @@ resolver.define("getOwnSessions", async req => {
 async function backfillFacts(doc, issueKey) {
   const [gate, v] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
   if (gate && !doc.facts.gate) cf.recordFact(doc, "gate", gateFactText(gate), { verdict: gate.verdict, files: gate.files.filter(f => !svc.isTestFile(f.file)).map(f => f.file), note: gate.note ?? null }, gate.at ?? Date.now());
-  if (v?.status === "done" && !doc.facts.victims) {
-    const rx = !v.own && svc.bugOf(v.shake).pack === "pharmacy", ck = clockOf(v);
-    cf.recordFact(doc, "victims", v.own
-      ? `Up to ${n(v.confirmed)} people opened a screen drawing the fixed code on a bad build (own sessions, no replay: an upper bound)`
-      : `${n(v.confirmed)} ${rx ? "patients" : "customers"} saw this bug and never reported it (graph + replay, 0 false alarms)${ck ? `; ${n(ck.perHour)} an hour while the bad build was live` : ""}`,
-      { count: v.confirmed }, v.finishedAt ?? Date.now());
-  }
+  if (v?.status === "done" && !doc.facts.victims) cf.recordFact(doc, "victims", victimsFactText(v), { count: v.confirmed }, v.finishedAt ?? Date.now());
 }
-async function caseView(issueKey, asOf = null) {
-  const shake = await requireShake(issueKey);
+// reader: who is reading (for "what changed since you last looked"); a live read marks the case file read for them.
+async function caseView(issueKey, { asOf = null, reader = null, search = null, about = null, as = "user" } = {}) {
+  const shake = await requireShake(issueKey, as);
   let doc = await store.getCase(issueKey);
-  if (!doc?.facts?.scope || !doc.backfilled) {
-    doc = await withCase(issueKey, async d => { await ensureScopeFact(d, { ...shake, shakeId: issueKey }); await backfillFacts(d, issueKey); d.backfilled = true; return d; });
+  if (!doc?.facts?.scope || !doc.backfilled || doc.v !== 2) {
+    doc = await withCase(issueKey, async d => { await ensureScopeFact(d, { ...shake, shakeId: issueKey }); await backfillFacts(d, issueKey); d.backfilled = true; return d; }, as);
   }
-  const at = Number(asOf) > 0 ? Number(asOf) : Date.now();
-  return { issueKey, live: !(Number(asOf) > 0), ...cf.readCase(doc, at) };
+  const live = !(Number(asOf) > 0);
+  const at = live ? Date.now() : Number(asOf);
+  const view = cf.readCase(doc, at, { search, about });
+  const changed = live && reader ? cf.whatChanged(doc, reader) : null;
+  if (live && reader) { cf.markRead(doc, reader); await store.setCase(issueKey, doc); }
+  const chain = cf.verifyChain(doc, await publicKeys());
+  const elsewhere = about ? ((await kvs.get(`caseabout:${about}`)) ?? []).filter(x => x.issue !== issueKey).slice(0, 10) : null;
+  return { issueKey, live, me: reader, ...view, changed, verified: { ok: chain.ok, changes: chain.changes, signed: chain.signed, broken: chain.broken }, elsewhere };
 }
-resolver.define("getCaseFile", async req => caseView(keyFrom(req), req.payload?.asOf ?? null));
+const personReader = req => (req.context?.accountId ? `acct:${req.context.accountId}` : null);
+resolver.define("getCaseFile", async req => caseView(keyFrom(req), { asOf: req.payload?.asOf ?? null, reader: personReader(req), search: req.payload?.search || null, about: req.payload?.about || null }));
 resolver.define("addToCaseFile", async req => {
   const issueKey = keyFrom(req);
   const r = await addCaseEntry(issueKey, req.payload ?? {}, caseAuthor("person", req.context?.accountId));
-  return { added: r.entry.id, refuted: r.refuted, view: await caseView(issueKey) };
+  return { added: r.entry.id, refuted: r.refuted, view: await caseView(issueKey, { reader: personReader(req) }) };
+});
+// Settle a disagreement (keep one entry, replace the other) or withdraw your own entry. Both are recorded, never deleted.
+resolver.define("settleConflict", async req => {
+  const issueKey = keyFrom(req);
+  const author = caseAuthor("person", req.context?.accountId);
+  const e = await withCase(issueKey, async doc => cf.settle(doc, { keep: String(req.payload?.keep), drop: String(req.payload?.drop), why: req.payload?.why ?? "", author }));
+  await audit({ kind: "case", issueKey, by: "person", detail: `Settled a disagreement: ${e.text.slice(0, 120)}` });
+  return { added: e.id, view: await caseView(issueKey, { reader: personReader(req) }) };
+});
+resolver.define("withdrawEntry", async req => {
+  const issueKey = keyFrom(req);
+  const author = caseAuthor("person", req.context?.accountId);
+  const e = await withCase(issueKey, async doc => cf.withdraw(doc, { id: String(req.payload?.id), author, why: req.payload?.why ?? "" }));
+  return { added: e.id, view: await caseView(issueKey, { reader: personReader(req) }) };
+});
+// For the graph picture (Frame): every entry and link with its time, so the slider can replay the case file.
+resolver.define("getCaseGraph", async req => {
+  const issueKey = keyFrom(req);
+  await caseView(issueKey);
+  const doc = await store.getCase(issueKey);
+  return { issueKey, entries: doc.entries.map(e => ({ id: e.id, at: e.at, type: e.type, text: e.text, by: e.byKind === "person" ? "a person" : e.by, byKind: e.byKind })), links: doc.links.map(l => ({ type: l.type, from: l.from, to: l.to, at: l.at })) };
+});
+resolver.define("getCaseAt", async req => {
+  const issueKey = keyFrom(req);
+  const v = await caseView(issueKey, { asOf: Number(req.payload?.asOf) || null });
+  return { summary: v.summary, decisions: v.decisions.map(d => ({ id: d.id, stands: d.stands })), disagreements: v.disagreements.map(d => [d.from, d.to]), replaced: v.replaced.map(r => r.id), open: v.openQuestions.map(q => q.id) };
 });
 
 resolver.define("huntOwnVictims", async req => {
@@ -1102,12 +1186,47 @@ export async function findSilentVictims(payload) {
   }
 }
 
+// ---- Case file sync for offline agent copies (web trigger ?action=case) ----
+async function caseSync(projectKey, body) {
+  const issueKey = issueKeyOrThrow(body.issueKey);
+  if (projectOf(issueKey) !== projectKey) throw new Error(`${issueKey} is not in ${projectKey}`);
+  await caseSigner();
+  const keys = (await kvs.get("case:keys")) ?? {};
+  const applied = [], rejected = [];
+  if (body.op === "push") {
+    const name = String(body.agent?.name ?? "").trim().slice(0, 60);
+    const pem = String(body.agent?.publicKeyPem ?? "");
+    if (!name || !pem.includes("PUBLIC KEY")) throw new Error("push needs agent: { name, publicKeyPem }");
+    const kid = cf.keyId(pem);
+    const agents = (await kvs.get(`case:agents:${projectKey}`)) ?? {};
+    const lower = name.toLowerCase();
+    if (agents[lower] && agents[lower] !== kid) throw new Error(`The agent name "${name}" is already registered in ${projectKey} with another key. Pick another name, or ask an admin to reset it.`);
+    if (!agents[lower]) { agents[lower] = kid; await kvs.set(`case:agents:${projectKey}`, agents); }
+    if (!keys[kid]) { keys[kid] = { pem, who: `agent ${name} (offline copy)`, at: Date.now() }; await kvs.set("case:keys", keys); }
+    const ids = {};
+    const mapIds = v => [].concat(v ?? []).flatMap(x => String(x).split(",")).map(x => x.trim()).filter(Boolean).map(x => ids[x] ?? x);
+    for (const ch of [].concat(body.changes ?? []).slice(0, 50)) {
+      const input = { ...ch, type: String(ch.type ?? "claim"), restsOn: mapIds(ch.restsOn), answers: mapIds(ch.answers), replaces: mapIds(ch.replaces) };
+      if (!cf.checkAuthored(input, name, pem, ch.sig)) { rejected.push({ tempId: ch.tempId, why: "signature does not match the agent's key" }); continue; }
+      try {
+        const r = await addCaseEntry(issueKey, { ...input, as: ch.sig, ak: kid }, caseAuthor("agent", null, name), "app");
+        if (ch.tempId) ids[ch.tempId] = r.entry.id;
+        applied.push({ tempId: ch.tempId ?? null, id: r.entry.id, contradictedByTheGraph: r.refuted.map(x => x.why) });
+      } catch (e) { rejected.push({ tempId: ch.tempId, why: e.message }); }
+    }
+  }
+  await caseView(issueKey, { as: "app" });
+  const doc = await store.getCase(issueKey);
+  const all = (await kvs.get("case:keys")) ?? {};
+  return { issueKey, applied, rejected, doc: { v: doc.v, entries: doc.entries, links: doc.links, facts: doc.facts, seq: doc.seq, n: doc.n, head: doc.head }, keys: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.pem])) };
+}
+
 // ---- Case file (Rovo agent + MCP tools): every agent working a bug reads and writes the same record ----
 export async function recordToCaseFile(payload, context) {
   try {
     const issueKey = keyFromAction(payload);
     const type = String(payload?.entryType ?? "claim").toLowerCase();
-    if (!["claim", "question", "decision"].includes(type)) return { error: "entryType must be claim, question or decision (facts are recorded by ShakeFix itself)." };
+    if (!["claim", "question", "decision", "reply"].includes(type)) return { error: "entryType must be claim, question, decision or reply (facts are recorded by ShakeFix itself)." };
     const author = caseAuthor("agent", context?.principal?.accountId ?? payload?.context?.accountId ?? null, payload?.agentName);
     const r = await addCaseEntry(issueKey, { ...payload, type }, author);
     const v = await caseView(issueKey);
@@ -1130,16 +1249,20 @@ export async function readCaseFile(payload) {
     const issueKey = keyFromAction(payload);
     const asOf = payload?.asOf ? Date.parse(payload.asOf) : null;
     if (payload?.asOf && Number.isNaN(asOf)) return { error: "asOf must be a date and time, for example 2026-12-19T14:00:00Z" };
-    const v = await caseView(issueKey, asOf);
+    const reader = payload?.agentName ? caseAuthor("agent", null, payload.agentName).authorId : null;
+    const v = await caseView(issueKey, { asOf, reader, search: payload?.search || null });
     return {
       issueKey,
       asOf: new Date(v.asOf).toISOString(),
       summary: v.summary,
-      currentEntries: v.current.map(e => ({ id: e.id, type: e.type, by: e.byKind === "person" ? "a person" : e.by, at: new Date(e.at).toISOString(), text: e.text })),
+      sinceYouLastRead: v.changed ? (v.changed.first ? "First read: everything below is new to you." : v.changed.items.length ? v.changed.items.map(i => i.text) : [`Nothing about your entries changed. ${v.changed.newEntries} new entries by others.`]) : undefined,
+      searchResults: v.search ? v.search.results.map(r => ({ id: r.id, type: r.type, text: r.text, replaced: r.replaced })) : undefined,
+      currentEntries: v.current.map(e => ({ id: e.id, type: e.type, by: e.byKind === "person" ? "a person" : e.by, at: new Date(e.at).toISOString(), text: e.text, replies: e.replies.length ? e.replies : undefined })),
       disagreements: v.disagreements.map(d => ({ between: [d.from, d.to], why: d.why || `"${d.fromText}" vs "${d.toText}"` })),
       openQuestions: v.openQuestions.map(q => ({ id: q.id, text: q.text })),
       decisions: v.decisions.map(d => ({ id: d.id, text: d.text, stands: d.stands, restsOn: d.restsOn, whyNot: d.broken.map(b => b.why) })),
-      rules: "ShakeFix's facts (type fact) come from the code graph and the victim search; a claim they contradict is refuted. Read this before you work on the bug, and record your own claims and questions with record-to-case-file.",
+      tamperCheck: v.verified.ok ? `All ${v.verified.changes} changes are hash-chained and ${v.verified.signed} signed; none were altered.` : `Tamper check FAILED at change ${v.verified.broken.c}: ${v.verified.broken.why}`,
+      rules: "ShakeFix's facts (type fact) come from the code graph and the victim search; a claim they contradict is refuted. Pass agentName to see what changed for you since your last read. Record your own claims, questions and replies with record-to-case-file.",
     };
   } catch (e) {
     return { error: e.message };
@@ -1186,6 +1309,14 @@ export async function shakeIntake(request) {
     const projectKey = String(request.queryParameters?.project?.[0] ?? "").toUpperCase();
     if (!/^[A-Z][A-Z0-9_]+$/.test(projectKey)) return reply(400, { error: "Add ?project=KEY to the URL" });
     const action = request.queryParameters?.action?.[0];
+    if (action === "case") {
+      // Offline agent copies (cli/case.mjs) pull the case file and push entries they wrote, each signed with the
+      // agent's own Ed25519 key. Same key as CI uploads (X-ShakeFix-Key); an agent name is bound to its first key.
+      const given = String(request.headers?.["x-shakefix-key"]?.[0] ?? request.headers?.["X-ShakeFix-Key"]?.[0] ?? "");
+      const want = String((await uploadKey.get()) ?? "");
+      if (!(want && given.length === want.length && timingSafeEqual(Buffer.from(given), Buffer.from(want)))) return reply(401, { error: "Wrong or missing X-ShakeFix-Key (create one in Apps → ShakeFix settings)" });
+      return reply(200, await caseSync(projectKey, JSON.parse(request.body || "{}")));
+    }
     if (action === "codemap" || action === "activity" || action === "sessions") {
       // CI upload of the team's code map (cli/upload.mjs). Needs the key from ShakeFix settings.
       const given = String(request.headers?.["x-shakefix-key"]?.[0] ?? request.headers?.["X-ShakeFix-Key"]?.[0] ?? "");

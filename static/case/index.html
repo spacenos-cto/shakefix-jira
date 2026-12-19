@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ShakeFix case file replay</title><link rel="stylesheet" href="case.css"></head>
+<body>
+<div class="frame">
+  <div class="row">
+    <input id="slider" type="range" min="0" max="0" value="0" step="1" aria-label="Moment in the case file">
+    <span id="when" class="when">Loading…</span>
+  </div>
+  <div id="summary" class="summary"></div>
+  <div id="graph" class="graph"></div>
+  <div class="legend">
+    <span class="sw fact"></span>ShakeFix fact
+    <span class="sw claim"></span>claim
+    <span class="sw question"></span>question
+    <span class="sw decision"></span>decision
+    <span class="ln supports"></span>supports
+    <span class="ln contradicts"></span>contradicts
+    <span class="ln replaces"></span>replaces
+    <span class="ln answers"></span>answers / replies
+  </div>
+</div>
+<script src="case.js"></script>
+</body>
+</html>

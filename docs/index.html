@@ -308,7 +308,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
 <section id="all" class="soft"><div class="wrap center">
   <div class="kicker">Every feature, with a real example</div>
-  <h2>24 features. One plain example each.</h2>
+  <h2>26 features. One plain example each.</h2>
   <p class="sub2">All examples come from the live demo: a patient portal and an online shop, both real open-source apps.</p>
   <div class="fgrid">
     <div class="card"><span class="tag">REPORT</span><h4>Shake-to-report widget</h4><p>Users shake their phone, press Ctrl+Shift+K or tap a button to report a bug.</p><div class="ex"><b>Example:</b> A patient taps <b>Report a problem</b> on the medication list. Jira gets the screen, the component, the build and a screenshot.</div></div>
@@ -322,6 +322,8 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><span class="tag">FIND</span><h4>Silent victims</h4><p>Finds every session on a bad build that drew the broken code, and explains every one it rules out.</p><div class="ex"><b>Example:</b> <b>554 patients</b> saw the wrong dose. 946 candidates, 392 ruled out by replaying the fix.</div></div>
     <div class="card"><span class="tag">FIND</span><h4>The clock</h4><p>What waiting costs, in people: victims found ÷ hours the bad build was live, and what a day's or a week's further wait adds. Demo data, flat simulated load.</p><div class="ex"><b>Example:</b> <b>21 patients an hour</b> saw the wrong dose while the bad build was live. The still-live order-page bug: 38.5 an hour, <b>+6,475 in a week</b> if nobody ships the fix.</div></div>
     <div class="card"><span class="tag">GATE</span><h4>Exposure</h4><p>Who sees what a patch changes: people a day on every screen that draws a changed file, next to the one screen the report came from.</p><div class="ex"><b>Example:</b> The cart-line fix changes a screen <b>1,737 people a day</b> see. The patch that also edits the shared price component: <b>4 screens, 2,001 a day</b>, 3 of them unasked.</div></div>
+    <div class="card"><span class="tag">SHARE</span><h4>Case file</h4><p>One record for every agent and person on the bug. The code graph refutes wrong claims, and each decision says if it still stands.</p><div class="ex"><b>Example:</b> Claude Code says "only a handful saw it" → refuted: <b>the graph found 1,450</b>. "Merge P01 today" → <b>no longer stands</b> once the gate turns HOLD.</div></div>
+    <div class="card"><span class="tag">SHARE</span><h4>Replay, signed, offline</h4><p>Drag back to any moment, see what changed since you last looked, and trust it: every change is hash-chained and signed. Agents keep an offline copy.</p><div class="ex"><b>Example:</b> A laptop agent writes offline on a train; it syncs later, <b>signed with its own key</b>. Edit one stored character and the tamper check names it.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Notice task</h4><p>Drafts the message to affected users as a Jira task for a person to review. Never sent by the app.</p><div class="ex"><b>Example:</b> KAN-8: <b>Tell 554 patients</b> their dose display was wrong between build b2 and b3.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Read-back close</h4><p>The notice task closes only when a person types back the count and the right value, like a lab reading back a critical result.</p><div class="ex"><b>Example:</b> "545, 3 mg" is refused. "<b>554, 2.5 mg</b>" closes the task, with who confirmed it.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Win them back</h4><p>Lists users who left or uninstalled after hitting the bug, so you can invite them back.</p><div class="ex"><b>Example:</b> <b>74 users</b> haven't returned since the bug and <b>16 uninstalled</b>: one task to email them the fix.</div></div>
@@ -381,6 +383,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><div class="ico">J</div><h4>Jira issue panel</h4><p>Scope, gate, victims and who to call on every bug.</p></div>
     <div class="card"><div class="ico">R</div><h4>Rovo agent</h4><p>"Who else hit this bug?" answered from the graph, never invented.</p></div>
     <div class="card"><div class="ico">M</div><h4>MCP for coding agents</h4><p>Claude Code and Cursor ask for scope first and gate before they finish.</p></div>
+    <div class="card"><div class="ico">B</div><h4>Bitbucket merge check</h4><p>The same gate on every pull request: ALLOW passes, HOLD and BLOCK fail with the reason.</p></div>
   </div>
 </div></section>
 

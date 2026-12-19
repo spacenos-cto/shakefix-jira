@@ -23,7 +23,7 @@ npm install
 npm run proof
 ```
 
-(29 checks across both apps and all 3 bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (48 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
+(30 checks across both apps and all 3 bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (56 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
 
 ---
 
@@ -40,21 +40,21 @@ Who it is for: software teams shipping a customer-facing web or mobile app, whos
 
 ## What it does (Design)
 
-Open any bug that carries a shake → **ShakeFix** panel, four tabs:
+Open any bug that carries a shake → **ShakeFix** panel. Three jobs, five tabs:
 
 | Tab | What you see |
 |---|---|
-| **Fix scope** | The 7 files on the render path from `/cart` to `CartItem`, which other screens draw each one (→ ALLOW or HOLD if edited), the 2 guard tests a fix may not touch. |
-| **Case file** | One shared record for every agent and person on the bug. ShakeFix records its facts (scope, each gate verdict, the victim count) and refutes claims that contradict them; each decision shows whether it **still stands** and why not; an "as of" picker shows what everyone believed at any earlier moment. Same record over MCP and the Rovo agent (`read-case-file`, `record-to-case-file`). |
+| **Fix it safely** (1/2): What a fix may touch | The 7 files on the render path from `/cart` to `CartItem`, which other screens draw each one (→ ALLOW or HOLD if edited), the 2 guard tests a fix may not touch. |
+| **Case file** | One shared record for every agent and person on the bug, in four tabs (Decisions · Claims · Questions · Conflicts). ShakeFix records its facts (scope, each gate verdict, the victim count) and refutes claims that contradict them; each decision shows whether it **still stands** and why not; **since you last looked** lists what changed for you; conflicts settle in one click; under *More*: search, what other bugs said about the same file, a replay slider over a drawn graph, the Cypher behind each answer, and the tamper check (hash chain, Ed25519). Offline copy for agents: [cli/README.md](cli/README.md). Same record over MCP and the Rovo agent (`read-case-file`, `record-to-case-file`). |
 | **Who to call** | The owner of each file and of each other screen (ShakeFix settings), plus from **Teamwork Graph**: their team, backups, current open work, and the bug's linked work and fix pull requests. |
-| **Gate a patch** | Paste a `git diff` or pick one of 12 labelled sample patches → **ALLOW / HOLD / BLOCK**, per file and function, with the reason and the path that explains a BLOCK. One click posts it as a comment. |
-| **Silent victims** | Once a fix is gated, the hunt follows the fixed function through every screen that draws it to every session on the bad build, then replays the fix on exactly what each saw: **1,450 found**. The **impact window** (first bad build → fix) and a **ruled out, and why** table account for all 4,000 sessions. It finds support requests that already mention a victim ("3 of 1,450 already wrote in"), and offers **I checked this: record the evidence** (a comment naming the person who confirmed) and **Create a task to tell 1,450 customers**. |
-| **The clock** (header tile + Silent victims) | The cost of waiting, in people: victims found ÷ hours the bad build was live. Cart: **55 customers an hour**; patient portal: **21 patients an hour**; the still-live order-page bug: **38.5 an hour, +925 a day, +6,475 a week**, and "+N by the end of Sprint 9" when the issue sits in a sprint or has a due date (read from the issue's own fields, no extra scope). |
-| **Exposure** (Gate a patch, PR comment, MCP answer) | Who sees what a patch changes: distinct users a day on every screen that draws a changed file, next to the one screen the report came from. P01 (cart line only): **1,737 a day on 1 screen**. P03 (also edits the shared price component): **2,001 a day on 4 screens**, three of them nobody asked about. |
-| **Proof** | The measured numbers, how to rerun them, and the "No outbound calls, no LLM calls" note. |
+| **Fix it safely** (2/2): Check this patch | Paste a `git diff` or pick one of 12 labelled sample patches → **ALLOW / HOLD / BLOCK**, per file and function, with the reason and the path that explains a BLOCK. One click posts it as a comment. |
+| **Who it hurt** | Once a fix is gated, the hunt follows the fixed function through every screen that draws it to every session on the bad build, then replays the fix on exactly what each saw: **1,450 found**. The **impact window** (first bad build → fix) and a **ruled out, and why** table account for all 4,000 sessions. It finds support requests that already mention a victim ("3 of 1,450 already wrote in"), and offers **I checked this: record the evidence** (a comment naming the person who confirmed) and **Create a task to tell 1,450 customers**. |
+| **The clock** (header tile + Who it hurt) | The cost of waiting, in people: victims found ÷ hours the bad build was live. Cart: **55 customers an hour**; patient portal: **21 patients an hour**; the still-live order-page bug: **38.5 an hour, +925 a day, +6,475 a week**, and "+N by the end of Sprint 9" when the issue sits in a sprint or has a due date (read from the issue's own fields, no extra scope). |
+| **Exposure** (Fix it safely, the posted comment, the MCP answer) | Who sees what a patch changes: distinct users a day on every screen that draws a changed file, next to the one screen the report came from. P01 (cart line only): **1,737 a day on 1 screen**. P03 (also edits the shared price component): **2,001 a day on 4 screens**, three of them nobody asked about. |
+| **Proof** | The measured numbers, how to rerun them, the risk radar, and the "No outbound calls, no LLM calls" note. |
 | **Apps → ShakeFix settings** | Jira admin page: code owners by path prefix (for "who to call"). |
 
-Bugs arrive by **web trigger**: the app's "shake to report" SDK posts the shake JSON and a Bug is created with the shake attached (`npm run shake` stands in for the phone). Judges without a phone click **Attach the demo shake** on any issue.
+Bugs arrive by **web trigger**: the app's "shake to report" SDK posts the shake JSON and a Bug is created with the shake attached (`npm run shake` stands in for the phone). Judges without a phone click **Attach demo bug** on any issue, or **Load the 3 demo bugs** on ShakeFix Triage.
 
 In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touch?", "Check this patch", "Who else hit this bug?", always repeating the verdict the action returned, never inventing one.
 
@@ -64,11 +64,11 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 |---|---|
 | `jira:issuePanel` (UI Kit, native render) | The four-tab panel (`src/frontend/index.jsx`) |
 | `function` + `@forge/resolver` | Panel backend (`src/index.js`) |
-| `action` ×3 | `get-fix-scope`, `check-patch`, `find-silent-victims` |
+| `action` ×6 | `get-fix-scope`, `check-patch`, `find-silent-victims`, `draft-customer-notice`, `read-case-file`, `record-to-case-file` |
 | `rovo:agent` | The ShakeFix agent (prompt in `resources/agent/prompt.txt`): explains, never decides; drafts customer notices for a person to review (`draft-customer-notice`) |
 | `jira:adminPage` | ShakeFix settings: code owners |
 | **Second app: `bitbucket:mergeCheck`** ([bitbucket/](bitbucket/)) | The same gate on every Bitbucket pull request: ALLOW passes, HOLD/BLOCK fail with the reason and the code path (16 offline tests; live on a real PR: BLOCK, then ALLOW, [evidence](evidence/bitbucket-pr-12dec/README.md)). Separate app because one Forge app cannot span a Jira site and a Bitbucket workspace. |
-| `rovo:mcp` | The same three actions as MCP tools for Claude Code, Cursor and other coding agents |
+| `rovo:mcp` | Five of the same actions as MCP tools for Claude Code, Cursor and other coding agents (all but the notice draft) |
 | Resumable resolver calls + `@forge/kvs` | The silent-victim hunt runs in chunks of 1,000 sessions, each well inside Forge's 25 s call limit; progress is saved, and the panel, the agent and MCP can all resume it (measured on Forge: 19.3 s of graph work over a few calls) |
 | `webtrigger` | Shake intake: a phone report becomes a Jira bug |
 | `@forge/kvs` | Last gate and victim list per issue |
@@ -83,7 +83,7 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 1. **Silent victims from a single report.** Bug tools count reports. ShakeFix uses the *fix* to find everyone the bug hurt: the function the patch changes → every screen that draws it → every session on the build that carried it → confirmed by replaying the fix. We found no other entry or tool that closes this loop inside Jira.
 2. **A scope gate keyed to what the user saw.** Not "which files are linked", but "which files are on the render path from the screen the user saw to the thing they pointed at". It lets an AI agent fix fast and still keeps it inside the lines.
 3. **Agents ask Jira for permission.** Through `rovo:mcp`, a coding agent calls `get-fix-scope` before editing and `check-patch` before finishing. Jira becomes the referee for AI-written code.
-4. **The clock: priority as a rate, not a label.** Because ShakeFix counts the people a bug hurt and knows how long the bad build was live, it can say what waiting costs: "21 patients an hour; a week's wait is 3,500 more; 1,464 more by the end of this sprint". Triage ranks live bugs by that rate. The same traffic, pointed at a patch, says how many people a day see the screens it changes. Both are counted from sessions; nothing is estimated by a model, and the hold-out test is published.
+4. **The clock: priority as a rate, not a label.** Because ShakeFix counts the people a bug hurt and knows how long the bad build was live, it can say what waiting costs: "38.5 customers an hour are still seeing this bug; a week's wait is 6,475 more", plus how many more by the end of the issue's sprint. Triage ranks live bugs by that rate. The same traffic, pointed at a patch, says how many people a day see the screens it changes. Both are counted from sessions; nothing is estimated by a model, and the hold-out test is published.
 
 ## Proof (with misses)
 

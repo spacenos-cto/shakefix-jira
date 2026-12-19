@@ -243,3 +243,26 @@ WITH d, s, p,
      END AS problem
 RETURN d.id AS decision, s.id AS support, problem,
        CASE WHEN p IS NULL THEN [] ELSE [n IN nodes(p) | n.id] END AS chain;
+
+// name: case_search
+// Search the case file: entries recorded by $asOf whose text holds every word (lower case). Replaced entries are
+// included and marked, so an old answer is still findable but never mistaken for a current one.
+MATCH (e:Entry)
+WHERE e.at <= $asOf AND all(w IN $words WHERE toLower(e.text) CONTAINS w)
+RETURN e.id AS id, e.type AS type, e.text AS text, e.by AS by, e.at AS at, e.id IN $gone AS replaced
+ORDER BY at DESC
+LIMIT 20;
+
+// name: case_about
+// What the case file says about one file or screen (ABOUT links come from a claim's files and root cause).
+MATCH (e:Entry)-[:ABOUT]->(t:Topic {name: $topic})
+WHERE e.at <= $asOf
+RETURN e.id AS id, e.type AS type, e.text AS text, e.by AS by, e.at AS at, e.id IN $gone AS replaced
+ORDER BY at DESC;
+
+// name: case_topics
+// Every file or screen the case file talks about, with how many current entries mention it.
+MATCH (e:Entry)-[:ABOUT]->(t:Topic)
+WHERE e.at <= $asOf AND NOT e.id IN $gone
+RETURN t.name AS topic, count(e) AS entries
+ORDER BY entries DESC, topic;

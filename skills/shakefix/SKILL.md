@@ -11,7 +11,7 @@ Connect the ShakeFix gate MCP server first (Atlassian Rovo MCP, Forge app "Shake
 claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>
 ```
 
-The server has three tools. The verdicts come from a code graph and Cypher queries, not from a model.
+The server has five tools: the three below, and two for the shared case file. The verdicts come from a code graph and Cypher queries, not from a model.
 
 | Tool | When |
 |---|---|

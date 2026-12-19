@@ -134,6 +134,16 @@ modules:
           type: string
           required: false
           description: Optional date and time (ISO 8601) to read the case file as it was then.
+        agentName:
+          title: Agent name
+          type: string
+          required: false
+          description: Your name, for example Claude Code. Returns what changed about your own entries since you last read.
+        search:
+          title: Search
+          type: string
+          required: false
+          description: Optional words to find in the case file, for example "price rounding".
     - key: record-to-case-file
       name: Record to the case file
       function: record-case-fn
@@ -149,7 +159,7 @@ modules:
           title: Entry type
           type: string
           required: true
-          description: claim, question or decision.
+          description: claim, question, decision or reply.
         text:
           title: Text
           type: string
@@ -166,10 +176,10 @@ modules:
           required: false
           description: For a decision, the entries it depends on, comma separated (entry ids, or gate, victims, scope for ShakeFix's current facts).
         answers:
-          title: Answers
+          title: Answers or replies to
           type: string
           required: false
-          description: The id of a question this entry answers.
+          description: The id of a question this entry answers, or of any entry it replies to.
         replaces:
           title: Replaces
           type: string
@@ -248,6 +258,8 @@ resources:
     path: static/map
   - key: risk
     path: static/risk
+  - key: case
+    path: static/case
   - key: agent-prompt
     path: resources/agent
   - key: icons

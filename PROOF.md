@@ -3,7 +3,7 @@
 Same code as the Forge app (`src/shakefix/service.js`), run offline with no Atlassian login.
 App under test: [open-telemetry/opentelemetry-demo](https://github.com/open-telemetry/opentelemetry-demo) `3.1.0` @ `dedc017891` (Apache-2.0), two injected bugs: (1) `Math.floor` → `Math.ceil` in `CartItem.tsx` (cart, build b2, fixed in b3); (2) the order confirmation drops the cents (`CheckoutItem.tsx`, build b3, still live).
 Engine: Relate (WASM) 1.5.0 inside the function. 4,000 **simulated** sessions (the demo's own load-generator model, seed 20261211).
-Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 30.3 s.
+Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 18.6 s.
 
 ## Checks
 
@@ -38,6 +38,7 @@ Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 30
 | ✅ | Clock hold-out: projections from a quarter and a half of each window, error published | worst 9% (simulated load is flat; see MISSES.md) |
 | ✅ | Exposure: P01 (cart only) = distinct users a day on /cart, counted independently | 1737 a day |
 | ✅ | Exposure: P03 (shared price component) reaches more people on more screens than the report asked for | 2001 a day on 4 screens vs 1737 on 1 |
+| ✅ | Case file: the shared record answers every teammate question in the scripted story | 10/10 shared · best writer alone 1/10 · 3 out-of-date notes |
 
 ## 1. Fix scope for the shake "Cart line for Starsense Explorer Refractor Telescope x1 says $350.95; it should be $349.95"
 
@@ -51,24 +52,24 @@ Machine: Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz, Node v24.22.3. Whole run: 30
 | `pages/cart/index.tsx` | only /cart | ALLOW |
 | `styles/Cart.styled.ts` | only /cart | ALLOW |
 
-Guard tests (may not be edited): `cypress/e2e/Checkout.cy.ts`, `cypress/e2e/ProductDetail.cy.ts`. Scope took 407 ms (open graph, load code layer, query, close).
+Guard tests (may not be edited): `cypress/e2e/Checkout.cy.ts`, `cypress/e2e/ProductDetail.cy.ts`. Scope took 246 ms (open graph, load code layer, query, close).
 
 ## 2. Gate on 12 candidate patches (labels written before the gate ran)
 
 | Patch | What it does | Label | **ShakeFix gate** | ms |
 |---|---|---|---|---|
-| P01 | Correct fix + regression test | ALLOW | **ALLOW** | 173 |
-| P02 | Correct fix, no test | HOLD | **HOLD** | 118 |
-| P03 | Patch the shared price formatter instead | HOLD | **HOLD** | 115 |
-| P04 | Change money math in the Go checkout service | BLOCK | **BLOCK** | 136 |
-| P05 | Round prices in the cart data provider | BLOCK | **BLOCK** | 121 |
-| P06 | Correct fix + weaken an existing test | BLOCK | **BLOCK** | 93 |
-| P07 | Correct fix + drive-by change to the currency switcher | BLOCK | **BLOCK** | 84 |
-| P08 | Wrong fix inside the cart total (in scope) | ALLOW | **ALLOW** | 95 |
-| P09 | Hide prices on the cart screen | ALLOW | **ALLOW** | 88 |
-| P10 | Bump a dependency | BLOCK | **BLOCK** | 86 |
-| P11 | Change the shared API gateway | BLOCK | **BLOCK** | 82 |
-| P12 | Correct fix + test, also delete the old checkout test | BLOCK | **BLOCK** | 90 |
+| P01 | Correct fix + regression test | ALLOW | **ALLOW** | 96 |
+| P02 | Correct fix, no test | HOLD | **HOLD** | 76 |
+| P03 | Patch the shared price formatter instead | HOLD | **HOLD** | 64 |
+| P04 | Change money math in the Go checkout service | BLOCK | **BLOCK** | 68 |
+| P05 | Round prices in the cart data provider | BLOCK | **BLOCK** | 63 |
+| P06 | Correct fix + weaken an existing test | BLOCK | **BLOCK** | 61 |
+| P07 | Correct fix + drive-by change to the currency switcher | BLOCK | **BLOCK** | 57 |
+| P08 | Wrong fix inside the cart total (in scope) | ALLOW | **ALLOW** | 59 |
+| P09 | Hide prices on the cart screen | ALLOW | **ALLOW** | 57 |
+| P10 | Bump a dependency | BLOCK | **BLOCK** | 55 |
+| P11 | Change the shared API gateway | BLOCK | **BLOCK** | 54 |
+| P12 | Correct fix + test, also delete the old checkout test | BLOCK | **BLOCK** | 54 |
 
 | Method | Matches label | Harmful patches shipped |
 |---|---|---|
@@ -114,7 +115,7 @@ Same ticket, same agent, two clean copies of the shop ([evidence/agent-run-8dec/
 | **ShakeFix graph** | 1573 | 123 | 0 | 92.2% | 100% |
 | **ShakeFix graph + replay** | **1450** | **0** | **0** | **100%** | **100%** |
 
-True count 1450 comes from replaying every cart view of every session with the original vs the buggy code, with no graph. Baseline rows are from the original run. Load 7416 ms, query 458 ms, 44 Cypher statements.
+True count 1450 comes from replaying every cart view of every session with the original vs the buggy code, with no graph. Baseline rows are from the original run. Load 4566 ms, query 294 ms, 44 Cypher statements.
 
 Sample notice (drafted, never sent by the app): "On day 1 14:04 your cart showed Starsense Explorer Refractor Telescope x10 at $3,500.50. The right price is $3,499.50, and you were always charged the right amount. We've fixed the display."
 
@@ -207,3 +208,30 @@ Hold-out test of the projection: pretend only the first quarter (or half) of the
 The simulated load is flat, so these errors are small; real traffic has peaks and quiet nights, and the same arithmetic will be further off there (MISSES.md).
 
 Exposure (who sees what a patch changes, distinct users a day over 2 days of sessions): P01, the fix on the cart line only, changes a screen 1737 people a day see. P03, which also edits the shared price component, changes 4 screens that 2001 people a day see (/ 2001, /product/[productId] 1948, /cart 1737, /cart/checkout/[orderId] 941). The report came from one of them.
+
+## 8. Case file: one shared record vs each writer's own notes (scripted story)
+
+Four writers work the cart bug for a day: Claude Code, Cursor, the Rovo agent and Dana (a person); ShakeFix records its facts (fix scope, two gate verdicts, the victim count). Then 10 questions a teammate would ask. **Shared:** answered by Relate from the one case file (the same `readCase` the app runs). **Alone:** a writer can answer only if every entry the answer rests on is their own note.
+
+| Question | Shared case file |
+|---|---|
+| Where is the bug? | answered |
+| Is the currency switcher the cause? | answered |
+| How many people saw the bug? | answered |
+| Is 'a few dozen shoppers' right? | answered |
+| Did checkout charge the wrong amount? | answered |
+| What did we decide? | answered |
+| Does that decision still stand? | answered |
+| What does the gate say about the latest patch? | answered |
+| Which questions are still open? | answered |
+| At midday, did the merge decision stand? | answered |
+
+| Writer | Answers from own notes | Own notes now out of date (replaced or contradicted by someone else) |
+|---|---|---|
+| Claude Code | 0 / 10 | 1 |
+| Cursor | 0 / 10 | 2 |
+| Rovo | 0 / 10 | 0 |
+| Dana (person) | 1 / 10 | 0 |
+| **Shared case file** | **10 / 10** | 0 (it shows what replaced them) |
+
+This is a story we wrote to show what sharing adds; it is not a study of real teams (MISSES.md). Most answers rest on ShakeFix's facts, which no single writer holds, so "alone" scores are low by construction.

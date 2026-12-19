@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import * as svc from "../src/shakefix/service.js";
 import SESSIONS from "../src/data/sessions.js";
 import RX_SESSIONS from "../src/data/sessions-pharmacy.js";
+import { runCaseBench } from "./case-bench.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const D = svc.demo;
@@ -140,6 +141,10 @@ const exP03 = svc.patchExposure(payload, svc.checkPatch(payload, svc.samplePatch
 check("Exposure: P01 (cart only) = distinct users a day on /cart, counted independently", exP01.usersPerDay === Math.round(cartUsers / span) && exP01.screens.length === 1, `${exP01.usersPerDay} a day`);
 check("Exposure: P03 (shared price component) reaches more people on more screens than the report asked for", exP03.usersPerDay > exP01.usersPerDay && exP03.screens.length > 1 && exP03.unasked.length === exP03.screens.length - 1,
   `${exP03.usersPerDay} a day on ${exP03.screens.length} screens vs ${exP01.usersPerDay} on 1`);
+
+// 8. Case file recall (scripted story, ours): what one shared record answers vs each writer's own notes.
+const bench = runCaseBench();
+check("Case file: the shared record answers every teammate question in the scripted story", bench.sharedAnswers === bench.questions, `${bench.sharedAnswers}/${bench.questions} shared · best writer alone ${bench.bestAlone}/${bench.questions} · ${bench.outOfDateTotal} out-of-date notes`);
 
 const B = D.baselines;
 const ms = Date.now() - t0;
@@ -276,6 +281,21 @@ ${hold.map(x => `| ${x.name} | first ${Math.round(x.fraction * 100)}% (${x.cutHo
 The simulated load is flat, so these errors are small; real traffic has peaks and quiet nights, and the same arithmetic will be further off there (MISSES.md).
 
 Exposure (who sees what a patch changes, distinct users a day over ${exP01.days} days of sessions): P01, the fix on the cart line only, changes a screen ${exP01.usersPerDay} people a day see. P03, which also edits the shared price component, changes ${exP03.screens.length} screens that ${exP03.usersPerDay} people a day see (${exP03.screens.map(s => `${s.route} ${s.usersPerDay}`).join(", ")}). The report came from one of them.
+
+## 8. Case file: one shared record vs each writer's own notes (scripted story)
+
+Four writers work the cart bug for a day: Claude Code, Cursor, the Rovo agent and Dana (a person); ShakeFix records its facts (fix scope, two gate verdicts, the victim count). Then ${bench.questions} questions a teammate would ask. **Shared:** answered by Relate from the one case file (the same \`readCase\` the app runs). **Alone:** a writer can answer only if every entry the answer rests on is their own note.
+
+| Question | Shared case file |
+|---|---|
+${bench.results.map(r => `| ${r.q} | ${r.shared ? "answered" : "**missed**"} |`).join("\n")}
+
+| Writer | Answers from own notes | Own notes now out of date (replaced or contradicted by someone else) |
+|---|---|---|
+${bench.alone.map(a => `| ${a.writer} | ${a.answers} / ${bench.questions} | ${a.outOfDate} |`).join("\n")}
+| **Shared case file** | **${bench.sharedAnswers} / ${bench.questions}** | 0 (it shows what replaced them) |
+
+This is a story we wrote to show what sharing adds; it is not a study of real teams (MISSES.md). Most answers rest on ShakeFix's facts, which no single writer holds, so "alone" scores are low by construction.
 `;
 
 fs.mkdirSync(path.join(root, "results"), { recursive: true });
