@@ -185,6 +185,7 @@ import { noteAccount, reportAccounts } from "./privacy.js";
 import { winBack } from "./winback.js";
 import { saveActivity, loadActivity } from "./activity.js";
 import { saveSessions, loadSessions, getSessionsMeta, ownVictims } from "./sessions.js";
+import { saveCrashes, loadCrashes, crashesFor, crashWords } from "./crashes.js";
 import { scanBugs, indexSessions } from "./scan.js";
 import { findUnfiled, unfiledWords, RULE as UNFILED_RULE } from "./unfiled.js";
 import { SHAKE_PROP } from "./jira.js";
@@ -1074,6 +1075,17 @@ resolver.define("getOwnSessions", async req => {
   return { uploaded: true, sessions: meta.sessions, uploadedAt: meta.uploadedAt, builds: meta.builds, reportedBuild: shake.build, laterBuilds: order.includes(shake.build) ? later : [] };
 });
 
+// ---- Crash counts from Sentry (panel, any issue, with or without a shake) ----
+resolver.define("getCrashes", async req => {
+  const issueKey = keyFrom(req);
+  const stored = await loadCrashes(projectOf(issueKey));
+  if (!stored) return { uploaded: false };
+  const [fields, shake] = await Promise.all([getIssueFields(issueKey), getShake(issueKey)]);
+  const text = `${fields.summary ?? ""}\n${adfText(fields.description)}`;
+  const r = crashesFor(stored, { text, route: shake?.route ?? null, build: shake?.build ?? null });
+  return { ...r, matched: r.matched.slice(0, 5).map(g => ({ ...g, inWords: crashWords(g) })) };
+});
+
 // ---- Case file (panel) ----
 // A bug gated or searched before its case file existed: record those stored results as facts, at the time they happened.
 async function backfillFacts(doc, issueKey) {
@@ -1562,7 +1574,7 @@ export async function shakeIntake(request) {
       if (!(want && given.length === want.length && timingSafeEqual(Buffer.from(given), Buffer.from(want)))) return reply(401, { error: "Wrong or missing X-ShakeFix-Key (create one in Apps → ShakeFix settings)" });
       return reply(200, await caseSync(projectKey, JSON.parse(request.body || "{}")));
     }
-    if (action === "codemap" || action === "activity" || action === "sessions") {
+    if (action === "codemap" || action === "activity" || action === "sessions" || action === "crashes") {
       // CI upload of the team's code map (cli/upload.mjs). Needs the key from ShakeFix settings.
       const given = String(request.headers?.["x-shakefix-key"]?.[0] ?? request.headers?.["X-ShakeFix-Key"]?.[0] ?? "");
       const want = String((await uploadKey.get()) ?? "");
@@ -1575,6 +1587,12 @@ export async function shakeIntake(request) {
         if (!map) return reply(409, { error: `Upload a code map for ${projectKey} first: page URLs are matched to its screens` });
         const meta = await saveSessions(projectKey, body, map.codegraph);
         return reply(201, { project: projectKey, sessions: meta.sessions, views: meta.views, unmatched: meta.unmatched, builds: meta.builds.length });
+      }
+      if (action === "crashes") {
+        // Sentry's count of people per crash (cli/sessions.mjs --from sentry). The code map is optional: with one,
+        // crash URLs become screens, so a shake on the same screen finds the crash.
+        const map = await loadCodeMap(projectKey);
+        return reply(201, await saveCrashes(projectKey, body, map?.codegraph ?? null));
       }
       if (action === "activity") {
         const meta = await saveActivity(projectKey, body);

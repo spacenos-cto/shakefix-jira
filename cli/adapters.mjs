@@ -9,6 +9,11 @@
 //   sentry  — events (JSON array from the events API or an export): user.id, dateCreated / timestamp, release,
 //             request.url or the "url" tag, session from contexts.replay.replay_id / the "replayId" tag / contexts.trace.trace_id.
 // Builds: when no builds file is given, each build's first sighting is taken as its deploy time.
+// Crashes (Sentry only, crashesFromSentry): how many people each crash hit, so a crash bug gets its count without a
+// victim search. Two shapes: Sentry's issues list (/api/0/projects/<org>/<project>/issues/) carries Sentry's own
+// userCount, which is used as is; error events (level error/fatal, or an exception) are grouped by issue (groupID)
+// and their distinct user ids counted here, on your machine. Only counts, issue ids, titles, releases and page paths
+// are sent, never user ids.
 
 const urlPath = u => { if (!u) return null; try { return new URL(u, "http://x").pathname; } catch { return null; } };
 const attr = (list, ...keys) => { for (const k of keys) { const a = (list ?? []).find(x => x.key === k); if (a) return a.value?.stringValue ?? a.value?.intValue ?? a.value?.doubleValue ?? null; } return null; };
@@ -59,6 +64,43 @@ export function fromSentry(text) {
     views.push({ session, user: String(user ?? session), at: e.dateCreated ?? (typeof e.timestamp === "number" ? new Date(e.timestamp * 1000).toISOString() : e.timestamp), path, build: String(e.release?.version ?? e.release ?? tags.release ?? "?") });
   }
   return views;
+}
+
+const tagsOf = e => Object.fromEntries((Array.isArray(e.tags) ? e.tags : Object.entries(e.tags ?? {})).map(t => (Array.isArray(t) ? t : [t.key, t.value])));
+const isoOf = t => (t == null ? null : typeof t === "number" ? new Date(t * 1000).toISOString() : String(t));
+const isCrash = e => !!(e.exception || (e.entries ?? []).some(x => x.type === "exception") || /^(error|fatal)$/i.test(e.level ?? tagsOf(e).level ?? "") || e["event.type"] === "error" || e.type === "error");
+
+export function crashesFromSentry(text) {
+  const groups = new Map();
+  for (const e of rowsOf(text)) {
+    if (e.userCount != null && e.id != null) {
+      // Sentry's issues list: its own count of people, kept as Sentry counted it.
+      groups.set(String(e.id), {
+        id: String(e.id), shortId: e.shortId ?? null, title: e.title ?? e.metadata?.value ?? "", counted: "sentry",
+        users: Number(e.userCount) || 0, events: Number(e.count) || 0, firstSeen: isoOf(e.firstSeen), lastSeen: isoOf(e.lastSeen),
+        releases: [e.firstRelease?.version, e.lastRelease?.version].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i), paths: [],
+      });
+      continue;
+    }
+    if (!isCrash(e)) continue;
+    const tags = tagsOf(e);
+    const id = String(e.groupID ?? e["issue.id"] ?? e.issue?.id ?? e.issue_id ?? tags["issue.id"] ?? "");
+    if (!id) continue;
+    const g = groups.get(id) ?? { id, shortId: typeof e.issue === "string" ? e.issue : null, title: e.title ?? e.message ?? "", counted: "events", userSet: new Set(), events: 0, firstSeen: null, lastSeen: null, releases: [], paths: [] };
+    if (g.counted === "sentry") continue; // Sentry's own count wins over a partial event sample
+    const user = e.user?.id ?? tags["user.id"] ?? tags.user ?? e.contexts?.replay?.replay_id ?? tags.replayId ?? null;
+    if (user != null) g.userSet.add(String(user));
+    g.events++;
+    const at = isoOf(e.dateCreated ?? e.timestamp);
+    if (at && (!g.firstSeen || at < g.firstSeen)) g.firstSeen = at;
+    if (at && (!g.lastSeen || at > g.lastSeen)) g.lastSeen = at;
+    const rel = e.release?.version ?? e.release ?? tags.release;
+    if (rel && !g.releases.includes(String(rel))) g.releases.push(String(rel));
+    const path = urlPath(e.request?.url ?? tags.url ?? e.contexts?.browser?.url) ?? tags.transaction ?? null;
+    if (path && !g.paths.includes(path) && g.paths.length < 5) g.paths.push(path);
+    groups.set(id, g);
+  }
+  return [...groups.values()].map(({ userSet, ...g }) => (userSet ? { ...g, users: userSet.size } : g)).sort((a, b) => b.users - a.users);
 }
 
 // Builds from the views themselves: the first time each build was seen.

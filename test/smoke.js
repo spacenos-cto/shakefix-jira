@@ -998,6 +998,48 @@ await ok("session importers: PostHog, OpenTelemetry (OTLP/JSON) and Sentry expor
   assert.deepEqual(sen, [{ session: "r1", user: "u9", at: "2026-12-13T15:05:00Z", path: "/cart/checkout/42", build: "shop@3.1.0" }], "no session or replay id: left out");
 });
 
+await ok("sentry crash counts: the importer counts people per crash (Sentry's own userCount, or distinct users in error events); any issue naming the crash shows the count; no user ids stored", async () => {
+  const { crashesFromSentry, fromSentry } = await import("../cli/adapters.mjs");
+  const issues = JSON.stringify([
+    { id: "4501", shortId: "SHOP-WEB-1A", title: "TypeError: Cannot read properties of undefined (reading 'units')", count: "812", userCount: 377, firstSeen: "2026-12-13T14:05:00Z", lastSeen: "2026-12-14T07:59:00Z", firstRelease: { version: "b2" }, lastRelease: { version: "b2" } },
+    { id: "4502", shortId: "SHOP-WEB-1B", title: "ChunkLoadError", count: "3", userCount: 2, firstSeen: "2026-12-12T09:00:00Z", lastSeen: "2026-12-12T09:10:00Z" },
+  ]);
+  const fromIssues = crashesFromSentry(issues);
+  assert.deepEqual(fromIssues.map(c => [c.shortId, c.users, c.events, c.counted]), [["SHOP-WEB-1A", 377, 812, "sentry"], ["SHOP-WEB-1B", 2, 3, "sentry"]]);
+  assert.deepEqual(fromSentry(issues), [], "an issues list has no page views");
+  const events = crashesFromSentry(JSON.stringify([
+    { groupID: "77", title: "RangeError: bad price", level: "error", user: { id: "u1" }, dateCreated: "2026-12-13T15:00:00Z", release: "b2", request: { url: "https://shop.example.com/cart?x=1" } },
+    { groupID: "77", title: "RangeError: bad price", level: "error", user: { id: "u1" }, dateCreated: "2026-12-13T15:02:00Z", release: "b2", request: { url: "https://shop.example.com/cart" } },
+    { groupID: "77", title: "RangeError: bad price", exception: { values: [{}] }, user: { id: "u2" }, dateCreated: "2026-12-13T16:00:00Z", release: "b2" },
+    { groupID: "78", title: "page view", level: "info", user: { id: "u3" } },
+  ]));
+  assert.deepEqual(events, [{ id: "77", shortId: null, title: "RangeError: bad price", counted: "events", events: 3, users: 2, firstSeen: "2026-12-13T15:00:00Z", lastSeen: "2026-12-13T16:00:00Z", releases: ["b2"], paths: ["/cart"] }], "2 people, 3 events; info events are not crashes");
+
+  const { key: upKey } = await R.createUploadKey({ context: { moduleKey: "shakefix-settings" } });
+  const send = (body, k = upKey) => app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"], action: ["crashes"] }, headers: { "x-shakefix-key": [k] }, body: JSON.stringify(body) });
+  world.issues["SHOP-60"] = { key: "SHOP-60", fields: { summary: "TypeError in cart", description: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Sentry Issue: [SHOP-WEB-1A](https://acme.sentry.io/issues/4501/?referrer=jira)" }] }] }, project: { key: "SHOP" } } };
+  assert.deepEqual(await R.getCrashes(asPanel("SHOP-60")), { uploaded: false }, "nothing until a team uploads crashes");
+  assert.equal((await send({ crashes: fromIssues }, "wrong")).statusCode, 401);
+  assert.equal((await send({ crashes: [{ id: "1", users: ["u1", "u2"] }] })).statusCode, 500, "user ids refused");
+  const up = await send({ crashes: [...fromIssues, { ...events[0], title: "RangeError for anna@example.com" }] });
+  assert.equal(up.statusCode, 201, up.body);
+  assert.deepEqual(JSON.parse(up.body), { project: "SHOP", crashes: 3, people: 381 });
+  const named = await R.getCrashes(asPanel("SHOP-60"));
+  assert.equal(named.how, "named");
+  assert.deepEqual(named.matched.map(g => [g.shortId, g.users]), [["SHOP-WEB-1A", 377]]);
+  assert.match(named.matched[0].inWords, /^377 people hit this crash \(812 events; Sentry's own count\)\. First seen 2026-12-13, last seen 2026-12-14\. Builds: b2\./);
+  world.issues["SHOP-61"] = { key: "SHOP-61", fields: { summary: "Cart total looks wrong", project: { key: "SHOP" } } };
+  world.props["SHOP-61|shakefix-shake"] = { route: "/cart", build: "b2", said: "price wrong", ownerFile: "src/components/CartItem/CartItem.tsx" };
+  const byScreen = await R.getCrashes(asPanel("SHOP-61"));
+  assert.equal(byScreen.how, "screen", "no Sentry id named: matched by the screen and build of the shake");
+  assert.deepEqual(byScreen.matched.map(g => [g.id, g.users, g.title]), [["77", 2, "RangeError for [email]"]], "emails in error messages are masked");
+  world.props["SHOP-61|shakefix-shake"] = { ...world.props["SHOP-61|shakefix-shake"], build: "b1" };
+  assert.deepEqual((await R.getCrashes(asPanel("SHOP-61"))).matched, [], "a different build: not the same crash");
+  world.issues["SHOP-62"] = { key: "SHOP-62", fields: { summary: "SHOP-WEB-1AB is not SHOP-WEB-1A2", project: { key: "SHOP" } } };
+  assert.deepEqual((await R.getCrashes(asPanel("SHOP-62"))).matched, [], "short ids match whole, not as a prefix");
+  delete world.props["SHOP-61|shakefix-shake"];
+});
+
 await ok("backtest: each patch against the people the bug already hurt; a patch that misses the broken function reaches 0; screens it also changes are counted while the bug was live", async () => {
   await R.gatePatch(asPanel("MED-1", { patchId: "R03" }));
   const st = await R.getState(asPanel("MED-1"));

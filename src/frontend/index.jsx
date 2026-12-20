@@ -1059,6 +1059,26 @@ function ProofTab({ state }) {
   );
 }
 
+// Crash counts from Sentry: for a crash, Sentry already counted who hit it. Shown on any issue that names a Sentry
+// issue (or, with a shake, a crash on the same screen and build). Nothing shows until a team uploads crashes.
+function SentryCrashes() {
+  const [c, setC] = useState(null);
+  useEffect(() => { invoke("getCrashes").then(setC).catch(() => setC(null)); }, []);
+  if (!c?.uploaded) return null;
+  if (!c.matched.length) return <Text size="small" color="color.text.subtlest">No Sentry crash matches this issue ({fmt(c.total)} uploaded). Put the Sentry issue link or short id in the description to show its count here.</Text>;
+  return (
+    <Box xcss={card}>
+      <Stack space="space.100">
+        <Heading size="small">{c.matched.length === 1 ? `Sentry: ${fmt(c.matched[0].users)} people hit this crash` : `Sentry: ${c.matched.length} crashes, ${fmt(c.matched.reduce((n, g) => n + g.users, 0))} people in all`}</Heading>
+        {c.matched.map(g => (
+          <Text key={g.id}><Code>{g.shortId ?? g.id}</Code> {g.title ? `${g.title}. ` : ""}{g.inWords}</Text>
+        ))}
+        <Text size="small" color="color.text.subtlest">{c.how === "named" ? "Matched by the Sentry issue this Jira issue names." : "Matched by screen and build: the crash happened where this bug was reported. Check it is the same bug."} Counted by Sentry, not by ShakeFix; uploaded {new Date(c.uploadedAt).toISOString().slice(0, 10)}.</Text>
+      </Stack>
+    </Box>
+  );
+}
+
 // ---------- app ----------
 function App() {
   const [state, setState] = useState(null);
@@ -1070,7 +1090,7 @@ function App() {
 
   if (error && !state) return <Problem error={error} />;
   if (!state) return <Inline space="space.100" alignBlock="center"><Spinner /><Text>Opening the graph…</Text></Inline>;
-  if (!state.shake) return <Attach bugs={state.bugs} map={state.codeMap} onDone={load} />;
+  if (!state.shake) return <Stack space="space.200"><SentryCrashes /><Attach bugs={state.bugs} map={state.codeMap} onDone={load} /></Stack>;
 
   const v = state.victims;
   return (
@@ -1085,7 +1105,7 @@ function App() {
           <Tab>Proof</Tab>
         </TabList>
         <TabPanel><Box paddingBlock="space.150"><Stack space="space.300"><GateTab patches={state.patches} gate={state.gate} review={state.review} backtest={state.backtest} route={state.shake.route} onGated={load} /><Stack space="space.100"><Heading size="small">What a fix may touch</Heading><ScopeTab scope={state.scope} /></Stack></Stack></Box></TabPanel>
-        <TabPanel><Box paddingBlock="space.150"><VictimsTab state={state} onRefresh={load} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><Stack space="space.200"><SentryCrashes /><VictimsTab state={state} onRefresh={load} /></Stack></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><CaseTab key={`${state.gate?.at ?? 0}-${state.gate?.signOffs?.length ?? 0}-${v?.status ?? "none"}-${v?.confirmed ?? ""}`} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><WhoTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><ProofTab state={state} /></Box></TabPanel>
