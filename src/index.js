@@ -9,6 +9,8 @@ import * as ResolverModule from "@forge/resolver";
 const Resolver = ResolverModule.default?.default ?? ResolverModule.default ?? ResolverModule;
 import * as svc from "./shakefix/service.js";
 import * as cf from "./shakefix/casefile.js";
+import { reviewOf } from "./shakefix/review.js";
+import { receiptFrom, signReceipt, receiptHtml } from "./shakefix/receipt.js";
 import SHOP_SESSIONS from "./data/sessions.js";
 import PHARMACY_SESSIONS from "./data/sessions-pharmacy.js";
 // Each demo app has its own (simulated) sessions.
@@ -134,6 +136,13 @@ async function addCaseEntry(issueKey, input, author, as = "user") {
   return out;
 }
 
+// ---- Review weight = people hurt (src/shakefix/review.js) ----
+async function reviewFor(gate, victims, shake) {
+  if (!gate || gate.verdict === "BLOCK") return null;
+  const pol = await policy();
+  return reviewOf({ peopleHurt: victims?.status === "done" ? victims.confirmed : null, severity: severityOf(shake).level, twoAt: pol.twoSignOffsAt ?? 100, signOffs: gate.signOffs ?? [] });
+}
+
 // ---- The clock: the cost of waiting, in people (src/shakefix/clock.js) ----
 // Traffic for exposure: the demo app's sessions, or the team's own uploaded sessions (cli/sessions.mjs).
 async function trafficFor(shake, issueKey) {
@@ -176,6 +185,8 @@ import { noteAccount, reportAccounts } from "./privacy.js";
 import { winBack } from "./winback.js";
 import { saveActivity, loadActivity } from "./activity.js";
 import { saveSessions, loadSessions, getSessionsMeta, ownVictims } from "./sessions.js";
+import { scanBugs, indexSessions } from "./scan.js";
+import { findUnfiled, unfiledWords, RULE as UNFILED_RULE } from "./unfiled.js";
 import { SHAKE_PROP } from "./jira.js";
 import * as apiNs from "@forge/api";
 import { timingSafeEqual, randomBytes, generateKeyPairSync } from "node:crypto";
@@ -242,7 +253,7 @@ async function findNoticeTask(issueKey, v, as = "user") {
 // ---- Autopilot: policies an admin sets, and an audit log of every automatic or agent action ----
 // Guardrails are not policies: a HOLD is never approved automatically, notices are never sent by the app,
 // and agents never invent a diff. Autopilot can only do the safe, reversible steps (search, draft a task).
-const DEFAULT_POLICY = { autoHunt: true, autoNoticeCritical: false, sla: { critical: 24, high: 72, medium: 168 } };
+const DEFAULT_POLICY = { autoHunt: true, autoNoticeCritical: false, twoSignOffsAt: 100, sla: { critical: 24, high: 72, medium: 168 } };
 async function policy() {
   const p = (await store.getSetting("autopilot")) ?? {};
   return { ...DEFAULT_POLICY, ...p, sla: { ...DEFAULT_POLICY.sla, ...(p.sla ?? {}) } };
@@ -279,6 +290,7 @@ async function advanceHunt(issueKey, budgetMs = BUDGET_MS) {
           error: `Too broad: following ${job.symbols.map(x => x.split("#").pop()).join(", ")} reaches more than ${MAX_ROWS.toLocaleString("en-US")} sessions, because it is drawn on many screens. Narrow the fix to the screen the user saw (see Fix scope), then search again.` });
         break;
       }
+      if (r.afterFix) { const a = job.afterFix ?? { build: r.afterFix.build, drew: 0, protected: 0 }; a.drew += r.afterFix.drew; a.protected += r.afterFix.protected; job.afterFix = a; }
       job.ms += r.ms.total;
       job.next += part.length;
     }
@@ -286,7 +298,7 @@ async function advanceHunt(issueKey, budgetMs = BUDGET_MS) {
       job.rows.sort((a, b) => a[3] - b[3]); // by first seen
       job.justFinished = true;
       Object.assign(job, { status: "done", confirmed: job.rows.length, sessionsSearched: SESSIONS.length, finishedAt: Date.now(),
-        note: "Sessions are simulated from the demo's own load-generator model (seed 20261211)." });
+        note: svc.bugOf(job.shake).pack === "pharmacy" ? "Patients and sessions are simulated (seed 20261213); medications are real drugs at real strengths." : "Sessions are simulated from the demo's own load-generator model (seed 20261211)." });
     }
   } catch (e) {
     console.error(`victims ${issueKey}: ${e.message}`);
@@ -360,6 +372,44 @@ async function runGate(issueKey, diff, { patchId = null, as = "user", by = "pane
   return saved;
 }
 
+// ---- Backtest: this patch against the people the bug already hurt (recorded sessions) ----
+// Does it change the function that showed them the wrong value (the victim search's own symbols)? And how many other
+// people opened the screens it ALSO changes while the bug was live? Counted on the sessions; null until "Who it hurt" ran.
+async function backtestOf(shake, gate, v) {
+  if (!gate || v?.status !== "done" || !v.symbols?.length) return null;
+  const hurt = v.symbols, changed = gate.fixedSymbols ?? [];
+  const touches = changed.filter(x => hurt.includes(x));
+  const fnName = x => x.split("#").pop();
+  const extra = (gate.exposure?.unasked ?? []).map(x => x.route);
+  let sideEffects = null;
+  if (extra.length) {
+    let sessions = null, bad = null;
+    if (!shake.codeMap) {
+      const b = svc.bugOf(shake), order = svc.demo.packs[b.pack].builds.map(x => x.id);
+      const i = order.indexOf(b.introducedIn), j = b.fixedIn ? order.indexOf(b.fixedIn) : order.length;
+      bad = new Set(order.slice(i, j));
+      sessions = sessionsFor(shake).map(x => ({ user: x.user, build: x.build, routes: x.steps.map(st => st.route) }));
+    } else if (v.badBuilds) {
+      bad = new Set(v.badBuilds);
+      sessions = (await loadSessions(shake.project).catch(() => null))?.sessions ?? null;
+    }
+    if (sessions) {
+      const people = new Set(sessions.filter(x => bad.has(x.build) && x.routes.some(r => extra.includes(r))).map(x => x.user));
+      sideEffects = { screens: extra, people: people.size };
+    }
+  }
+  const reaches = touches.length ? v.confirmed : 0;
+  const words = [
+    touches.length
+      ? `Reaches ${fmtN(reaches)} of the ${fmtN(v.confirmed)} people the bug hurt: it changes ${[...new Set(touches.map(fnName))].join(", ")}, the code that showed them the wrong value.`
+      : `Reaches 0 of the ${fmtN(v.confirmed)} people the bug hurt: it does not change ${[...new Set(hurt.map(fnName))].join(", ")}, the code that showed them the wrong value.`,
+    sideEffects ? `It also changes ${sideEffects.screens.join(", ")}, which ${fmtN(sideEffects.people)} ${sideEffects.people === 1 ? "person" : "people"} opened while the bug was live, where nobody was hurt.` : "It changes no other screen.",
+    v.afterFix ? `Replay check of the real fix: on build ${v.afterFix.build}, ${fmtN(v.afterFix.protected)} of ${fmtN(v.afterFix.drew)} sessions would have been hurt by the old code; 0 were.` : null,
+  ].filter(Boolean).join(" ");
+  return { hurt: v.confirmed, reaches, touches, sideEffects, afterFix: v.afterFix ?? null, inWords: words };
+}
+const fmtN = x => Number(x ?? 0).toLocaleString("en-US");
+
 // ---- Fix collision: two open fixes editing the same file ----
 // Every gated, non-blocked fix is remembered for 14 days (files + functions it edits, no personal data).
 // A new fix that edits a file another open fix also edits goes to a person (HOLD), and so does the other one:
@@ -432,6 +482,7 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     droppedByReplay: v.candidates - v.confirmed,
     ruledOut: v.ruledOut ?? null,
     window: v.own ? null : svc.impactWindow(v.shake),
+    afterFix: v.afterFix ?? null,
     own: !!v.own, screens: v.screens ?? null, badBuilds: v.badBuilds ?? null,
     sessionsSearched: v.sessionsSearched,
     ms: { total: v.ms },
@@ -476,6 +527,8 @@ resolver.define("getState", async req => {
     scope: await scopeOf(payload),
     codeMap: payload.codeMap ? await getCodeMapMeta(payload.project) : null,
     gate: gate ?? null,
+    backtest: await backtestOf(payload, gate, victims).catch(() => null),
+    review: await reviewFor(gate, victims, payload),
     victims: victimsView(victims),
     patches: payload.codeMap ? [] : svc.samplePatches(payload),
     bug: svc.bugs().find(b => b.id === svc.bugOf(payload).id),
@@ -606,6 +659,7 @@ resolver.define("confirmAndRecord", async req => {
       ["Drew it on a build without the bug", r.drewItOnABuildWithoutTheBug ?? "?"],
       ["Never drew it", r.neverDrewIt ?? "?"],
     ]),
+    ...(v.afterFix ? [adf.p(adf.b("Before → after: "), `${v.confirmed} hurt on the bad build; after build ${v.afterFix.build}, ${v.afterFix.drew} sessions drew the same screen and ${v.afterFix.protected} would have been hurt by the old code; the fix showed them the right ${rxWords ? "dose" : "price"} (replay of the old code, simulated sessions).`)] : []),
     adf.p(adf.b("Already wrote in: "), support.matches.length ? `${support.matches.length} (${support.matches.map(m => m.key).join(", ")})` : "none found", `; ${v.confirmed - support.matches.length} still to tell.`),
     adf.p("Decided by Cypher on the code graph (Relate, inside the Forge function). Sessions in this demo are simulated."),
   ));
@@ -650,6 +704,88 @@ const projectKeyFrom = req => {
 resolver.define("getTriage", async req => {
   const project = projectKeyFrom(req);
   return { project, ...(await triageFor(`project = ${project} ORDER BY created DESC`)) };
+});
+
+// ---- First-run scan (src/scan.js): "Your Jira, last 90 days: N bugs, M people never told you" ----
+// The team's own uploaded sessions + code map when the project has them; the demo bugs use the two demo apps.
+const DEMO_SOURCES = {};
+function demoSource(pack) {
+  if (DEMO_SOURCES[pack]) return DEMO_SOURCES[pack];
+  const p = svc.demo.packs[pack];
+  const sessions = (pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS).map(x => ({ id: x.id, user: x.user, build: x.build, routes: [...new Set(x.steps.map(st => st.route))] }));
+  return (DEMO_SOURCES[pack] = {
+    id: pack, app: pack === "pharmacy" ? "Patient portal (Foo Medical, demo)" : "Shop (Astronomy Shop, demo)", simulated: true,
+    routes: p.codegraph.nodes.Screen.map(x => x.route), builds: p.builds, index: indexSessions(sessions),
+    window: issue => { const b = svc.bugOf(issue.shake); return { from: b.introducedIn, to: b.fixedIn }; },
+  });
+}
+async function scanProject(project, as = "user") {
+  const issues = (await searchIssues(`project = ${project} AND created >= -90d AND (labels is EMPTY OR labels not in (shakefix-notice, shakefix-winback, shakefix-report)) ORDER BY created DESC`,
+    ["summary", "description", "created", "resolutiondate", "status"], 100, as, [SHAKE_PROP])).map(i => ({
+    key: i.key, summary: i.fields?.summary ?? "", text: adfText(i.fields?.description), created: Date.parse(i.fields?.created), resolved: i.fields?.resolutiondate ? Date.parse(i.fields.resolutiondate) : null,
+    shake: i.properties?.[SHAKE_PROP] ?? null, status: i.fields?.status?.name ?? null, done: i.fields?.status?.statusCategory?.key === "done",
+  }));
+  const [map, own] = await Promise.all([loadCodeMap(project).catch(() => null), loadSessions(project).catch(() => null)]);
+  const ownSrc = map && own?.sessions?.length ? {
+    id: project, app: "your app", simulated: false, routes: map.codegraph.nodes.Screen.map(x => x.route), builds: own.meta.builds, index: indexSessions(own.sessions),
+    window: issue => ({ from: issue.shake?.build ?? null, reportedAt: issue.created, resolvedAt: issue.resolved }),
+  } : null;
+  for (const i of issues) { const v = await store.getVictims(i.key); i.hunted = v?.status === "done" ? v.confirmed : null; }
+  const r = scanBugs(issues, i => (i.shake && !i.shake.codeMap ? demoSource(svc.bugOf(i.shake).pack) : ownSrc));
+  const out = { project, at: Date.now(), ...r, ownSessions: own?.meta ? { sessions: own.meta.sessions, uploadedAt: own.meta.uploadedAt } : null, codeMap: !!map };
+  await store.setSetting(`scan:${project}`, { ...out, rows: out.rows.slice(0, 40), unmatched: out.unmatched.slice(0, 40) });
+  return out;
+}
+async function scanCached(project, rescan = false) {
+  const cached = await store.getSetting(`scan:${project}`);
+  if (cached && !rescan && Date.now() - cached.at < 6 * 3600_000) return cached;
+  return scanProject(project);
+}
+resolver.define("getScan", async req => scanCached(projectKeyFrom(req), !!req.payload?.rescan));
+
+// ---- Bugs nobody filed (src/unfiled.js): drop-off jumps after a build on a screen no issue is about ----
+// The team's own uploaded sessions. A project with only the demo bugs is checked on the demo apps (simulated), where
+// nothing is planted: the honest answer there is "no unexplained jump".
+async function unfiledFor(project) {
+  const sc = await scanCached(project);
+  const filed = (await store.getSetting(`unfiled:${project}`)) ?? {}; // "route" -> issue key, for bugs opened from here
+  const placed = [...sc.rows.map(r => ({ key: r.key, route: r.route, done: r.done })), ...Object.entries(filed).map(([route, key]) => ({ key, route }))];
+  const own = await loadSessions(project).catch(() => null);
+  if (own?.sessions?.length) {
+    if (!own.sessions.some(x => x.last)) return { project, source: "your sessions", simulated: false, needsReupload: true, checked: 0, findings: [], rule: UNFILED_RULE };
+    const r = findUnfiled(own.sessions, own.meta.builds, placed);
+    return { project, source: `your sessions (${own.meta.sessions.toLocaleString("en-US")}, uploaded ${new Date(own.meta.uploadedAt).toISOString().slice(0, 10)})`, simulated: false, ...r };
+  }
+  const packs = [...new Set(sc.rows.filter(r => r.simulated).map(r => (/Foo Medical/.test(r.app) ? "pharmacy" : "shop")))];
+  if (!packs.length) return { project, source: null, simulated: false, checked: 0, findings: [], rule: UNFILED_RULE };
+  let checked = 0; const findings = [];
+  for (const pack of packs) {
+    const S = (pack === "pharmacy" ? PHARMACY_SESSIONS : SHOP_SESSIONS).map(x => ({ user: x.user, build: x.build, routes: x.steps.map(st => st.route), last: x.steps.at(-1)?.route ?? null }));
+    const r = findUnfiled(S, svc.demo.packs[pack].builds, placed);
+    checked += r.checked; findings.push(...r.findings.map(f => ({ ...f, app: pack })));
+  }
+  return { project, source: "the demo apps' sessions", simulated: true, checked, findings, rule: UNFILED_RULE };
+}
+resolver.define("getUnfiled", async req => {
+  const out = await unfiledFor(projectKeyFrom(req));
+  return { ...out, findings: out.findings.map(f => ({ ...f, inWords: unfiledWords(f) })) };
+});
+resolver.define("fileUnfiled", async req => {
+  const project = projectKeyFrom(req);
+  const { route, build } = req.payload ?? {};
+  const f = (await unfiledFor(project)).findings.find(x => x.route === route && x.build === build);
+  if (!f) throw new Error("That drop-off is no longer in the data.");
+  if (f.filedAs) return { key: f.filedAs[0], already: true };
+  const types = await issueTypes(project);
+  const created = await createIssue({
+    project: { key: project }, issuetype: { name: types.includes("Bug") ? "Bug" : types[0] }, labels: ["shakefix-unreported"],
+    summary: `Nobody reported it: visits stop on ${route} since build ${build} (${Math.round(f.before * 100)}% → ${Math.round(f.after * 100)}%)`.slice(0, 240),
+    description: adf.doc(adf.p(adf.b("Found by ShakeFix in your sessions, not reported by anyone. "), unfiledWords(f)),
+      adf.p(`Rule: at least ${UNFILED_RULE.minSessions} sessions on each build, a rise of at least ${UNFILED_RULE.minRise * 100} points, z ≥ ${UNFILED_RULE.minZ}. A drop-off is a symptom, not a diagnosis: open the screen on build ${build} and look before you fix.`)),
+  });
+  await audit({ kind: "unfiled", issueKey: created.key, by: "person", detail: `Opened a bug nobody filed: ${route} on ${build}` });
+  await store.setSetting(`unfiled:${project}`, { ...((await store.getSetting(`unfiled:${project}`)) ?? {}), [route]: created.key });
+  return { key: created.key, already: false };
 });
 
 // The dashboard gadget: the whole site, most recently updated bugs.
@@ -735,6 +871,7 @@ resolver.define("getRisk", async req => {
   const [scope, gate, v, codegraph] = await Promise.all([scopeOf(shake), store.getGate(issueKey), store.getVictims(issueKey), mapOf(shake)]);
   const cg = codegraph ?? (svc.demo.packs[svc.bugOf(shake).pack] ?? svc.demo.packs.shop).codegraph;
   const sev = severityOf(shake);
+  const review = await reviewFor(gate, v, shake);
   const screens = new Set([shake.route, ...scope.scope.flatMap(f => f.alsoOn)]);
   const holds = scope.scope.filter(f => f.ifEdited === "HOLD").length;
   const done = v?.status === "done";
@@ -759,7 +896,7 @@ resolver.define("getRisk", async req => {
   const steps = [
     { label: "Reported", state: "done", detail: `“${String(shake.said).slice(0, 48)}${String(shake.said).length > 48 ? "…" : ""}” · build ${shake.build ?? "?"}` },
     { label: "Scoped", state: "done", detail: `${scope.scope.length} files a fix may touch${holds ? ` · ${holds} shared` : ""}` },
-    { label: "Fix gated", state: !gate ? "current" : gate.verdict === "ALLOW" ? "done" : "warn", detail: !gate ? "check the AI fix" : `${gate.verdict}${gate.patchId ? ` (${gate.patchId})` : ""}${gate.verdict === "HOLD" ? " · a person approves" : gate.verdict === "BLOCK" ? " · do not ship" : ""}` },
+    { label: "Fix gated", state: !gate ? "current" : gate.verdict === "ALLOW" ? "done" : "warn", detail: !gate ? "check the AI fix" : `${gate.verdict}${gate.patchId ? ` (${gate.patchId})` : ""}${gate.verdict === "HOLD" ? " · a person approves" : gate.verdict === "BLOCK" ? " · do not ship" : ""}${review?.needed ? ` · ${review.signed} of ${review.needed} sign-off${review.needed === 1 ? "" : "s"}` : ""}` },
     { label: "Who saw it", state: done ? "done" : v?.status === "running" ? "current" : gate?.verdict === "ALLOW" ? "current" : "todo", detail: done ? `${confirmed.toLocaleString("en-US")} found` : v?.status === "running" ? "searching…" : "after an allowed fix" },
     { label: "Told", state: v?.noticeKey ? "done" : done ? "current" : "todo", detail: v?.noticeKey ? `task ${v.noticeKey}` : done ? `${confirmed.toLocaleString("en-US")} to tell` : "–" },
     { label: "Read back", state: v?.readBack ? "done" : v?.noticeKey ? "current" : "todo", detail: v?.readBack ? `${v.readBack.count.toLocaleString("en-US")} told, confirmed` : v?.noticeKey ? "a person confirms the count" : "–" },
@@ -822,6 +959,7 @@ resolver.define("saveAutopilot", async req => {
   const num = (x, d) => { const n = Number(x); return Number.isFinite(n) && n >= 1 && n <= 24 * 60 ? Math.round(n) : d; };
   const next = {
     autoHunt: p.autoHunt !== false, autoNoticeCritical: p.autoNoticeCritical === true,
+    twoSignOffsAt: num(p.twoSignOffsAt, 100),
     sla: { critical: num(p.sla?.critical, 24), high: num(p.sla?.high, 72), medium: num(p.sla?.medium, 168) },
   };
   await store.setSetting("autopilot", next);
@@ -942,6 +1080,52 @@ async function caseView(issueKey, { asOf = null, reader = null, search = null, a
   return { issueKey, live, me: reader, ...view, changed, verified: { ok: chain.ok, changes: chain.changes, signed: chain.signed, broken: chain.broken }, elsewhere };
 }
 const personReader = req => (req.context?.accountId ? `acct:${req.context.accountId}` : null);
+// ---- Harm receipt: one public, signed page per bug (src/shakefix/receipt.js) ----
+// A person publishes it (it is public), can withdraw it, and re-publishing replaces it. Counts only, never user ids.
+const RECEIPT_ID = /^[a-f0-9]{32}$/;
+async function receiptUrl(id, json = false) {
+  const base = await webTrigger().getUrl("shake-intake");
+  return `${base}${base.includes("?") ? "&" : "?"}receipt=${id}${json ? "&format=json" : ""}`;
+}
+async function receiptState(issueKey) {
+  const id = await store.getSetting(`receiptOf:${issueKey}`);
+  if (!id) return { published: false };
+  const signed = await kvs.get(`receipt:${id}`);
+  if (!signed) return { published: false };
+  return { published: true, url: await receiptUrl(id), publishedAt: signed.receipt.publishedAt, people: signed.receipt.reach.people, hash: signed.sig.hash };
+}
+async function buildReceipt(issueKey) {
+  const shake = await requireShake(issueKey);
+  const [gate, v, fields, doc] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey), getIssueFields(issueKey).catch(() => ({})), store.getCase(issueKey)]);
+  await caseSigner();
+  const k = await kvs.getSecret("case:signingKey");
+  const app = shake.codeMap ? (shake.repo || "your app") : (svc.bugOf(shake).pack === "pharmacy" ? "Patient portal (Foo Medical)" : "Shop (Astronomy Shop)");
+  const receipt = receiptFrom({
+    issueKey, summary: fields?.summary ?? shake.said, shake, app, severity: severityOf(shake).level, gate,
+    review: await reviewFor(gate, v, shake), victims: v?.own ? v : v && { ...v, note: svc.bugOf(shake).pack === "pharmacy" ? "Patients and sessions are simulated (seed 20261213); medications are real drugs at real strengths." : "Sessions are simulated from the demo's own load-generator model (seed 20261211)." }, clock: clockOf(v), window: v?.own ? null : svc.impactWindow(shake),
+    caseCheck: doc ? cf.verifyChain(cf.migrate(doc), await publicKeys()) : null,
+  });
+  return signReceipt(receipt, { keyId: cf.keyId(k.publicPem), privatePem: k.privatePem, publicPem: k.publicPem });
+}
+resolver.define("getReceipt", async req => receiptState(keyFrom(req)));
+resolver.define("publishReceipt", async req => {
+  const issueKey = keyFrom(req);
+  const signed = await buildReceipt(issueKey);
+  const old = await store.getSetting(`receiptOf:${issueKey}`);
+  const id = old && RECEIPT_ID.test(old) ? old : randomBytes(16).toString("hex");
+  await kvs.set(`receipt:${id}`, signed);
+  await store.setSetting(`receiptOf:${issueKey}`, id);
+  await audit({ kind: "receipt", issueKey, by: "person", detail: `Published the harm receipt (${signed.receipt.reach.people} people, sha-256 ${signed.sig.hash.slice(0, 12)})` });
+  return receiptState(issueKey);
+});
+resolver.define("withdrawReceipt", async req => {
+  const issueKey = keyFrom(req);
+  const id = await store.getSetting(`receiptOf:${issueKey}`);
+  if (id) { await kvs.delete(`receipt:${id}`); await store.setSetting(`receiptOf:${issueKey}`, null); }
+  await audit({ kind: "receipt", issueKey, by: "person", detail: "Withdrew the harm receipt" });
+  return { published: false };
+});
+
 resolver.define("getCaseFile", async req => caseView(keyFrom(req), { asOf: req.payload?.asOf ?? null, reader: personReader(req), search: req.payload?.search || null, about: req.payload?.about || null }));
 resolver.define("addToCaseFile", async req => {
   const issueKey = keyFrom(req);
@@ -973,6 +1157,38 @@ resolver.define("getCaseAt", async req => {
   const issueKey = keyFrom(req);
   const v = await caseView(issueKey, { asOf: Number(req.payload?.asOf) || null });
   return { summary: v.summary, decisions: v.decisions.map(d => ({ id: d.id, stands: d.stands })), disagreements: v.disagreements.map(d => [d.from, d.to]), replaced: v.replaced.map(r => r.id), open: v.openQuestions.map(q => q.id) };
+});
+
+// Sign off a gated fix. A bug that hurt many people needs 2 different people (review.js); the same person twice is
+// refused, a BLOCK can't be signed off, and a new patch starts over. When enough people signed, the case file records
+// the decision "ship it", resting on the gate and the victim count, so it falls if either changes later.
+resolver.define("signOff", async req => {
+  const issueKey = keyFrom(req);
+  const accountId = req.context?.accountId;
+  if (!accountId) throw new Error("Sign in to sign off.");
+  const shake = await requireShake(issueKey);
+  const [gate, v] = await Promise.all([store.getGate(issueKey), store.getVictims(issueKey)]);
+  if (!gate) throw new Error("Check a patch first.");
+  if (gate.verdict === "BLOCK") throw new Error("A BLOCKED fix can't be signed off: remove the BLOCK changes and check again.");
+  const before = await reviewFor(gate, v, shake);
+  if (before.needed == null) throw new Error("Find who it hurt first: how many people must sign off depends on that number.");
+  if ((gate.signOffs ?? []).some(s => s.accountId === accountId)) throw new Error(`You already signed off. ${before.needed === 2 ? "A second, different person must sign off too." : ""}`.trim());
+  if (before.done) throw new Error("This fix already has all its sign-offs.");
+  const signOffs = [...(gate.signOffs ?? []), { accountId, at: Date.now() }];
+  await store.setGate(issueKey, { ...gate, signOffs });
+  const after = await reviewFor({ ...gate, signOffs }, v, shake);
+  await addComment(issueKey, adf.doc({ type: "paragraph", content: [
+    { type: "mention", attrs: { id: accountId } },
+    { type: "text", text: ` signed off the fix${gate.patchId ? ` (${gate.patchId})` : ""}: ${after.signed} of ${after.needed} sign-off${after.needed === 1 ? "" : "s"}. ${after.why}.${gate.verdict === "HOLD" ? " The gate says HOLD: the files drawn on other screens still need their owners' approval." : ""}` },
+  ] }));
+  await noteAccount(accountId, issueKey);
+  await audit({ kind: "signoff", issueKey, by: "person", detail: `Sign-off ${after.signed} of ${after.needed}${after.done ? ": complete" : ""}` });
+  if (after.done) {
+    try {
+      await addCaseEntry(issueKey, { type: "decision", text: `Ship the fix${gate.patchId ? ` ${gate.patchId}` : ""}: signed off by ${after.signed} ${after.signed === 1 ? "person" : "different people"} (${after.why})`, restsOn: ["gate", ...(v?.status === "done" ? ["victims"] : [])] }, caseAuthor("person", accountId));
+    } catch (e) { console.error(`case decision ${issueKey}: ${e.message}`); }
+  }
+  return after;
 });
 
 resolver.define("huntOwnVictims", async req => {
@@ -1143,8 +1359,10 @@ export async function checkPatch(payload) {
         theReportCameFrom: `${r.exposure.asked.route} (${r.exposure.asked.usersPerDay}/day)`,
         inWords: exposureWords(r.exposure),
       } : undefined,
+      backtest: await (async () => { const bt = await backtestOf(await requireShake(issueKey), r, await store.getVictims(issueKey)).catch(() => null); return bt ? { peopleHurt: bt.hurt, reaches: bt.reaches, otherPeopleOnScreensItAlsoChanges: bt.sideEffects?.people ?? 0, inWords: bt.inWords } : undefined; })(),
+      review: await (async () => { const rv = await reviewFor(r, await store.getVictims(issueKey), await requireShake(issueKey)); return rv ? { peopleHurt: rv.peopleHurt, signOffsNeeded: rv.needed, signedOff: rv.signed, inWords: rv.inWords } : undefined; })(),
       rules: RULES,
-      whatToDo: r.verdict === "ALLOW" ? "You may open the pull request." : r.verdict === "HOLD" ? "Stop and ask a person to review the HOLD rows; do not merge on your own." : "Remove or revert the BLOCK rows, then check again.",
+      whatToDo: r.verdict === "ALLOW" ? "You may open the pull request. A person (two, when many people were hurt) signs it off before merge; see review." : r.verdict === "HOLD" ? "Stop and ask a person to review the HOLD rows; do not merge on your own." : "Remove or revert the BLOCK rows, then check again.",
     };
   } catch (e) {
     return { error: e.message };
@@ -1162,6 +1380,7 @@ export async function findSilentVictims(payload) {
       return {
         issueKey,
         silentVictims: v.confirmed,
+        afterTheFix: v.afterFix ? { build: v.afterFix.build, sessionsThatDrewTheScreen: v.afterFix.drew, wouldHaveBeenHurtByTheOldCode: v.afterFix.protected, hurtAfterTheFix: 0, method: "replay of the old code on what each post-fix session showed (simulated sessions)" } : undefined,
         theClock: view.clock ? clockWords(view.clock, deadline, v.shake) : undefined,
         graphCandidates: v.candidates,
         droppedByReplay: v.candidates - v.confirmed,
@@ -1305,6 +1524,14 @@ export async function draftNoticeFacts(payload) {
 export async function shakeIntake(request) {
   const reply = (statusCode, body) => ({ statusCode, headers: { "Content-Type": ["application/json"] }, body: JSON.stringify(body) });
   try {
+    const receiptId = String(request.queryParameters?.receipt?.[0] ?? "");
+    if (receiptId) {
+      // Public harm receipt (GET, no key): the page, or the signed JSON with ?format=json.
+      const signed = RECEIPT_ID.test(receiptId) ? await kvs.get(`receipt:${receiptId}`) : null;
+      if (!signed) return { statusCode: 404, headers: { "Content-Type": ["text/plain; charset=utf-8"] }, body: "No such receipt (it may have been withdrawn)." };
+      if (request.queryParameters?.format?.[0] === "json") return reply(200, signed);
+      return { statusCode: 200, headers: { "Content-Type": ["text/html; charset=utf-8"], "Cache-Control": ["no-store"], "X-Robots-Tag": ["noindex"] }, body: receiptHtml(signed, await receiptUrl(receiptId, true)) };
+    }
     if ((request.method ?? "POST").toUpperCase() !== "POST") return reply(405, { error: "POST a shake payload" });
     const projectKey = String(request.queryParameters?.project?.[0] ?? "").toUpperCase();
     if (!/^[A-Z][A-Z0-9_]+$/.test(projectKey)) return reply(400, { error: "Add ?project=KEY to the URL" });

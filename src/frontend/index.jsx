@@ -325,7 +325,7 @@ function AddToCase({ c, onAdded }) {
           {[["claim", "Say what you found"], ["question", "Ask"], ["decision", "Decide"]].map(([t, label]) => <Button key={t} appearance={type === t ? "primary" : "default"} spacing="compact" onClick={() => setType(t)}>{label}</Button>)}
         </Inline>
         <Label labelFor="case-text">{type === "decision" ? "The decision, in one sentence" : type === "question" ? "The question" : "What you found, in one sentence"}</Label>
-        <Textfield id="case-text" name="case-text" onChange={e => setText(e.target.value)} placeholder={type === "decision" ? "Merge the fix today" : type === "question" ? "Did checkout charge the wrong amount?" : "Only the cart line was affected"} />
+        <Textfield id="case-text" name="case-text" onChange={e => setText(e.target.value)} placeholder={type === "decision" ? "Merge the fix today" : type === "question" ? "Did anyone change what they did because of it?" : "What you found, e.g. the bug is in one component"} />
         {type === "decision" && <Select isMulti placeholder="Rests on… (what this decision depends on)" options={entries} onChange={v => setRestsOn((v ?? []).map(x => x.value))} />}
         {type === "claim" && targets.length > 0 && <Select isClearable placeholder="Answers or replies to… (optional)" options={targets} onChange={v => setAnswers(v?.value ?? null)} />}
         {type === "claim" && (
@@ -552,7 +552,44 @@ function Exposure({ e }) {
   );
 }
 
-function GateTab({ patches, gate, route, onGated }) {
+// Backtest: this patch against the people the bug already hurt (counted on the recorded sessions).
+function Backtest({ b }) {
+  const tone = b.reaches === 0 ? "danger" : b.sideEffects?.people ? "warning" : "success";
+  return (
+    <Panel accent={tone}>
+      <Stack space="space.075">
+        <Kicker>BACKTEST · THIS PATCH AGAINST WHO THE BUG HURT</Kicker>
+        <Text weight="bold">{b.reaches === 0 ? `Reaches 0 of the ${fmt(b.hurt)} people the bug hurt` : `Reaches all ${fmt(b.hurt)} people the bug hurt`}</Text>
+        <Text>{b.inWords}</Text>
+      </Stack>
+    </Panel>
+  );
+}
+
+// Sign-offs: how many people must sign off depends on how many the bug hurt (a fixed rule, shown in words).
+function SignOff({ gate, review, onSigned }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  if (!review) return null;
+  const go = async () => { setBusy(true); setErr(null); try { await invoke("signOff"); await onSigned(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  return (
+    <Panel accent={review.done ? "success" : review.needed === 2 ? "warning" : "neutral"}>
+      <Stack space="space.075">
+        <Kicker>REVIEW WEIGHT = PEOPLE HURT</Kicker>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Text weight="bold">{review.needed == null ? "Sign-offs: decided after the victim search" : `${review.signed} of ${review.needed} sign-off${review.needed === 1 ? "" : "s"}`}</Text>
+          {review.done && <Lozenge appearance="success" isBold>signed off</Lozenge>}
+          {(gate.signOffs ?? []).map(x => <User key={x.accountId} accountId={x.accountId} />)}
+        </Inline>
+        <Text size="small" color="color.text.subtle">{`Because ${review.why}.`}</Text>
+        {review.needed != null && !review.done && <ButtonGroup><Button appearance="primary" onClick={go} isDisabled={busy}>{busy ? "Signing…" : "Sign off this fix"}</Button></ButtonGroup>}
+        {err && <Text color="color.text.danger">{err}</Text>}
+      </Stack>
+    </Panel>
+  );
+}
+
+function GateTab({ patches, gate, review, backtest, route, onGated }) {
   const [patchId, setPatchId] = useState(null);
   const [diff, setDiff] = useState("");
   const [busy, setBusy] = useState(false);
@@ -589,6 +626,8 @@ function GateTab({ patches, gate, route, onGated }) {
               {gate.note && <Text>{gate.note}</Text>}
             </Inline>
             {gate.exposure && <Exposure e={gate.exposure} />}
+            {backtest && <Backtest b={backtest} />}
+            <SignOff gate={gate} review={review} onSigned={onGated} />
             <Stack space="space.100">
               {gate.files.map((f, i) => <RuleCard key={`g${i}`} f={f} route={route} />)}
             </Stack>
@@ -646,6 +685,32 @@ function ReadBack({ v, onRefresh }) {
         {res && !res.ok && <SectionMessage appearance="error" title="Read-back does not match"><Text>{res.message}</Text></SectionMessage>}
       </Stack>
     </Box>
+  );
+}
+
+// A public, signed page for this bug (src/shakefix/receipt.js): counts only, never names or user ids.
+function Receipt({ v }) {
+  const [r, setR] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  useEffect(() => { invoke("getReceipt").then(setR).catch(e => setError(e.message)); }, []);
+  if (v?.status !== "done") return null;
+  const act = async name => { setBusy(true); setError(null); try { setR(await invoke(name)); } catch (e) { setError(e.message); } finally { setBusy(false); } };
+  return (
+    <Card accent="discovery" kicker="HARM RECEIPT · A SIGNED PAGE YOU CAN SHARE">
+      <Stack space="space.100">
+        <Text>{r?.published
+          ? `Published ${r.publishedAt.slice(0, 16).replace("T", " ")} UTC: ${fmt(r.people)} people reached, what fixed it, who was told. Anyone with the link can check the signature in their browser.`
+          : "One public page for this bug: how long it was live, how many people it reached, what fixed it, how many signed the fix off, and whether they were told. Counts only, no names or user ids. Signed with this site's key, so nobody can edit it quietly."}</Text>
+        {r?.published && <Link href={r.url} openNewTab>Open the receipt</Link>}
+        {r?.published && <Text size="small" color="color.text.subtlest">{`sha-256 ${r.hash.slice(0, 24)}…`}</Text>}
+        <ButtonGroup>
+          <Button appearance={r?.published ? "default" : "primary"} isDisabled={busy} onClick={() => act("publishReceipt")}>{busy ? "Signing…" : r?.published ? "Update the receipt" : "Publish a harm receipt"}</Button>
+          {r?.published && <Button appearance="subtle" isDisabled={busy} onClick={() => act("withdrawReceipt")}>Withdraw</Button>}
+        </ButtonGroup>
+        {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
+      </Stack>
+    </Card>
   );
 }
 
@@ -740,6 +805,20 @@ function VictimsTab({ state, onRefresh }) {
           </Stack>
         </Card>
       )}
+      {v.afterFix && (
+        <Card accent="success" kicker="BEFORE → AFTER THE FIX">
+          <Stack space="space.100">
+            <Inline space="space.200" alignBlock="center" shouldWrap>
+              <Stack space="space.0"><Text size="small" color="color.text.subtle">Before (bad build)</Text><Heading size="large">{`${fmt(v.confirmed)} hurt`}</Heading></Stack>
+              <Text weight="bold">→</Text>
+              <Stack space="space.0"><Text size="small" color="color.text.subtle">{`After build ${v.afterFix.build}`}</Text><Heading size="large">0 hurt</Heading></Stack>
+            </Inline>
+            <Text>{`After the fix, ${fmt(v.afterFix.drew)} ${rx ? "patients opened the medication list" : "shoppers opened the same screen"}; ${fmt(v.afterFix.protected)} of them ${rx ? "had doses" : "had prices"} the old code would have shown wrong. The fix showed all ${fmt(v.afterFix.protected)} the right ${rx ? "dose" : "price"}.`}</Text>
+            <Text size="small" color="color.text.subtlest">The "after" side replays the old code on exactly what each session showed (simulated sessions); it is not a re-observed screen.</Text>
+          </Stack>
+        </Card>
+      )}
+      <Receipt v={v} />
       <Inline space="space.100" alignBlock="center">
         <Toggle id="victims-evidence" isChecked={evidence} onChange={() => setEvidence(x => !x)} label="Show the evidence" />
         <Text size="small" color="color.text.subtle">Show the evidence: every session accounted for, charts, and how other methods do</Text>
@@ -934,6 +1013,21 @@ function WroteIn({ total }) {
 }
 
 // ---------- tab 4: proof ----------
+// Risk score and lifecycle as plain UI Kit (a Jira panel may hold one Frame; the case-file replay uses it).
+function RiskSummary() {
+  const [r, setR] = useState(null);
+  useEffect(() => { invoke("getRisk").then(setR).catch(() => setR(null)); }, []);
+  if (!r) return null;
+  return (
+    <Stack space="space.100">
+      <Inline space="space.100" alignBlock="center"><Heading size="xsmall">Risk for this bug</Heading><Lozenge appearance={r.score >= 67 ? "removed" : r.score >= 34 ? "moved" : "success"} isBold>{`${r.score} · ${r.score >= 67 ? "high" : r.score >= 34 ? "medium" : "low"} risk`}</Lozenge></Inline>
+      <DynamicTable head={{ cells: ["Axis", "Value", "Rule"].map(c => ({ key: c, content: c })) }}
+        rows={r.axes.map(a => ({ key: a.key, cells: [{ key: "a", content: <Text weight="medium">{a.label}</Text> }, { key: "v", content: <Text>{`${Math.round(a.value * 100)}% · ${a.raw}`}</Text> }, { key: "r", content: <Text size="small" color="color.text.subtlest">{a.rule}</Text> }] }))} />
+      <Steps steps={r.steps.map(x => ({ label: x.label, state: x.state === "warn" ? "warn" : x.state, note: x.detail }))} />
+    </Stack>
+  );
+}
+
 function ProofTab({ state }) {
   const B = state.baselines;
   return (
@@ -941,7 +1035,7 @@ function ProofTab({ state }) {
       <SectionMessage appearance="information" title="No outbound calls, no LLM calls">
         <Text>Every verdict is a Cypher query run by Relate inside the Forge function. No outside service, no language model; the Rovo agent only explains.</Text>
       </SectionMessage>
-      <Text>Measured on a real open-source shop ({state.app.repo} {state.app.tag}, Apache-2.0) and on a real open-source patient portal (medplum/foomedical), with three injected bugs on three screens. Run it yourself: <Code>npm run proof</Code> (no login, ~15 s).</Text>
+      <Text>Measured on two real open-source apps (the OpenTelemetry Astronomy Shop 3.1.0 and the Foo Medical patient portal, medplum/foomedical; both Apache-2.0), with three injected bugs on three screens. Run it yourself: <Code>npm run proof</Code> (no login, ~15 s).</Text>
       <DynamicTable
         head={{ cells: [{ key: "c", content: "Claim" }, { key: "n", content: "Number" }] }}
         rows={[
@@ -956,11 +1050,11 @@ function ProofTab({ state }) {
           ["The clock: people an hour while the bad build was live", "cart 54.7 · patient portal 20.9 · order page 38.5 (live); hold-out error ≤ 9%"],
           ["Exposure: people a day who see what a patch changes", "cart-only fix 1,737 on 1 screen · shared-component patch 2,001 on 4 screens"],
           ["Case file: teammate questions answered (scripted story)", "shared record 10 / 10 · best single writer alone 1 / 10"],
+          ["Before → after the fix (replay of the old code on post-fix sessions)", "cart: 417 of 459 protected · patient portal: 191 of 308 protected"],
         ].map(([c, n], i) => ({ key: `p${i}`, cells: [{ key: "c", content: c }, { key: "n", content: n }] }))}
       />
       <Text size="small" color="color.text.subtlest">Sessions are simulated from each app's own load model. See MISSES.md in the repository for everything that did not work.</Text>
-      <Heading size="xsmall">Risk radar and lifecycle for this bug</Heading>
-      <Frame resource="risk" />
+      <RiskSummary />
     </Stack>
   );
 }
@@ -970,7 +1064,7 @@ function App() {
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback(async () => {
-    try { setState(await invoke("getState")); setError(null); events.emit("SHAKEFIX_RISK", {}).catch?.(() => {}); } catch (e) { setError(e.message); }
+    try { setState(await invoke("getState")); setError(null); } catch (e) { setError(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -990,9 +1084,9 @@ function App() {
           <Tab>Who to call</Tab>
           <Tab>Proof</Tab>
         </TabList>
-        <TabPanel><Box paddingBlock="space.150"><Stack space="space.300"><GateTab patches={state.patches} gate={state.gate} route={state.shake.route} onGated={load} /><Stack space="space.100"><Heading size="small">What a fix may touch</Heading><ScopeTab scope={state.scope} /></Stack></Stack></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><Stack space="space.300"><GateTab patches={state.patches} gate={state.gate} review={state.review} backtest={state.backtest} route={state.shake.route} onGated={load} /><Stack space="space.100"><Heading size="small">What a fix may touch</Heading><ScopeTab scope={state.scope} /></Stack></Stack></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><VictimsTab state={state} onRefresh={load} /></Box></TabPanel>
-        <TabPanel><Box paddingBlock="space.150"><CaseTab /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.150"><CaseTab key={`${state.gate?.at ?? 0}-${state.gate?.signOffs?.length ?? 0}-${v?.status ?? "none"}-${v?.confirmed ?? ""}`} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><WhoTab /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.150"><ProofTab state={state} /></Box></TabPanel>
       </Tabs>

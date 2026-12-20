@@ -7,7 +7,7 @@ export const asApp = () => ({
     const u = r.value;
     if (u.endsWith("/diff")) return ok(world.diff, true);
     if (u.includes("/src/")) return world.shake ? ok(world.shake) : { ok: false, status: 404, text: async () => "not found" };
-    if (u.includes("/pullrequests/")) return ok({ title: world.title, source: { branch: { name: world.branch }, commit: { hash: "abc123" } } });
+    if (u.includes("/pullrequests/")) return ok({ title: world.title, participants: world.participants ?? [], source: { branch: { name: world.branch }, commit: { hash: "abc123" } } });
     return { ok: false, status: 404, text: async () => "?" };
   },
 });

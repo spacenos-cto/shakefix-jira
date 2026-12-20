@@ -23,7 +23,7 @@ const ZERO = "0".repeat(64);
 export const newCase = () => ({ v: 2, entries: [], links: [], facts: {}, readers: {}, seq: 0, n: 0, head: ZERO });
 
 // ---------- hash chain ----------
-const canon = x => (Array.isArray(x) ? `[${x.map(canon).join(",")}]`
+export const canon = x => (Array.isArray(x) ? `[${x.map(canon).join(",")}]`
   : x && typeof x === "object" ? `{${Object.keys(x).filter(k => x[k] !== undefined).sort().map(k => `${JSON.stringify(k)}:${canon(x[k])}`).join(",")}}`
     : JSON.stringify(x ?? null));
 const body = item => { const { h, s, k, ...rest } = item; return rest; };

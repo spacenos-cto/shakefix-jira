@@ -14,6 +14,82 @@ const NEXT_TONE = { tell: "danger", approve: "warning", rework: "danger", failed
 const NEXT_ICON = { tell: "error", approve: "warning", rework: "cross-circle", failed: "error", gate: "search", victims: "people-group", running: "refresh", done: "check-circle" };
 const ruleBox = xcss({ minWidth: "280px", flexGrow: 1, flexBasis: "0" });
 
+// First run: what ShakeFix finds in the last 90 days of this project's bugs (src/scan.js). Cached for 6 hours.
+function Scan() {
+  const [sc, setSc] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const run = useCallback(async (rescan = false) => {
+    setBusy(true); setError(null);
+    try { setSc(await invoke("getScan", { rescan })); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }, []);
+  useEffect(() => { run(false); }, [run]);
+  if (error) return <SectionMessage appearance="warning" title="The 90-day scan did not run"><Text>{error}</Text></SectionMessage>;
+  if (!sc) return <Inline space="space.100" alignBlock="center"><Spinner size="small" /><Text>Scanning the last 90 days of bugs…</Text></Inline>;
+  const open = sc.rows.filter(r => !r.done);
+  return (
+    <Card accent="danger" kicker={`YOUR JIRA · LAST 90 DAYS${sc.simulated ? " · DEMO SESSIONS (SIMULATED)" : ""}`}
+      actions={<Button iconBefore="refresh" appearance="subtle" isDisabled={busy} onClick={() => run(true)}>{busy ? "Scanning…" : "Scan again"}</Button>}>
+      <Stack space="space.150">
+        <StatRow>
+          <Stat label="Bugs placed on a screen" value={fmt(sc.matched)} sub={`of ${fmt(sc.scanned)} issues`} />
+          <Stat label="People who never told you" value={fmt(sc.people)} look="alarm" sub="opened a broken screen while the bug was live" />
+          <Stat label="Still open" value={fmt(sc.open)} look={sc.open ? "warn" : "good"} sub="bugs" />
+        </StatRow>
+        {open.length > 0 && (
+          <DynamicTable
+            head={{ cells: [{ key: "k", content: "Bug" }, { key: "s", content: "Screen" }, { key: "p", content: "People" }, { key: "h", content: "Confirmed" }] }}
+            rows={open.slice(0, 5).map(r => ({ key: r.key, cells: [
+              { key: "k", content: <Link href={`/browse/${r.key}`}>{`${r.key} · ${r.summary.slice(0, 60)}`}</Link> },
+              { key: "s", content: <Text>{r.route}</Text> },
+              { key: "p", content: <Text weight="bold">{fmt(r.people)}</Text> },
+              { key: "h", content: <Text>{r.hunted == null ? "not searched yet" : `${fmt(r.hunted)} saw it wrong`}</Text> },
+            ] }))}
+          />
+        )}
+        <Text size="small" color="color.text.subtlest">{`${sc.how}${sc.unmatched.length ? ` ${sc.unmatched.length} issues could not be placed on a screen (no page path, or no code map and sessions for their app: upload them in ShakeFix settings).` : ""} People are counted once across bugs.`}</Text>
+      </Stack>
+    </Card>
+  );
+}
+
+// Bugs nobody filed (src/unfiled.js): screens where far more visits stop right after a new build, with no issue about them.
+function Unfiled() {
+  const [u, setU] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const load = useCallback(() => invoke("getUnfiled").then(setU).catch(e => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  const file = async f => {
+    setBusy(`${f.route}|${f.build}`); setError(null);
+    try { await invoke("fileUnfiled", { route: f.route, build: f.build }); await load(); } catch (e) { setError(e.message); } finally { setBusy(null); }
+  };
+  if (!u && !error) return null;
+  const open = u?.findings.filter(f => !f.filedAs) ?? [];
+  return (
+    <Card accent={open.length ? "danger" : "neutral"} kicker={`BUGS NOBODY FILED${u?.simulated ? " · DEMO SESSIONS (SIMULATED)" : ""}`}>
+      <Stack space="space.150">
+        {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
+        {u && !u.source && <Text>Upload your sessions (Apps → ShakeFix settings → Connect your repo, then cli/sessions.mjs --from posthog|otel|sentry) and ShakeFix looks for screens where visits suddenly stop after a release that nobody reported.</Text>}
+        {u?.needsReupload && <Text>Your sessions were uploaded before ShakeFix kept the screen each visit ended on. Upload them again to look for bugs nobody filed.</Text>}
+        {u?.source && !u.needsReupload && (open.length
+          ? <Text weight="bold">{`${open.length} screen${open.length === 1 ? "" : "s"} where visits suddenly stop after a release, and no issue is about ${open.length === 1 ? "it" : "them"}.`}</Text>
+          : <Text weight="bold">{`No unexplained drop-off: ${fmt(u.checked)} screen-and-release pairs checked in ${u.source}.`}</Text>)}
+        {u?.findings.map(f => (
+          <Panel key={`${f.route}|${f.build}`} accent={f.filedAs ? "neutral" : "danger"}>
+            <Stack space="space.075">
+              <Inline space="space.100" alignBlock="center" shouldWrap><Text weight="bold">{f.route}</Text><Lozenge appearance={f.filedAs ? "default" : "removed"}>{f.filedAs ? `filed: ${f.filedAs.join(", ")}` : "nobody filed it"}</Lozenge></Inline>
+              <Text>{f.inWords}</Text>
+              {!f.filedAs && <Button appearance="primary" isDisabled={!!busy} onClick={() => file(f)}>{busy === `${f.route}|${f.build}` ? "Opening…" : "Open a bug for it"}</Button>}
+            </Stack>
+          </Panel>
+        ))}
+        {u && <Text size="small" color="color.text.subtlest">{`Rule: for every screen and every two releases in a row, the share of visits that ended on that screen. Flagged when it rises by ${u.rule.minRise * 100}+ points, with ${u.rule.minSessions}+ sessions on each release and z ≥ ${u.rule.minZ}. A drop-off is a symptom, not a diagnosis. Counted on the sessions, no AI.`}</Text>}
+      </Stack>
+    </Card>
+  );
+}
+
 function App() {
   const [t, setT] = useState(null);
   const [error, setError] = useState(null);
@@ -46,6 +122,9 @@ function App() {
         description="Each fix is gated before it merges, and nobody who silently saw the bug is forgotten."
         actions={rows.length > 0 && <ButtonGroup><Button iconBefore="refresh" onClick={load}>Refresh</Button><Button appearance="subtle" onClick={loadDemo} isDisabled={busy}>Load the demo bugs</Button></ButtonGroup>}
       />
+
+      <Scan />
+      <Unfiled />
 
       {top && (
         <Spotlight

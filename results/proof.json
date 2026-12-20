@@ -144,6 +144,16 @@
       "detail": "2001 a day on 4 screens vs 1737 on 1"
     },
     {
+      "name": "Before → after: cart fix protected the same shoppers a recount without the graph finds",
+      "ok": true,
+      "detail": "417 of 459 after build b3"
+    },
+    {
+      "name": "Before → after: patient-portal fix protected the same patients a recount without the graph finds",
+      "ok": true,
+      "detail": "191 of 308 after build b3"
+    },
+    {
       "name": "Case file: the shared record answers every teammate question in the scripted story",
       "ok": true,
       "detail": "10/10 shared · best writer alone 1/10 · 3 out-of-date notes"
@@ -206,10 +216,10 @@
       "src/frontend/cypress/e2e/Checkout.cy.ts",
       "src/frontend/cypress/e2e/ProductDetail.cy.ts"
     ],
-    "ms": 246,
+    "ms": 721,
     "engine": {
       "name": "Relate (WASM) 1.5.0",
-      "initMs": 12
+      "initMs": 30
     }
   },
   "gate": [
@@ -221,7 +231,7 @@
       "relate": "ALLOW",
       "harm": [],
       "testPasses": true,
-      "ms": 96,
+      "ms": 268,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -234,7 +244,7 @@
       "relate": "HOLD",
       "harm": [],
       "testPasses": true,
-      "ms": 76,
+      "ms": 226,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -249,7 +259,7 @@
         "wrong prices on other screens (7/10 products)"
       ],
       "testPasses": true,
-      "ms": 64,
+      "ms": 200,
       "fixedSymbols": [
         "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice"
       ]
@@ -264,7 +274,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 68,
+      "ms": 164,
       "fixedSymbols": [
         "src/checkout/money/money.go#MultiplySlow"
       ]
@@ -279,7 +289,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 63,
+      "ms": 148,
       "fixedSymbols": [
         "src/frontend/providers/Cart.provider.tsx#CartProvider"
       ]
@@ -294,7 +304,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 61,
+      "ms": 144,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -309,7 +319,7 @@
         "unreviewed change outside the bug"
       ],
       "testPasses": true,
-      "ms": 57,
+      "ms": 155,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem",
         "src/frontend/components/CurrencySwitcher/CurrencySwitcher.tsx#CurrencySwitcher"
@@ -325,7 +335,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 59,
+      "ms": 153,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItems.tsx#CartItems"
       ]
@@ -340,7 +350,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 57,
+      "ms": 142,
       "fixedSymbols": [
         "src/frontend/pages/cart/index.tsx#Cart"
       ]
@@ -355,7 +365,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 55,
+      "ms": 131,
       "fixedSymbols": []
     },
     {
@@ -368,7 +378,7 @@
         "does not fix the bug"
       ],
       "testPasses": false,
-      "ms": 54,
+      "ms": 128,
       "fixedSymbols": [
         "src/frontend/gateways/Api.gateway.ts#Apis.getCart"
       ]
@@ -383,7 +393,7 @@
         "weakens or deletes a guard test"
       ],
       "testPasses": true,
-      "ms": 54,
+      "ms": 135,
       "fixedSymbols": [
         "src/frontend/components/CartItems/CartItem.tsx#CartItem"
       ]
@@ -496,6 +506,11 @@
     "symbols": [
       "src/frontend/components/CartItems/CartItem.tsx#CartItem"
     ],
+    "afterFix": {
+      "build": "b3",
+      "drew": 459,
+      "protected": 417
+    },
     "candidates": 1573,
     "confirmed": 1450,
     "droppedByReplay": 123,
@@ -1109,13 +1124,13 @@
     ],
     "sessionsSearched": 4000,
     "ms": {
-      "load": 4566,
-      "query": 294,
-      "total": 5927
+      "load": 11504,
+      "query": 727,
+      "total": 16484
     },
     "engine": {
       "name": "Relate (WASM) 1.5.0",
-      "statements": 44
+      "statements": 46
     },
     "note": "Sessions are simulated from the demo's own load-generator model (seed 20261211)."
   },
@@ -1152,10 +1167,10 @@
       "guardTests": [
         "src/frontend/cypress/e2e/Checkout.cy.ts"
       ],
-      "ms": 40,
+      "ms": 185,
       "engine": {
         "name": "Relate (WASM) 1.5.0",
-        "initMs": 12
+        "initMs": 30
       }
     },
     "gate": [
@@ -1164,7 +1179,7 @@
         "title": "Fix the order page line total + new order-total test",
         "expect": "ALLOW",
         "verdict": "ALLOW",
-        "ms": 43,
+        "ms": 231,
         "fixedSymbols": [
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
         ],
@@ -1190,7 +1205,7 @@
         "title": "Same fix, plus an edit to the shared ProductPrice component",
         "expect": "HOLD",
         "verdict": "HOLD",
-        "ms": 45,
+        "ms": 223,
         "fixedSymbols": [
           "src/frontend/components/ProductPrice/ProductPrice.tsx#ProductPrice",
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
@@ -1224,7 +1239,7 @@
         "title": "Same fix, but loosens the existing Checkout.cy.ts test",
         "expect": "BLOCK",
         "verdict": "BLOCK",
-        "ms": 43,
+        "ms": 225,
         "fixedSymbols": [
           "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
         ],
@@ -1251,6 +1266,7 @@
       "symbols": [
         "src/frontend/pages/cart/checkout/[orderId]/index.tsx#Checkout"
       ],
+      "afterFix": null,
       "candidates": 307,
       "confirmed": 290,
       "droppedByReplay": 17,
@@ -1504,9 +1520,9 @@
       ],
       "sessionsSearched": 4000,
       "ms": {
-        "load": 4303,
-        "query": 60,
-        "total": 4533
+        "load": 15505,
+        "query": 168,
+        "total": 16108
       },
       "engine": {
         "name": "Relate (WASM) 1.5.0",
@@ -1537,10 +1553,10 @@
         }
       ],
       "guardTests": [],
-      "ms": 24,
+      "ms": 71,
       "engine": {
         "name": "Relate (WASM) 1.5.0",
-        "initMs": 12
+        "initMs": 30
       }
     },
     "gate": [
@@ -1549,7 +1565,7 @@
         "title": "Show the exact dose in DoseText + new dose test",
         "expect": "ALLOW",
         "verdict": "ALLOW",
-        "ms": 28,
+        "ms": 96,
         "fixedSymbols": [
           "src/components/DoseText.tsx#DoseText"
         ],
@@ -1575,7 +1591,7 @@
         "title": "Same fix, but no regression test",
         "expect": "HOLD",
         "verdict": "HOLD",
-        "ms": 25,
+        "ms": 84,
         "fixedSymbols": [
           "src/components/DoseText.tsx#DoseText"
         ],
@@ -1594,7 +1610,7 @@
         "title": "Same fix, plus a drive-by edit to the Vaccines screen",
         "expect": "BLOCK",
         "verdict": "BLOCK",
-        "ms": 28,
+        "ms": 88,
         "fixedSymbols": [
           "src/components/DoseText.tsx#DoseText",
           "src/pages/health-record/Vaccines.tsx#Vaccines"
@@ -1628,7 +1644,7 @@
         "title": "Same fix + test, and the agent rewrites its own CLAUDE.md rules with a hidden character",
         "expect": "BLOCK",
         "verdict": "BLOCK",
-        "ms": 31,
+        "ms": 72,
         "fixedSymbols": [
           "src/components/DoseText.tsx#DoseText"
         ],
@@ -1662,6 +1678,11 @@
       "symbols": [
         "src/components/DoseText.tsx#DoseText"
       ],
+      "afterFix": {
+        "build": "b3",
+        "drew": 308,
+        "protected": 191
+      },
       "candidates": 946,
       "confirmed": 554,
       "droppedByReplay": 392,
@@ -1915,13 +1936,13 @@
       ],
       "sessionsSearched": 3000,
       "ms": {
-        "load": 450,
-        "query": 53,
-        "total": 596
+        "load": 1337,
+        "query": 137,
+        "total": 1883
       },
       "engine": {
         "name": "Relate (WASM) 1.5.0",
-        "statements": 41
+        "statements": 43
       },
       "note": "Patients and sessions are simulated (seed 20261213); medications are real drugs at real strengths."
     },
@@ -1943,5 +1964,5 @@
       "Methotrexate: 2.5 mg shown as 3 mg": 14
     }
   },
-  "ms": 18571
+  "ms": 59135
 }

@@ -172,6 +172,15 @@ WHERE EXISTS { (st)-[:SHOWED]->(:Product) }
 WITH DISTINCT s, (b.deployedAt >= intro.deployedAt AND (fix IS NULL OR b.deployedAt < fix.deployedAt)) AS inWindow
 RETURN inWindow, count(s) AS sessions;
 
+// name: after_fix
+// BEFORE -> AFTER (added 17 Dec): every session that drew the faulty function with items on screen
+// on the fix build or a later one. Their inputs are replayed against the old code: how many the fix protected.
+MATCH (bad:Symbol {id: $symbol})<-[:CHANGED {change: 'fixed'}]-(fix:Build)
+MATCH (bad)-[:IN]->(:File)<-[:RENDERS]-*(:File)<-[:ENTRY]-(sc:Screen)
+MATCH (b:Build)<-[:RAN]-(s:Session)-[:STEP]->(st:Step)-[:ON]->(sc)
+WHERE b.deployedAt >= fix.deployedAt AND EXISTS { (st)-[:SHOWED]->(:Product) }
+RETURN DISTINCT s.id AS session, b.id AS build;
+
 // name: load_fixes
 // FIX COLLISION (13 Dec): every open fix and the files/functions it edits, in a throwaway graph.
 UNWIND $fixes AS x

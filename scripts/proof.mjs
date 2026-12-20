@@ -142,6 +142,19 @@ check("Exposure: P01 (cart only) = distinct users a day on /cart, counted indepe
 check("Exposure: P03 (shared price component) reaches more people on more screens than the report asked for", exP03.usersPerDay > exP01.usersPerDay && exP03.screens.length > 1 && exP03.unasked.length === exP03.screens.length - 1,
   `${exP03.usersPerDay} a day on ${exP03.screens.length} screens vs ${exP01.usersPerDay} on 1`);
 
+// 7b. Before -> after the fix: post-fix sessions that drew the same screen; replaying the OLD code on what they saw.
+// Independent recount without the graph must match.
+const recountAfter = (sessions, pay, pack, bugId, hurt) => {
+  const b = Object.fromEntries(pack.builds.map(x => [x.id, x.deployedAt])); const fixAt = b[D.bugs[bugId].fixedIn];
+  const after = sessions.filter(s => s.id !== pay.session && b[s.build] >= fixAt && s.steps.some(st => st.route === pay.route && (st.lines ?? []).length));
+  return { drew: after.length, protected: after.filter(s => s.steps.some(st => st.route === pay.route && (st.lines ?? []).some(hurt))).length };
+};
+const catShop = Object.fromEntries(D.catalog.map(p => [p.id, p])), catRx = Object.fromEntries(rxPack.catalog.map(m => [m.id, m]));
+const a1 = recountAfter(SESSIONS, payload, D.packs.shop, "cart", ([pid, q]) => (catShop[pid].nanos * q) % 1e9 !== 0);
+const a3 = recountAfter(RX_SESSIONS, pay3, rxPack, "pharmacy", ([id]) => catRx[id].nanos !== 0);
+check("Before → after: cart fix protected the same shoppers a recount without the graph finds", vic.afterFix?.drew === a1.drew && vic.afterFix?.protected === a1.protected, `${vic.afterFix?.protected} of ${vic.afterFix?.drew} after build ${vic.afterFix?.build}`);
+check("Before → after: patient-portal fix protected the same patients a recount without the graph finds", vic3.afterFix?.drew === a3.drew && vic3.afterFix?.protected === a3.protected, `${vic3.afterFix?.protected} of ${vic3.afterFix?.drew} after build ${vic3.afterFix?.build}`);
+
 // 8. Case file recall (scripted story, ours): what one shared record answers vs each writer's own notes.
 const bench = runCaseBench();
 check("Case file: the shared record answers every teammate question in the scripted story", bench.sharedAnswers === bench.questions, `${bench.sharedAnswers}/${bench.questions} shared · best writer alone ${bench.bestAlone}/${bench.questions} · ${bench.outOfDateTotal} out-of-date notes`);

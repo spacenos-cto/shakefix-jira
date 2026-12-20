@@ -9,7 +9,13 @@
 //   5.2.19+dose-in-list,2026-12-13T14:00:00Z
 // ShakeFix maps each URL to a screen of your uploaded code map and keeps only session id, user id, build, first time
 // seen and the screens opened. Send internal user ids, not emails (the upload refuses emails). --dry-run sends nothing.
+// Straight from an analytics export instead of a CSV (see cli/adapters.mjs for the shapes read):
+//   node cli/sessions.mjs --from posthog --file events.json   (PostHog events export, $pageview events)
+//   node cli/sessions.mjs --from otel    --file traces.json   (OTLP/JSON traces with url + session attributes)
+//   node cli/sessions.mjs --from sentry  --file events.json   (Sentry events: request.url, release, user.id, replay id)
+// Without --builds, each build's first sighting in the export is taken as its deploy time.
 import { readFileSync } from "node:fs";
+import { ADAPTERS, buildsFromViews } from "./adapters.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
   if (a.startsWith("--")) acc.push([a.slice(2), all[i + 1] && !all[i + 1].startsWith("--") ? all[i + 1] : true]);
@@ -25,9 +31,11 @@ function csv(file, need) {
   for (const n of need) if (!cols.includes(n)) { console.error(`${file}: the first line must name the columns ${need.join(",")}`); process.exit(2); }
   return lines.map(l => { const c = l.split(","); return Object.fromEntries(cols.map((n, i) => [n, (c[i] ?? "").trim()])); });
 }
-if (!args.file) { console.error("Need --file views.csv (session,user,at,path,build)"); process.exit(2); }
-const views = csv(args.file, ["session", "user", "at", "path", "build"]);
-const builds = args.builds ? csv(args.builds, ["id", "deployedAt"]) : [];
+if (!args.file) { console.error("Need --file views.csv (session,user,at,path,build), or --from posthog|otel|sentry --file export.json"); process.exit(2); }
+if (args.from && !ADAPTERS[args.from]) { console.error(`--from must be one of ${Object.keys(ADAPTERS).join(", ")}`); process.exit(2); }
+const views = args.from ? ADAPTERS[args.from](readFileSync(args.file, "utf8"), { buildProp: args["build-prop"] ?? null }) : csv(args.file, ["session", "user", "at", "path", "build"]);
+if (args.from && !views.length) { console.error(`No page views found in ${args.file} for --from ${args.from} (see cli/adapters.mjs for the fields read).`); process.exit(1); }
+const builds = args.builds ? csv(args.builds, ["id", "deployedAt"]) : args.from ? buildsFromViews(views) : [];
 console.log(`ShakeFix sessions: ${views.length} page views, ${new Set(views.map(v => v.session)).size} sessions, ${builds.length} builds`);
 if (args["dry-run"]) process.exit(0);
 if (!url || !key || !/^[A-Z][A-Z0-9_]+$/.test(project)) {

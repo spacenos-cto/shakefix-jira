@@ -6,6 +6,7 @@
 // PRs that name no shaken bug are not gated (the check passes and says so).
 import * as apiNs from "@forge/api";
 import * as svc from "./shakefix/service.js";
+import { reviewOf } from "./shakefix/review.js";
 
 const pick = (ns, name) => ns[name] ?? ns.default?.[name];
 const asApp = () => pick(apiNs, "asApp")();
@@ -26,14 +27,17 @@ async function bb(r, { text = false } = {}) {
 }
 
 // Pure: turn a gate result into the merge check's answer (tested offline in test/check.mjs).
-export function toCheckResult(issueKey, gate) {
+// review: from reviewOf() with the PR's approvals; null when the shake file carries no people count.
+export function toCheckResult(issueKey, gate, review = null) {
   const lines = gate.files.map(f => `${f.verdict} ${short(f.file)} (${f.fn}): ${f.why}${f.via?.length ? ` · path ${f.via.map(short).join(" → ")}` : ""}`);
   const head = gate.verdict === "ALLOW"
     ? `ShakeFix ALLOW for ${issueKey}: every change is on the path from the screen the user saw, plus a new regression test.`
     : gate.verdict === "HOLD"
       ? `ShakeFix HOLD for ${issueKey}: a person must approve. ${gate.note ?? "Some files are also drawn on other screens."}`
       : `ShakeFix BLOCK for ${issueKey}: remove the BLOCK changes and push again.`;
-  return { success: gate.verdict === "ALLOW", message: [head, ...lines].join("\n").slice(0, 1500) };
+  const waiting = gate.verdict === "ALLOW" && review?.needed && !review.done;
+  const reviewLine = review?.needed ? `Review weight: ${review.signed} of ${review.needed} approval${review.needed === 1 ? "" : "s"} (${review.why}).` : null;
+  return { success: gate.verdict === "ALLOW" && !waiting, message: [waiting ? `ShakeFix waits for approvals on ${issueKey}: ${reviewLine}` : head, ...(waiting ? [head] : reviewLine ? [reviewLine] : []), ...lines].join("\n").slice(0, 1500) };
 }
 
 export async function run(event) {
@@ -53,7 +57,10 @@ export async function run(event) {
     const diff = await bb(route`/2.0/repositories/${ws}/${repo}/pullrequests/${id}/diff`, { text: true });
     const gate = svc.checkPatch({ ...shake, shakeId: issueKey }, diff);
     console.log(`PR ${id} ${issueKey}: ${gate.verdict} in ${gate.ms} ms`);
-    return toCheckResult(issueKey, gate);
+    // Review weight = people hurt: the shake file can carry peopleHurt (and severity); approvals come from the PR.
+    const approvals = (pr.participants ?? []).filter(p => p.approved).length;
+    const review = shake.peopleHurt != null || shake.severity ? reviewOf({ peopleHurt: shake.peopleHurt ?? null, severity: shake.severity ?? null, signOffs: approvals }) : null;
+    return toCheckResult(issueKey, gate, review);
   } catch (e) {
     console.error(`merge check failed: ${e.message}`);
     // Fail closed: if the gate cannot run, a person has to look.

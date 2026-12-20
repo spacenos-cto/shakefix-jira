@@ -194,9 +194,21 @@ export function silentVictims(payload, { symbols, sessions, replay = true }) {
       drewItOnABuildWithoutTheBug: drewOut,
       neverDrewIt: sessions.length - drewIn - drewOut,
     };
+    // Before -> after: sessions on the fix build or later that drew the same function. Replaying the OLD code on
+    // exactly what they saw says how many would have been hurt without the fix (protected); the fixed build showed
+    // them the right value (the fix's own replay rule, not a re-observed screen).
+    let afterFix = null;
+    if (bug.fixedIn && replay) {
+      const after = g.run(Q.after_fix, { symbol: symbols[0] }).filter(a => a.session !== payload.session);
+      const rule = RULES[bug.rule];
+      const trig = new Set();
+      if (after.length) for (const l of g.run(Q.victim_lines, { sessions: after.map(a => a.session), route: payload.route })) { const { good, bad } = rule(l); if (good !== bad) trig.add(l.session); }
+      afterFix = { build: bug.fixedIn, drew: after.length, protected: trig.size };
+    }
     return {
       shakeId: payload.shakeId,
       symbols,
+      afterFix,
       candidates: cand.length,
       confirmed: confirmed.length,
       droppedByReplay: cand.length - confirmed.length,

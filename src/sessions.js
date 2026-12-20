@@ -1,5 +1,5 @@
 // A team's own sessions, uploaded from its analytics (cli/sessions.mjs), so "who else saw the bug?" works on the
-// team's app, not only on the demos. ShakeFix keeps per session: id, user id, build, first time seen, and which
+// team's app, not only on the demos. ShakeFix keeps per session: id, user id, build, first time seen, the screen it ended on, and which
 // screens of the code map it opened (real URLs are mapped to route patterns on upload and then dropped).
 import * as kvsNs from "@forge/kvs";
 import { routeFor } from "./widget-intake.js";
@@ -28,13 +28,14 @@ export async function saveSessions(project, body, codegraph) {
     if (Number.isNaN(at)) throw new Error(`views[${i}].at is not a date`);
     const route = routeFor(v.path, routes);
     if (!route) { unmatched++; continue; }
-    const s = byId.get(id) ?? { id, user, build: String(v.build ?? "?").slice(0, 40), first: at, routes: new Set() };
+    const s = byId.get(id) ?? { id, user, build: String(v.build ?? "?").slice(0, 40), first: at, lastAt: -Infinity, last: -1, routes: new Set() };
     s.first = Math.min(s.first, at);
     s.routes.add(routes.indexOf(route));
+    if (at >= s.lastAt) { s.lastAt = at; s.last = routes.indexOf(route); } // the screen the session ended on (for drop-offs)
     byId.set(id, s);
   }
   if (byId.size > MAX_SESSIONS) throw new Error(`too many sessions (${byId.size}); send the days around the bug`);
-  const rows = [...byId.values()].map(s => [s.id, s.user, s.build, s.first, [...s.routes]]);
+  const rows = [...byId.values()].map(s => [s.id, s.user, s.build, s.first, [...s.routes], s.last]);
   const prev = await kvs.get(metaKey(project));
   const parts = Math.ceil(rows.length / PER_CHUNK);
   for (let i = 0; i < parts; i++) await kvs.set(partKey(project, i), rows.slice(i * PER_CHUNK, (i + 1) * PER_CHUNK));
@@ -53,7 +54,7 @@ export async function loadSessions(project) {
   const meta = await getSessionsMeta(project);
   if (!meta) return null;
   const sessions = [];
-  for (let i = 0; i < meta.parts; i++) for (const r of (await kvs.get(partKey(project, i))) ?? []) sessions.push({ id: r[0], user: r[1], build: r[2], first: r[3], routes: r[4].map(x => meta.routes[x]) });
+  for (let i = 0; i < meta.parts; i++) for (const r of (await kvs.get(partKey(project, i))) ?? []) sessions.push({ id: r[0], user: r[1], build: r[2], first: r[3], routes: r[4].map(x => meta.routes[x]), last: r[5] == null || r[5] < 0 ? null : meta.routes[r[5]] });
   return { meta, sessions };
 }
 

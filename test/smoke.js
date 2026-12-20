@@ -868,4 +868,198 @@ await ok("who to call on a fresh site: with no code owners set, the bug's assign
   if (saved) world.kv.set("settings:owners", saved);
 });
 
+await ok("review weight = people hurt: 554 patients hurt (critical) needs 2 different people; the same person twice is refused; the case file records 'ship it'", async () => {
+  const { reviewNeeded } = await import("../src/shakefix/review.js");
+  assert.equal(reviewNeeded({ peopleHurt: 0 }).needed, 1);
+  assert.equal(reviewNeeded({ peopleHurt: 99 }).needed, 1);
+  assert.equal(reviewNeeded({ peopleHurt: 100 }).needed, 2);
+  assert.equal(reviewNeeded({ peopleHurt: null }).needed, null);
+  assert.equal(reviewNeeded({ peopleHurt: 3, severity: "critical" }).needed, 2);
+  const s0 = await R.getState(asPanel("MED-1"));
+  assert.equal(s0.review.needed, 2);
+  assert.match(s0.review.why, /critical bug \(a wrong dose\) that hurt 554 people/);
+  await R.gatePatch(asPanel("MED-1", { patchId: "R01" })); // a fresh gate starts with no sign-offs
+  await assert.rejects(R.signOff({ payload: {}, context: { extension: { issue: { key: "MED-1" } } } }), /Sign in/);
+  const one = await R.signOff(asPerson("MED-1", "acct-asha"));
+  assert.equal(one.signed, 1); assert.equal(one.done, false);
+  await assert.rejects(R.signOff(asPerson("MED-1", "acct-asha")), /already signed off/);
+  const two = await R.signOff(asPerson("MED-1", "acct-ben"));
+  assert.equal(two.done, true);
+  assert.match(JSON.stringify(world.comments["MED-1"].at(-1)), /2 of 2 sign-offs/);
+  const c = await R.getCaseFile(asPanel("MED-1"));
+  const ship = c.decisions.find(d => /^Ship the fix R01: signed off by 2 different people/.test(d.text));
+  assert.ok(ship && ship.stands, "the case file records the decision, resting on the gate and the count");
+  const tool = await app.checkPatch({ issueKey: "MED-1", diff: svc.samplePatch("R02").diff });
+  assert.equal(tool.review.signOffsNeeded, 2);
+  assert.equal(tool.review.signedOff, 0, "a new patch starts over");
+  const after = await R.getCaseFile(asPanel("MED-1"));
+  assert.equal(after.decisions.find(d => d.id === ship.id).stands, false, "'ship it' no longer stands once a new patch is gated");
+  await R.gatePatch(asPanel("MED-1", { patchId: "R03" }));
+  await assert.rejects(R.signOff(asPerson("MED-1", "acct-asha")), /BLOCKED fix can't be signed off/);
+  await R.gatePatch(asPanel("MED-1", { patchId: "R01" }));
+});
+
+await ok("before → after the fix: after build b3, the patients who opened the medication list and would have been hurt by the old code were all shown the right dose", async () => {
+  const v = await R.getVictims(asPanel("MED-1"));
+  assert.deepEqual(v.afterFix, { build: "b3", drew: 308, protected: 191 });
+  const shop = await R.getVictims(asPanel(key));
+  assert.deepEqual(shop.afterFix, { build: "b3", drew: 459, protected: 417 }, "the chunked hunt adds up to the full count");
+  const tool = await app.findSilentVictims({ issueKey: "MED-1" });
+  assert.equal(tool.afterTheFix.hurtAfterTheFix, 0);
+  assert.equal(tool.afterTheFix.wouldHaveBeenHurtByTheOldCode, 191);
+  assert.equal((await R.getVictims(asPanel("SHOP-98"))).afterFix, null, "a bug still live has no 'after'");
+});
+
+await ok("harm receipt: a person publishes a signed public page (counts only, no user ids); anyone can verify it; a changed byte fails; withdrawing removes it", async () => {
+  const { verifyReceipt } = await import("../src/shakefix/receipt.js");
+  const pub = await R.publishReceipt(asPanel("MED-1"));
+  assert.equal(pub.published, true);
+  assert.equal(pub.people, 554);
+  const id = new URL(pub.url).searchParams.get("receipt");
+  assert.match(id, /^[a-f0-9]{32}$/);
+  const json = await app.shakeIntake({ method: "GET", queryParameters: { receipt: [id], format: ["json"] } });
+  assert.equal(json.statusCode, 200);
+  const signed = JSON.parse(json.body);
+  assert.equal(verifyReceipt(signed).ok, true);
+  assert.equal(signed.receipt.reach.people, 554);
+  assert.deepEqual(signed.receipt.afterFix, { build: "b3", sessions: 308, protected: 191, stillHurt: 0 });
+  assert.equal(signed.receipt.caseFile.intact, true);
+  assert.doesNotMatch(JSON.stringify(signed.receipt), /"(u|p|s)\d{4,}"|accountId|acct-/, "no user ids, session ids or account ids");
+  const forged = structuredClone(signed); forged.receipt.reach.people = 12;
+  assert.equal(verifyReceipt(forged).ok, false);
+  const page = await app.shakeIntake({ method: "GET", queryParameters: { receipt: [id] } });
+  assert.match(page.headers["Content-Type"][0], /text\/html/);
+  assert.match(page.body, /Harm receipt/); assert.match(page.body, /554/);
+  const { writeFileSync } = await import("node:fs");
+  const { execFileSync } = await import("node:child_process");
+  const tmp = new URL("./receipt-sample.json", import.meta.url);
+  writeFileSync(tmp, JSON.stringify(signed, null, 1));
+  assert.match(execFileSync(process.execPath, [new URL("../cli/receipt.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"), tmp.pathname.replace(/^\/([A-Za-z]:)/, "$1")]).toString(), /VERIFIED/);
+  assert.equal((await R.publishReceipt(asPanel("MED-1"))).url, pub.url, "re-publishing keeps the same link");
+  await R.withdrawReceipt(asPanel("MED-1"));
+  assert.equal((await app.shakeIntake({ method: "GET", queryParameters: { receipt: [id] } })).statusCode, 404);
+  assert.equal((await app.shakeIntake({ method: "GET", queryParameters: { receipt: ["../etc"] } })).statusCode, 404);
+  const { receiptFrom } = await import("../src/shakefix/receipt.js");
+  assert.throws(() => receiptFrom({ issueKey: "X-1", victims: { status: "running" } }), /Find who it hurt first/);
+});
+
+await ok("first-run scan: the last 90 days of a project's bugs, placed on screens; distinct people who opened a broken screen while it was live (demo bugs on the demo apps)", async () => {
+  const asProject = (payload = {}) => ({ payload, context: { extension: { project: { key: "TRI" } } } });
+  const sc = await R.getScan(asProject({ rescan: true }));
+  assert.equal(sc.simulated, true);
+  assert.ok(sc.matched >= 3, `placed ${sc.matched}`);
+  const shopS = (await import("../src/data/sessions.js")).default, rxS = (await import("../src/data/sessions-pharmacy.js")).default;
+  const expect = (S, route, builds, skip) => new Set(S.filter(x => builds.includes(x.build) && x.id !== skip && x.steps.some(st => st.route === route)).map(x => x.user)).size;
+  const rx = sc.rows.find(r => r.route === "/health-record/medications");
+  const shake = world.props[`${rx.key}|shakefix-shake`];
+  assert.deepEqual(rx.builds, ["b2"]);
+  assert.equal(rx.people, expect(rxS, "/health-record/medications", ["b2"], shake.session), "independent recount from the raw sessions");
+  assert.ok(rx.people >= 554, "the screen-level upper bound is at least the confirmed count");
+  const cart = sc.rows.find(r => r.route === "/cart");
+  assert.equal(cart.people, expect(shopS, "/cart", ["b2"], world.props[`${cart.key}|shakefix-shake`].session));
+  const again = await R.getScan(asProject());
+  assert.equal(again.at, sc.at, "cached for 6 hours unless asked to scan again");
+  const { scanBugs, indexSessions, screenOf } = await import("../src/scan.js");
+  const routes = ["/", "/cart", "/product/[productId]"];
+  assert.deepEqual(screenOf({ summary: "Price wrong", text: "Seen on https://shop.example.com/cart?x=1 today" }, routes), { route: "/cart", from: "text", path: "/cart" });
+  assert.equal(screenOf({ summary: "Login is slow" }, routes), null);
+  const t = h => Date.parse(`2026-12-${h}T00:00:00Z`);
+  const own = { id: "OWN", app: "your app", routes, builds: [{ id: "v1", deployedAt: t(10) }, { id: "v2", deployedAt: t(12) }, { id: "v3", deployedAt: t(14) }],
+    index: indexSessions([{ id: "a", user: "u1", build: "v1", routes: ["/cart"] }, { id: "b", user: "u2", build: "v2", routes: ["/cart"] }, { id: "c", user: "u2", build: "v2", routes: ["/cart"] }, { id: "d", user: "u3", build: "v3", routes: ["/cart"] }, { id: "e", user: "u4", build: "v2", routes: ["/product/[productId]"] }]),
+    window: i => ({ reportedAt: i.created, resolvedAt: i.resolved }) };
+  const r = scanBugs([{ key: "OWN-1", summary: "Cart total off by a dollar on /cart", created: t(13), resolved: t(13) + 3600e3 }, { key: "OWN-2", summary: "Logo blurry" }], () => own);
+  assert.deepEqual(r.rows[0].builds, ["v2"], "reported while v2 was live, resolved before v3");
+  assert.equal(r.rows[0].people, 1, "u2 once (two sessions), not u1 (v1) or u3 (v3), not u4 (another screen)");
+  assert.deepEqual(r.unmatched, [{ key: "OWN-2", why: "no screen path in the report" }]);
+});
+
+await ok("session importers: PostHog, OpenTelemetry (OTLP/JSON) and Sentry exports become page views; builds from first sightings", async () => {
+  const { fromPostHog, fromOtel, fromSentry, buildsFromViews } = await import("../cli/adapters.mjs");
+  const ph = fromPostHog(JSON.stringify({ results: [
+    { event: "$pageview", distinct_id: "u1", timestamp: "2026-12-13T15:00:00Z", properties: { $session_id: "s1", $current_url: "https://app.example.com/cart?ref=x", $app_version: "5.2.19" } },
+    { event: "$autocapture", distinct_id: "u1", timestamp: "2026-12-13T15:00:01Z", properties: { $session_id: "s1" } },
+    { event: "$pageview", distinct_id: "u2", timestamp: "2026-12-12T09:00:00Z", properties: { $session_id: "s2", $pathname: "/product/ABC", $app_version: "5.2.18" } },
+  ] }));
+  assert.deepEqual(ph, [
+    { session: "s1", user: "u1", at: "2026-12-13T15:00:00Z", path: "/cart", build: "5.2.19" },
+    { session: "s2", user: "u2", at: "2026-12-12T09:00:00Z", path: "/product/ABC", build: "5.2.18" },
+  ]);
+  assert.deepEqual(buildsFromViews(ph).map(b => b.id), ["5.2.18", "5.2.19"]);
+  const otel = fromOtel(JSON.stringify({ resourceSpans: [{ resource: { attributes: [{ key: "service.version", value: { stringValue: "b2" } }] },
+    scopeSpans: [{ spans: [
+      { traceId: "t1", name: "documentLoad", startTimeUnixNano: "1765638000000000000", attributes: [{ key: "url.full", value: { stringValue: "https://app.example.com/health-record/medications" } }, { key: "session.id", value: { stringValue: "sess-1" } }, { key: "user.id", value: { stringValue: "p17" } }] },
+      { traceId: "t2", name: "db.query", startTimeUnixNano: "1765638000000000000", attributes: [] },
+    ] }] }] }));
+  assert.deepEqual(otel, [{ session: "sess-1", user: "p17", at: "2025-12-13T15:00:00.000Z", path: "/health-record/medications", build: "b2" }]);
+  const sen = fromSentry(JSON.stringify([
+    { dateCreated: "2026-12-13T15:05:00Z", release: "shop@3.1.0", user: { id: "u9" }, request: { url: "https://shop.example.com/cart/checkout/42" }, contexts: { replay: { replay_id: "r1" } } },
+    { dateCreated: "2026-12-13T15:06:00Z", release: "shop@3.1.0", tags: [{ key: "url", value: "https://shop.example.com/" }] },
+  ]));
+  assert.deepEqual(sen, [{ session: "r1", user: "u9", at: "2026-12-13T15:05:00Z", path: "/cart/checkout/42", build: "shop@3.1.0" }], "no session or replay id: left out");
+});
+
+await ok("backtest: each patch against the people the bug already hurt; a patch that misses the broken function reaches 0; screens it also changes are counted while the bug was live", async () => {
+  await R.gatePatch(asPanel("MED-1", { patchId: "R03" }));
+  const st = await R.getState(asPanel("MED-1"));
+  assert.equal(st.backtest.hurt, 554);
+  assert.equal(st.backtest.reaches, 554);
+  assert.deepEqual(st.backtest.sideEffects.screens, ["/health-record/vaccines"]);
+  const rxS = (await import("../src/data/sessions-pharmacy.js")).default;
+  assert.equal(st.backtest.sideEffects.people, new Set(rxS.filter(x => x.build === "b2" && x.steps.some(z => z.route === "/health-record/vaccines")).map(x => x.user)).size, "independent recount");
+  assert.match(st.backtest.inWords, /Reaches 554 of the 554 people/);
+  const miss = "diff --git a/src/pages/health-record/Medications.tsx b/src/pages/health-record/Medications.tsx\n--- a/src/pages/health-record/Medications.tsx\n+++ b/src/pages/health-record/Medications.tsx\n@@ -20,3 +20,3 @@\n-      <Title>Medications</Title>\n+      <Title>My medications</Title>\n";
+  const tool = await app.checkPatch({ issueKey: "MED-1", diff: miss });
+  assert.ok(!tool.error, tool.error);
+  assert.equal(tool.backtest.reaches, 0, "a patch to the page, not to DoseText, reaches none of the 554");
+  assert.match(tool.backtest.inWords, /does not change DoseText/);
+  await R.gatePatch(asPanel("MED-1", { patchId: "R01" }));
+  const r01 = await R.getState(asPanel("MED-1"));
+  assert.equal(r01.backtest.sideEffects, null, "R01 changes no other screen");
+});
+
+await ok("bugs nobody filed: a screen where visits suddenly stop after a release is flagged (rule + z-score), marked filed when an issue is about it; the demo apps honestly show none", async () => {
+  const { findUnfiled } = await import("../src/unfiled.js");
+  const builds = [{ id: "v1", deployedAt: 1 }, { id: "v2", deployedAt: 2 }];
+  const mk = (build, n, endedOnPay) => Array.from({ length: n }, (_, i) => ({ user: `${build}-u${i}`, build, routes: ["/", "/pay"], last: i < endedOnPay ? "/pay" : "/" }));
+  const S = [...mk("v1", 200, 20), ...mk("v2", 200, 80)];
+  const r = findUnfiled(S, builds);
+  assert.equal(r.findings.length, 1);
+  assert.deepEqual({ route: r.findings[0].route, build: r.findings[0].build, before: r.findings[0].before, after: r.findings[0].after, extraStops: r.findings[0].extraStops }, { route: "/pay", build: "v2", before: 0.1, after: 0.4, extraStops: 60 });
+  assert.ok(r.findings[0].z >= 3);
+  assert.deepEqual(findUnfiled(S, builds, [{ key: "X-9", route: "/pay" }]).findings[0].filedAs, ["X-9"]);
+  assert.equal(findUnfiled([...mk("v1", 40, 4), ...mk("v2", 40, 30)], builds).findings.length, 0, "too few sessions: no flag");
+  assert.equal(findUnfiled([...mk("v1", 200, 20), ...mk("v2", 200, 30)], builds).findings.length, 0, "a 5-point rise is noise");
+
+  const demo = await R.getUnfiled({ payload: {}, context: { extension: { project: { key: "TRI" } } } });
+  assert.equal(demo.simulated, true);
+  assert.ok(demo.checked > 10, `checked ${demo.checked}`);
+  assert.equal(demo.findings.length, 0, "nothing is planted in the demo sessions, so nothing is found");
+
+  const asShop = (payload = {}) => ({ payload, context: { extension: { project: { key: "SHOP" } } } });
+  const { key: upKey } = await R.createUploadKey({ context: { moduleKey: "shakefix-settings" } });
+  const views = [];
+  for (const [build, n, stop] of [["r1", 120, 12], ["r2", 120, 60]]) for (let i = 0; i < n; i++) {
+    const sid = `${build}-s${i}`, user = `${build}-u${i}`;
+    views.push({ session: sid, user, at: `2026-12-1${build === "r1" ? 1 : 3}T10:00:00Z`, path: "/", build });
+    if (i >= stop) views.push({ session: sid, user, at: `2026-12-1${build === "r1" ? 1 : 3}T10:01:00Z`, path: "/product/OLJCESPC7Z", build });
+  }
+  const up = await app.shakeIntake({ method: "POST", queryParameters: { project: ["SHOP"], action: ["sessions"] }, headers: { "x-shakefix-key": [upKey] }, body: JSON.stringify({ views, builds: [{ id: "r1", deployedAt: "2026-12-10T00:00:00Z" }, { id: "r2", deployedAt: "2026-12-12T00:00:00Z" }] }) });
+  assert.equal(up.statusCode, 201, up.body);
+  await R.getScan(asShop({ rescan: true }));
+  const u = await R.getUnfiled(asShop());
+  assert.equal(u.simulated, false);
+  const f = u.findings.find(x => x.route === "/");
+  assert.ok(f, JSON.stringify(u.findings));
+  assert.equal(f.filedAs, null);
+  assert.equal(f.before, 0.1); assert.equal(f.after, 0.5);
+  assert.match(f.inWords, /No Jira issue is about this screen/);
+  const filed = await R.fileUnfiled(asShop({ route: f.route, build: f.build }));
+  assert.equal(filed.already, false);
+  assert.match(world.issues[filed.key].fields.summary, /^Nobody reported it: visits stop on \/ since build r2 \(10% → 50%\)/);
+  assert.deepEqual(world.issues[filed.key].fields.labels, ["shakefix-unreported"]);
+  const again = await R.getUnfiled(asShop());
+  assert.deepEqual(again.findings.find(x => x.route === "/").filedAs, [filed.key], "now filed");
+  assert.equal((await R.fileUnfiled(asShop({ route: f.route, build: f.build }))).already, true, "never filed twice");
+});
+
 console.log(`\n${n} smoke checks passed.`);
