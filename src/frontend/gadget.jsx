@@ -40,7 +40,7 @@ function App() {
     <Stack space="space.200">
       <Inline space="space.100" alignBlock="center">
         <Icon glyph={calm ? "check-circle" : "warning"} label={calm ? "All clear" : "Needs attention"} size="medium" />
-        <Text weight="bold">{calm ? "All clear: everyone affected is covered and no fix waits on a person." : `${fmt(totals.untold)} people not yet told · ${fmt(totals.waiting)} fixes waiting on a person`}</Text>
+        <Text weight="bold">{calm ? "All clear: everyone affected is covered and no fix waits on a person." : `${fmt(totals.untold)} people not yet told · ${fmt(totals.waiting)} ${totals.waiting === 1 ? "fix" : "fixes"} waiting on a person`}</Text>
       </Inline>
       <Inline space="space.100" shouldWrap alignBlock="stretch">
         <Tile label="People not yet told" value={fmt(totals.untold)} tone={totals.untold > 0 ? "danger" : "success"} word={totals.untold > 0 ? "act now" : null} />
@@ -48,7 +48,7 @@ function App() {
         <Tile label="Open reported bugs" value={fmt(totals.open)} tone="neutral" />
       </Inline>
       {g.pipeline?.bottleneck && <SectionMessage appearance="warning" title="Clear this first"><Text>{g.pipeline.bottleneck.action}</Text></SectionMessage>}
-      {g.bySeverity?.length > 0 && <DonutChart data={g.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" title="Open bugs by severity" showMarkLabels height={200} width={300} />}
+      {g.bySeverity?.length > 0 && <DonutChart data={g.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" title="Open bugs by severity" showMarkLabels height={220} width={360} />}
       <Stack space="space.075">
         <Text size="small" weight="bold" color="color.text.subtlest">WORST FIRST</Text>
         {top.length ? top.map((r, i) => (

@@ -24,6 +24,7 @@ export function simulatedActivity(user, endH) {
 
 const fmtH = h => `day ${Math.floor(h / 24) + 1} ${String(Math.floor(h % 24)).padStart(2, "0")}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}`;
 
+const money = x => (/^[\d,]+\.\d\d$/.test(String(x)) ? `$${x}` : String(x)); // a price gets its $; a dose keeps its mg
 // victims: unpacked rows { session, user, build, firstSeen (seconds since the demo's start), productName, shown, right }
 // fixedAtH: when the fix shipped; anyone seen after it has used the fixed app already.
 // activity: optional uploaded data { meta, map: user -> { seenSinceFix, uninstalled, lastSeen } } (src/activity.js).
@@ -36,12 +37,12 @@ export function winBack(victims, { fixedAtH, rx = false, activity = null } = {})
       const a = activity.map.get(v.user);
       if (!a) { unknown++; continue; }
       if (a.seenSinceFix && !a.uninstalled) continue;
-      gone.push({ user: v.user, session: v.session, saw: `${v.productName}: ${v.shown} (right: ${v.right})`, lastSeen: a.lastSeen || "before the fix", uninstalled: a.uninstalled ? "yes" : null });
+      gone.push({ user: v.user, session: v.session, saw: `${v.productName}: ${money(v.shown)} (right: ${money(v.right)})`, lastSeen: a.lastSeen || "before the fix", uninstalled: a.uninstalled ? "yes" : null });
       continue;
     }
     const a = simulatedActivity(v.user, v.firstSeen / 3600);
     if (a.returned && a.lastSeenH > fixedAtH) continue;
-    gone.push({ user: v.user, session: v.session, saw: `${v.productName}: ${v.shown} (right: ${v.right})`,
+    gone.push({ user: v.user, session: v.session, saw: `${v.productName}: ${money(v.shown)} (right: ${money(v.right)})`,
       lastSeen: fmtH(a.lastSeenH), uninstalled: a.uninstalledH != null ? fmtH(a.uninstalledH) : null });
   }
   const uninstalled = gone.filter(g => g.uninstalled).length;

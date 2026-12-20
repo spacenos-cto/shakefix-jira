@@ -67,7 +67,7 @@ function Connect({ onChange }) {
               { key: "u", content: <Text size="small" color="color.text.subtle">{new Date(m.uploadedAt).toISOString().slice(0, 16).replace("T", " ")}</Text> },
             ] }))}
           />
-        ) : <Text color="color.text.subtle">None yet. After the first upload, open any issue in that project: the ShakeFix panel lets you report a bug by picking the screen and component.</Text>}
+        ) : <Text color="color.text.subtle">None yet for your own app. (The demo bugs use two demo apps built into ShakeFix, so they work without this step.) After the first upload, open any issue in that project: the ShakeFix panel lets you report a bug by picking the screen and component.</Text>}
         {error && <SectionMessage appearance="error" title="Something went wrong"><Text>{error}</Text></SectionMessage>}
       </Stack>
     </Card>

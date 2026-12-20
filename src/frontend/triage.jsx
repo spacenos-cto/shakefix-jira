@@ -195,7 +195,7 @@ function App() {
       {rows.length > 0 && (
         <Inline space="space.200" shouldWrap alignBlock="stretch">
           <Card kicker="MIX" title="Open bugs by severity" description="Fixed rule: a wrong dose, then a wrong amount, then other wrong info">
-            <DonutChart data={t.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" showMarkLabels height={220} width={320} />
+            <DonutChart data={t.bySeverity} colorAccessor="level" valueAccessor="bugs" labelAccessor="level" showMarkLabels height={240} width={400} />
           </Card>
           {t.people.length > 0 && (
             <Card kicker="REACH" title="People who saw each bug" description="Covered by a notice task vs not yet told">

@@ -465,6 +465,12 @@ function victimCharts(v) {
 }
 
 // The draft notice: the demos have exact replay wording; a team's own bug gets a plain, careful draft.
+// The example a person reviews: a victim who saw what the reporter named (e.g. warfarin), else the first one.
+function exampleRow(v) {
+  const said = String(v.shake?.said ?? "").toLowerCase();
+  const rows = v.rows.slice(0, 2000).map(unpackVictim);
+  return rows.find(r => r.productName && said.includes(String(r.productName).toLowerCase().split(/[\s(]/)[0])) ?? rows[0];
+}
 function noticeFor(row, v) {
   if (!v.own) return svc.noticeText(row, v.shake);
   const when = new Date(row.firstSeen).toISOString().slice(0, 16).replace("T", " ");
@@ -492,7 +498,7 @@ function victimsView(v, { offset = 0, limit = VICTIM_PAGE } = {}) {
     clock: clockOf(v),
     charts: victimCharts(v),
     total: v.rows.length,
-    sampleNotice: v.rows.length ? noticeFor(unpackVictim(v.rows[0]), v) : null,
+    sampleNotice: v.rows.length ? noticeFor(exampleRow(v), v) : null,
     noticeKey: v.noticeKey ?? null,
     readBack: v.readBack ?? null,
     readBackAsk: v.noticeKey && !v.readBack ? { label: svc.readBackFacts(v).label, needsValue: !!svc.readBackFacts(v).value } : null,
@@ -1539,7 +1545,7 @@ export async function draftNoticeFacts(payload) {
           : "The order confirmation showed each line total without its cents (e.g. $21.00 instead of $21.95). The card was always charged the right amount.",
       impactWindow: svc.impactWindow(v.shake),
       productsAffected: byProduct,
-      exampleNotice: svc.noticeText(rows[0], v.shake),
+      exampleNotice: svc.noticeText(exampleRow(v), v.shake),
       rules: bug.id === "pharmacy" ? "Write a short, calm draft for a clinician to review. Say the prescription was never changed, tell the patient to keep taking the prescribed dose and to call their pharmacy or care team if they changed what they took. No other medical advice. Mark it DRAFT. Never send it." : "Write a short, plain apology draft for a person to review. Say the customer was charged the right amount. No discounts or promises. Mark it DRAFT. Never send it.",
       note: v.note,
     };

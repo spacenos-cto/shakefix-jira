@@ -117,7 +117,7 @@ function App() {
       </Card>
 
       <Inline space="space.200" shouldWrap alignBlock="stretch">
-        {slaCounts.length > 0 && <Card kicker="HEALTH" title="SLA status of open bugs" description="Met, on track, at risk or breached"><DonutChart data={slaCounts} colorAccessor="state" valueAccessor="bugs" labelAccessor="state" showMarkLabels height={220} width={320} /></Card>}
+        {slaCounts.length > 0 && <Card kicker="HEALTH" title="SLA status of open bugs" description="Met, on track, at risk or breached"><DonutChart data={slaCounts} colorAccessor="state" valueAccessor="bugs" labelAccessor="state" showMarkLabels height={240} width={400} /></Card>}
         <Card kicker="ACTIVITY" title="Actions this week" description="By kind: gate, hunt, notice, report, intake"><BarChart data={a.byKind} xAccessor="kind" yAccessor="actions" height={220} width={480} /></Card>
       </Inline>
 
