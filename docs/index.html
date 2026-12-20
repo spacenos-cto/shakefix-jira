@@ -252,6 +252,18 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
   </div>
 </div></section>
 
+<section id="new" class="dark"><div class="wrap center">
+  <div class="kicker">New</div>
+  <h2>Not just bugs people report. Bugs that hurt people.</h2>
+  <p class="sub2">Four new pieces, live in Jira today. Every number is counted from sessions, never guessed by an AI.</p>
+  <div class="usp">
+    <div class="card"><div class="ico">90</div><b class="big">3,212 people never told you</b><p>Open ShakeFix Triage and it scans your last 90 days of bugs: who opened each broken screen and stayed silent. (Demo project, simulated sessions.)</p></div>
+    <div class="card"><div class="ico">?</div><b class="big">Bugs nobody filed</b><p>A screen where visits suddenly stop after a release, and no issue about it. One click opens the bug.</p></div>
+    <div class="card"><div class="ico">0</div><b class="big">Backtest every patch</b><p>A patch that misses the broken code reaches <b>0 of 554</b> people it hurt. The right fix reaches all 554.</p></div>
+    <div class="card"><div class="ico">✓</div><b class="big">A harm receipt anyone can check</b><p>One signed public page per bug: who it reached, what fixed it, who was told. No names, no user ids.</p></div>
+  </div>
+</div></section>
+
 <section id="how" class="dark"><div class="wrap center">
   <div class="kicker">How it works</div>
   <h2>Three steps. Under a second. Zero AI guessing.</h2>
@@ -308,7 +320,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
 <section id="all" class="soft"><div class="wrap center">
   <div class="kicker">Every feature, with a real example</div>
-  <h2>28 features. One plain example each.</h2>
+  <h2>33 features. One plain example each.</h2>
   <p class="sub2">All examples come from the live demo: a patient portal and an online shop, both real open-source apps.</p>
   <div class="fgrid">
     <div class="card"><span class="tag">REPORT</span><h4>Shake-to-report widget</h4><p>Users shake their phone, press Ctrl+Shift+K or tap a button to report a bug.</p><div class="ex"><b>Example:</b> A patient taps <b>Report a problem</b> on the medication list. Jira gets the screen, the component, the build and a screenshot.</div></div>
@@ -326,6 +338,11 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><span class="tag">SHARE</span><h4>Replay, signed, offline</h4><p>Drag back to any moment, see what changed since you last looked, and trust it: every change is hash-chained and signed. Agents keep an offline copy.</p><div class="ex"><b>Example:</b> A laptop agent writes offline on a train; it syncs later, <b>signed with its own key</b>. Edit one stored character and the tamper check names it.</div></div>
     <div class="card"><span class="tag">GATE</span><h4>Review weight = people hurt</h4><p>The more people a bug hurt, the more people sign off its fix. Same person twice is refused.</p><div class="ex"><b>Example:</b> 554 patients saw a wrong dose → the fix needs <b>2 different people</b>. Bitbucket waits for 2 approvals.</div></div>
     <div class="card"><span class="tag">FIND</span><h4>Before → after the fix</h4><p>Proof the fix protected people: the old code replayed on what everyone saw after the fix.</p><div class="ex"><b>Example:</b> <b>554 hurt → 0</b> after build b3: 191 patients would have seen a wrong dose; the fix showed them the right one.</div></div>
+    <div class="card"><span class="tag">GATE</span><h4>Backtest every patch</h4><p>Each patch against the people the bug already hurt: does it change the code that showed them the wrong value?</p><div class="ex"><b>Example:</b> An agent patches the medication page instead of <code>DoseText</code> → <b>reaches 0 of 554</b>. The real fix, R01 → <b>reaches all 554</b>.</div></div>
+    <div class="card"><span class="tag">TRUST</span><h4>Harm receipt</h4><p>One public page per bug you can send to a customer, a regulator or your status page. Counts only, signed with your site's key.</p><div class="ex"><b>Example:</b> KAN-17's receipt: <b>1 reported · 554 reached · 0 hurt after the fix · 554 told</b>. Change one number and the page says it was edited.</div></div>
+    <div class="card"><span class="tag">FIND</span><h4>Your Jira, last 90 days</h4><p>On install, every recent bug placed on a screen, and the people who opened it while it was broken and never told you.</p><div class="ex"><b>Example:</b> The demo project: <b>9 bugs, 3,212 people</b> never told you (simulated sessions; an upper count until a fix is gated).</div></div>
+    <div class="card"><span class="tag">FIND</span><h4>Bugs nobody filed</h4><p>Screens where far more visits suddenly stop after a release, and no Jira issue is about them. One click opens the bug.</p><div class="ex"><b>Example (test data):</b> visits that end on one screen jump from <b>10% to 50%</b> after a release, no issue mentions it → “Open a bug for it”. A fixed rule (z ≥ 3), no AI. The demo apps have nothing planted, so it finds none there.</div></div>
+    <div class="card"><span class="tag">SETUP</span><h4>PostHog, OpenTelemetry, Sentry</h4><p>Upload sessions straight from the analytics you already have. Only ids, screens and builds are kept.</p><div class="ex"><b>Example:</b> <code>node cli/sessions.mjs --from posthog --file events.json</code>. Emails are refused.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Notice task</h4><p>Drafts the message to affected users as a Jira task for a person to review. Never sent by the app.</p><div class="ex"><b>Example:</b> KAN-8: <b>Tell 554 patients</b> their dose display was wrong between build b2 and b3.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Read-back close</h4><p>The notice task closes only when a person types back the count and the right value, like a lab reading back a critical result.</p><div class="ex"><b>Example:</b> "545, 3 mg" is refused. "<b>554, 2.5 mg</b>" closes the task, with who confirmed it.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Win them back</h4><p>Lists users who left or uninstalled after hitting the bug, so you can invite them back.</p><div class="ex"><b>Example:</b> <b>74 users</b> haven't returned since the bug and <b>16 uninstalled</b>: one task to email them the fix.</div></div>

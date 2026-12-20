@@ -243,7 +243,7 @@ async function wroteIn(issueKey, rows, as = "user") {
 async function findNoticeTask(issueKey, v, as = "user") {
   try {
     const [hit] = await searchIssues(`issue in linkedIssues(${issueKey}) AND labels = shakefix-notice ORDER BY created ASC`, ["summary"], 1, as);
-    if (hit) await store.setVictims(issueKey, { ...v, noticeKey: hit.key });
+    if (hit) { const full = v?.rows ? v : await store.getVictims(issueKey); if (full) await store.setVictims(issueKey, { ...full, noticeKey: hit.key }); } // never write a summary back as the record
     return hit?.key ?? null;
   } catch {
     return null;
@@ -668,14 +668,32 @@ resolver.define("confirmAndRecord", async req => {
   return { ok: true };
 });
 
+// ---- Victim summaries: Triage, the gadget and the 90-day scan read a few hundred bytes per bug, not the full victim
+// list (100-200 KB each). Written whenever the full record is written; missing ones are built on first read.
+const summaryOf = v => (v ? { status: v.status, confirmed: v.confirmed ?? null, noticeKey: v.noticeKey ?? null, readBack: v.readBack ?? null,
+  finishedAt: v.finishedAt ?? null, noticeAt: v.noticeAt ?? null, clock: clockOf(v) } : null);
+const setVictimsFull = store.setVictims;
+store.setVictims = async (key, v) => { await setVictimsFull(key, v); await kvs.set(`vsum:${key}`, summaryOf(v)); };
+async function victimsSummary(key) {
+  const sum = await kvs.get(`vsum:${key}`);
+  if (sum !== undefined && sum !== null) return sum;
+  const v = await store.getVictims(key);
+  if (!v) return null;
+  const made = summaryOf(v);
+  await kvs.set(`vsum:${key}`, made);
+  return made;
+}
+
 // ---- Triage queue (project page) and dashboard gadget ----
 // Every issue in scope that carries a shake, ranked by a fixed rule (src/triage.js). Read as the user.
 async function triageFor(jql, as = "user") {
   const issues = await searchIssues(jql, ["summary", "status", "created"], 100, as, [SHAKE_PROP]);
   return triage(issues, async key => {
-    const [gate, victims] = await Promise.all([store.getGate(key), store.getVictims(key)]);
-    if (victims?.status === "done" && !victims.noticeKey) victims.noticeKey = await findNoticeTask(key, victims, as);
-    return { gate, victims, clock: clockOf(victims) };
+    const [gate, victims] = await Promise.all([store.getGate(key), victimsSummary(key)]);
+    if (victims?.status === "done" && !victims.noticeKey) {
+      victims.noticeKey = await findNoticeTask(key, victims, as);
+    }
+    return { gate, victims, clock: victims?.clock ?? null };
   });
 }
 // Free vs paid (Marketplace licensing). Free: fix scope, the gate, the blast radius map, Rovo/MCP tools, Bitbucket check.
@@ -730,7 +748,7 @@ async function scanProject(project, as = "user") {
     id: project, app: "your app", simulated: false, routes: map.codegraph.nodes.Screen.map(x => x.route), builds: own.meta.builds, index: indexSessions(own.sessions),
     window: issue => ({ from: issue.shake?.build ?? null, reportedAt: issue.created, resolvedAt: issue.resolved }),
   } : null;
-  for (const i of issues) { const v = await store.getVictims(i.key); i.hunted = v?.status === "done" ? v.confirmed : null; }
+  for (const i of issues) { const v = await victimsSummary(i.key); i.hunted = v?.status === "done" ? v.confirmed : null; }
   const r = scanBugs(issues, i => (i.shake && !i.shake.codeMap ? demoSource(svc.bugOf(i.shake).pack) : ownSrc));
   const out = { project, at: Date.now(), ...r, ownSessions: own?.meta ? { sessions: own.meta.sessions, uploadedAt: own.meta.uploadedAt } : null, codeMap: !!map };
   await store.setSetting(`scan:${project}`, { ...out, rows: out.rows.slice(0, 40), unmatched: out.unmatched.slice(0, 40) });

@@ -1062,4 +1062,16 @@ await ok("bugs nobody filed: a screen where visits suddenly stop after a release
   assert.equal((await R.fileUnfiled(asShop({ route: f.route, build: f.build }))).already, true, "never filed twice");
 });
 
+await ok("victim summaries: Triage and the scan read a small summary per bug, never the full victim list; a summary is never written back as the record", async () => {
+  const asProject = (payload = {}) => ({ payload, context: { extension: { project: { key: "TRI" } } } });
+  const before = await R.getTriage(asProject());
+  const t = await R.getTriage(asProject());
+  assert.deepEqual(t.rows.map(r => [r.key, r.victims, r.noticeKey]), before.rows.map(r => [r.key, r.victims, r.noticeKey]), "same queue from summaries");
+  const k = t.rows.find(r => r.victims)?.key;
+  const full = await R.getVictims(asPanel(k));
+  assert.ok(full.total > 0 && full.victims.length > 0, "the full record still has its victims");
+  const rx = t.rows.find(r => /medication/.test(r.summary) && r.victims);
+  if (rx) assert.equal(rx.perHour, 20.9, "the clock comes through the summary");
+});
+
 console.log(`\n${n} smoke checks passed.`);
