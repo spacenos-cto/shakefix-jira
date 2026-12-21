@@ -18,21 +18,25 @@ In our demo, 1 patient reported a wrong warfarin dose. ShakeFix found 554 others
 
 Sample patches are labelled R (patient portal), P and Q (shop).
 
-1. Project sidebar → **ShakeFix Triage** → **Load the 3 demo bugs**. Open the top one (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix**.
+**Step 1.** Project sidebar → **ShakeFix Triage** → **Load the 3 demo bugs**. Open the top one (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix**.
 
-   **You should see:** Triage card: 3 bugs and up to 3,212 people (an upper bound: everyone who opened a broken screen; if it shows 0, click **Scan again**). The bug says: "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." Five tabs, starting with **Fix it safely**
-2. **Fix it safely** → pick R04, R03, R02, then R01 → **Check this patch**.
+*You should see:* Triage card: 3 bugs and up to 3,212 people (an upper bound: everyone who opened a broken screen; if it shows 0, click **Scan again**). The bug says: "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." Five tabs, starting with **Fix it safely**
 
-   **You should see:** **BLOCK** (a sample patch where the agent rewrites its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (an extra edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW**. Above it, *What a fix may touch*: 2 files
-3. Open **Who it hurt** right after R01 (a progress bar counts 3,000 sessions, about 30 s; keep the tab open).
+**Step 2.** **Fix it safely** → pick R04, R03, R02, then R01 → **Check this patch**.
 
-   **You should see:** **554** patients saw a wrong dose, 0 missed; the clock (20.9 an hour) and **Before → after** (554 → 0). Turn on **Show the evidence**: every one of the 3,000 sessions accounted for, and a chart of wrong doses by medication, led by levothyroxine and warfarin
-4. **Create a task to tell 554 patients** → **Read back and close** (type a wrong count first, then 554 and 2.5 mg).
+*You should see:* **BLOCK** (a sample patch where the agent rewrites its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (an extra edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW**. Above it, *What a fix may touch*: 2 files
 
-   **You should see:** A linked Jira task with a draft notice for a person to review (never sent by the app). The wrong number is refused; the right one closes the task with a comment naming you
-5. Scroll up in **Who it hurt** to *Harm receipt* → **Publish a harm receipt** (or **Update the receipt**) → **Open the receipt**.
+**Step 3.** Open **Who it hurt** right after R01 (a progress bar counts 3,000 sessions, about 30 s; keep the tab open).
 
-   **You should see:** A public signed page: 1 reported · 554 reached · 0 after the fix · 554 told. It checks its own signature
+*You should see:* **554** patients saw a wrong dose, 0 missed; the clock (20.9 an hour) and **Before → after** (554 → 0). Turn on **Show the evidence**: every one of the 3,000 sessions accounted for, and a chart of wrong doses by medication, led by levothyroxine and warfarin
+
+**Step 4.** **Create a task to tell 554 patients** → **Read back and close** (type a wrong count first, then 554 and 2.5 mg).
+
+*You should see:* A linked Jira task with a draft notice for a person to review (never sent by the app). The wrong number is refused; the right one closes the task with a comment naming you
+
+**Step 5.** Scroll up in **Who it hurt** to *Harm receipt* → **Publish a harm receipt** (or **Update the receipt**) → **Open the receipt**.
+
+*You should see:* A public signed page: 1 reported · 554 reached · 0 after the fix · 554 told. It checks its own signature
 
 **Optional, each on its own:**
 
