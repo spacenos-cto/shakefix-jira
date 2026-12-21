@@ -1,4 +1,4 @@
-**▶ Watch the story (4:47):** https://youtu.be/Iac9-MUVwk0 · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
+**▶ Watch it running live in Jira (2:42):** NEW_VIDEO_LINK · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
 
 ## Judges: start here (2 minutes)
 
@@ -16,7 +16,10 @@
 | 5b | **Read back and close** (type 554 and the prescribed dose) | A wrong number is refused; the right one closes the task with a comment naming who read it back |
 | 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (depends on your site) |
 | 7 | Second issue → **Attach demo bug: cart** → P07, P03, P01 | The same engine on a shop: **BLOCK → HOLD → ALLOW**, **1,450** silent customers |
-| 8 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
+| 8 | Project sidebar → **ShakeFix Triage** | **Your Jira, last 90 days**: 3 bugs, **3,212** people never told you (demo, simulated); below it **Bugs nobody filed** (none planted in the demo) |
+| 9 | Back on the dose bug → **Fix it safely** → paste a patch that edits only `Medications.tsx` | **Backtest: reaches 0 of 554**; with R01 it reaches all 554 |
+| 10 | **Who it hurt** → **Publish a harm receipt** → **Open the receipt** | A public signed page: 1 reported · 554 reached · 0 after the fix · 554 told; it checks its own signature |
+| 11 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
 
 Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and Bitbucket steps are under "Testing instructions" below.
 
@@ -53,6 +56,14 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 - **Review weight = people hurt.** How many people must sign off a fix depends on how many the bug hurt: a critical bug, or 100+ people, needs **2 different people**; otherwise 1 (the threshold is an Autopilot policy). The same person twice is refused, a BLOCK can't be signed off, and a new patch starts over. When enough people sign, the case file records "ship it", resting on the gate and the count, so it falls if either changes. Coding agents see it in the MCP answer, and the Bitbucket merge check holds an ALLOW until the pull request has that many approvals.
 - **Before → after the fix.** "554 hurt on the bad build → 0 after build b3": after the fix, 308 patients opened the medication list and 191 had doses the old code would have shown wrong; the fix showed all 191 the right dose. Counted by replaying the old code on what each post-fix session showed, and checked against a recount without the graph (shop: 417 of 459).
 - **Only one person knows this.** Who to call flags code on the fix path whose owner has no backup on their Atlassian team (Teamwork Graph), before that person is on holiday.
+
+**Who did your bugs hurt? (new, 20 Dec)**
+
+- **Your Jira, last 90 days.** Open ShakeFix Triage and it scans every recent issue it can place on a screen (a ShakeFix report, or a page path written in the issue) and counts the distinct people who opened that screen while the bug was live and never reported it. With the 3 demo bugs loaded: **3,212 people never told you** (simulated sessions; people counted once across bugs; an upper count at the screen level until a fix is gated).
+- **Bugs nobody filed.** On a team's own sessions: a screen where far more visits suddenly stop right after a release (a rise of 10+ points, 50+ sessions on each release, z ≥ 3) and no Jira issue is about that screen → **Open a bug for it**. The demo apps have nothing planted, so it honestly reports "No unexplained drop-off: 20 screen-and-release pairs checked".
+- **Backtest every patch.** Each patch is checked against the people the bug already hurt: does it change the code that showed them the wrong value? An agent's patch to the medication page instead of `DoseText` → **reaches 0 of 554**; the real fix R01 → **reaches all 554**.
+- **Harm receipt.** One public page per bug a team can send to a customer, a regulator or its status page: how long it was live, how many people it reached, what fixed it, how many signed it off, who was told and read back. Counts only (no names, no user ids), signed with the site's Ed25519 key; the page checks its own signature in the browser, and `node cli/receipt.mjs <url>` checks it offline. A person publishes it and can withdraw it.
+- **Bring your own data.** Upload sessions straight from **PostHog, OpenTelemetry (OTLP/JSON) or Sentry** exports (`node cli/sessions.mjs --from posthog --file events.json`); only ids, screens and builds are kept, emails are refused. **Sentry crash counts:** any Jira issue that names a Sentry issue shows "Sentry: N people hit this crash" (Sentry's own count; ids never leave your machine).
 
 **For leads and the whole team (new since the first build):**
 
@@ -106,7 +117,9 @@ The best context for a fix isn't more context. It's the exact path from what the
 ## What's next for ShakeFix for Jira
 
 - Build the code graph from the customer's repository in CI (Bitbucket Pipelines / GitHub Actions) on every release.
-- Read real sessions from the customer's telemetry (OpenTelemetry) instead of simulated ones.
+- Run the 90-day count on a real team's sessions (the PostHog, OpenTelemetry and Sentry importers are built; every count so far is on simulated sessions), and publish that number.
+- Make the exact count work on any bug: generate the replay check from the fix's own regression test, so the screen-level upper count becomes exact.
+- Loosen the gate on real agent fixes (it blocked 20 of 24 real merged fixes; see MISSES.md) by following hooks, lib/ and API routes.
 - Send the notice through Jira Service Management, with a person approving.
 
 ## Best app with Atlassian MCP
