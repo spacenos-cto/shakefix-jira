@@ -1049,6 +1049,8 @@ resolver.define("loadDemoBugs", async req => {
     await setShake(created.key, svc.demoShake(created.key, b.id));
     made.push(created.key);
   }
+  // The 90-day scan may have run on the empty project; drop it so Triage rescans with the demo bugs.
+  if (made.length) await store.setSetting(`scan:${project}`, null);
   return { made, skipped: [...have] };
 });
 

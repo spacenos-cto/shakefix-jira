@@ -123,7 +123,7 @@ function App() {
         actions={rows.length > 0 && <ButtonGroup><Button iconBefore="refresh" onClick={load}>Refresh</Button><Button appearance="subtle" onClick={loadDemo} isDisabled={busy}>Load the demo bugs</Button></ButtonGroup>}
       />
 
-      <Scan />
+      <Scan key={made?.made?.length ? `demo-${made.made.join()}` : "first"} />
       <Unfiled />
 
       {top && (

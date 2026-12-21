@@ -61,7 +61,7 @@ function Attach({ bugs, map, onDone }) {
     <Stack space="space.150">
       <EmptyState
         header="No shake on this issue"
-        description={`${PROMISE} A shake report carries the screen, the component the user pointed at and the build; real ones arrive through the app's web trigger. To try it now, attach one of two demo bugs from the OpenTelemetry Astronomy Shop.`}
+        description={`${PROMISE} A shake report carries the screen, the component the user pointed at and the build; real ones arrive through the app's web trigger. To try it now, attach one of three demo bugs: two from the OpenTelemetry Astronomy Shop and one from the Foo Medical patient portal.`}
       />
       {map && <ManualReport map={map} onDone={onDone} />}
       {map && <Text weight="bold">Or try a demo bug</Text>}
@@ -778,7 +778,7 @@ function VictimsTab({ state, onRefresh }) {
       <Card accent={v.noticeKey ? "success" : "danger"} kicker="SILENT VICTIMS · CONFIRMED BY REPLAY">
         <Stack space="space.050">
           <Heading size="xxlarge">{fmt(v.confirmed)}</Heading>
-          <Text weight="medium">sessions saw this bug and never reported it.</Text>
+          <Text weight="medium">{rx ? "patients saw a wrong dose and never reported it." : "customers saw this bug and never reported it."}</Text>
           <Text size="small" color="color.text.subtle">{fmt(v.candidates)} graph candidates; {fmt(v.droppedByReplay)} dropped by replaying the fix on exactly what they saw. Searched {fmt(v.sessionsSearched)} sessions ({(v.ms.total / 1000).toFixed(1)} s of graph work).</Text>
         </Stack>
       </Card>
