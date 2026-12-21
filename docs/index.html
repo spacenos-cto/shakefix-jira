@@ -203,7 +203,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <a class="btn primary" href="https://github.com/spacenos-cto/shakefix-jira#readme">Get ShakeFix for Jira (listing in review) →</a>
     <a class="btn ghost" href="https://youtu.be/cJnNe79ZiKo">▶ Watch it live in Jira (3 min)</a>
   </div>
-  <div class="fine">Every feature free for up to 10 users · Runs inside Atlassian · No AI makes the call</div>
+  <div class="fine">Every feature free for up to 10 users · No outbound calls · No AI makes the call</div>
   <div class="stage">
     <div class="back" aria-hidden="true"><div class="chrome"><i></i><i></i><i></i><span>Blast radius</span></div><img src="img/map.jpg" alt=""></div>
     <div class="shot"><div class="chrome"><i></i><i></i><i></i><span>ShakeFix Triage · Jira</span></div>
@@ -231,7 +231,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 <section class="center"><div class="wrap">
   <div class="kicker">A true story</div>
   <h2>One patient reported it. 554 never said a word.</h2>
-  <p class="sub2">My friend Margaret, 78, in the US: her patient portal showed her blood thinner at 3 mg instead of the 2.5 mg her doctor prescribed. She caught it. Most people would not. We rebuilt her bug on a real open-source portal. An AI agent fixed it in minutes and the test went green. It also edited a component three other screens draw. Nobody asked who else had seen the wrong dose.</p>
+  <p class="sub2">My friend Margaret, 78, in the US: her patient portal showed her blood thinner at 3 mg instead of the 2.5 mg her doctor prescribed. She caught it. Most people would not. We rebuilt her bug on a real open-source portal. A fix an AI agent could write in minutes turns the test green, and in our shop demo a sample patch like it also edits a component three other screens draw. Nobody asked who else had seen the wrong dose.</p>
   <div class="stats">
     <div class="stat"><b>554</b><span>patients saw a wrong medication dose; 1 reported it</span><small>Foo Medical patient portal, open-source demo, simulated sessions</small></div>
     <div class="stat"><b>1,450</b><span>shoppers saw a wrong cart price before the fix</span><small>OpenTelemetry Astronomy Shop demo</small></div>
@@ -345,7 +345,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><span class="tag">SETUP</span><h4>PostHog, OpenTelemetry, Sentry</h4><p>Upload sessions straight from the analytics you already have. Only ids, screens and builds are kept.</p><div class="ex"><b>Example:</b> <code>node cli/sessions.mjs --from posthog --file events.json</code>. Emails are refused.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Notice task</h4><p>Drafts the message to affected users as a Jira task for a person to review. Never sent by the app.</p><div class="ex"><b>Example:</b> KAN-8: <b>Tell 554 patients</b> their dose display was wrong between build b2 and b3.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Read-back close</h4><p>The notice task closes only when a person types back the count and the right value, like a lab reading back a critical result.</p><div class="ex"><b>Example:</b> "545, 3 mg" is refused. "<b>554, 2.5 mg</b>" closes the task, with who confirmed it.</div></div>
-    <div class="card"><span class="tag">TELL</span><h4>Win them back</h4><p>Lists users who left or uninstalled after hitting the bug, so you can invite them back.</p><div class="ex"><b>Example:</b> <b>74 users</b> haven't returned since the bug and <b>16 uninstalled</b>: one task to email them the fix.</div></div>
+    <div class="card"><span class="tag">TELL</span><h4>Win them back</h4><p>Lists users who left or uninstalled after hitting the bug, so you can invite them back.</p><div class="ex"><b>Example:</b> <b>74 users</b> haven't returned since the bug and <b>16 uninstalled</b> (simulated return activity in the demo): one task to email them the fix.</div></div>
     <div class="card"><span class="tag">WHO</span><h4>Who to call</h4><p>Code owners plus their team, backups and current workload, from Atlassian's Teamwork Graph.</p><div class="ex"><b>Example:</b> For a HOLD on <code>ProductPrice.tsx</code>: its <b>owner, their team, a backup</b> and how much open work each has.</div></div>
     <div class="card"><span class="tag">WHO</span><h4>Only one person knows this</h4><p>Flags code on the fix path whose owner has no backup on their Atlassian team.</p><div class="ex"><b>Example:</b> <code>CartItem.tsx</code>: only one reviewer, nobody else on Storefront Web. Name a backup before they're on holiday.</div></div>
     <div class="card"><span class="tag">LEAD</span><h4>ShakeFix Triage</h4><p>Every reported bug in a project, ranked worst first by a fixed rule, with charts.</p><div class="ex"><b>Example:</b> A wrong <b>medication dose outranks</b> a wrong price, which outranks a typo.</div></div>
@@ -353,7 +353,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><span class="tag">LEAD</span><h4>ShakeFix Autopilot</h4><p>Policies, deadlines for telling people (SLA), locked guardrails and an audit log of every action.</p><div class="ex"><b>Example:</b> Critical bugs must have a notice within <b>24 hours</b>. Autopilot shows what's on track or late.</div></div>
     <div class="card"><span class="tag">LEAD</span><h4>Dashboard gadget and weekly report</h4><p>Release risk on any Jira dashboard, and a report filed every week.</p><div class="ex"><b>Example:</b> Every week, filed in Jira: <b>“290 people not yet told · 1 fix waiting on a person.”</b></div></div>
     <div class="card"><span class="tag">AI</span><h4>Rovo agent and Ask ShakeFix</h4><p>Ask questions in plain words, answered from the graph, never invented.</p><div class="ex"><b>Example:</b> “<b>Who else hit this bug?</b>” → “554 patients on build b2; a notice task is drafted.”</div></div>
-    <div class="card"><span class="tag">AI</span><h4>MCP tools for coding agents</h4><p>Claude Code and Cursor ask for the scope first and gate their own patch before finishing.</p><div class="ex"><b>Example:</b> The agent is told “Fix KAN-1”, edits only the allowed files and gets <b>ALLOW</b> before opening the PR.</div></div>
+    <div class="card"><span class="tag">AI</span><h4>MCP tools for coding agents</h4><p>Coding agents such as Claude Code ask for the scope first and gate their own patch before finishing (recorded runs: ALLOW and HOLD).</p><div class="ex"><b>Example:</b> The agent is told “Fix KAN-1”, edits only the allowed files and gets <b>ALLOW</b> before opening the PR.</div></div>
     <div class="card"><span class="tag">SETUP</span><h4>Connect your app in one CI step</h4><p>Scans your Next.js or React TypeScript app and uploads only a map of names and routes.</p><div class="ex"><b>Example:</b> Add one step to GitHub Actions. <b>No source code</b> leaves your CI.</div></div>
     <div class="card"><span class="tag">TRUST</span><h4>Privacy built in</h4><p>Stores Atlassian account ids only, reports them to Atlassian weekly, and erases closed accounts.</p><div class="ex"><b>Example:</b> Uploads that look like emails are refused: <b>internal ids only</b>.</div></div>
   </div>
@@ -368,14 +368,14 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <tr><th>The job</th><th>Without ShakeFix</th><th>With ShakeFix</th></tr>
     <tr><td>Work out which files a fix may touch</td><td class="b">30 to 60 min reading code</td><td class="a">Under 1 second</td></tr>
     <tr><td>Check an AI-written fix for side effects</td><td class="b">20 to 40 min of review</td><td class="a">Instant verdict, file by file</td></tr>
-    <tr><td>Find everyone else who hit the bug</td><td class="b">2 to 4 hours of log and analytics queries</td><td class="a">About 4 seconds</td></tr>
+    <tr><td>Find everyone else who hit the bug</td><td class="b">2 to 4 hours of log and analytics queries</td><td class="a">About 30 seconds on Forge</td></tr>
     <tr><td>Write the notice to affected users</td><td class="b">30 min</td><td class="a">Drafted in one click</td></tr>
     <tr><td>Find the right owner and a backup</td><td class="b">15 min of asking around</td><td class="a">Shown on the issue</td></tr>
     <tr class="tot"><td>Per serious bug</td><td>About 4 to 6 hours</td><td>About 15 minutes of review</td></tr>
   </table></div>
   <div class="kpis">
     <div class="card"><b>~20 h</b><span>saved a month for a team with 4 serious bugs</span></div>
-    <div class="card"><b>3.9 s</b><span>to search 3,000 sessions for the dose bug (measured)</span></div>
+    <div class="card"><b>~30 s</b><span>on Forge to search 3,000 simulated sessions for the dose bug</span></div>
     <div class="card"><b>3</b><span>other screens a “passing” AI fix would have changed, caught as HOLD (demo)</span></div>
   </div>
   <p class="fine" style="margin-top:16px">Time without ShakeFix is our estimate for a mid-size team; your numbers will differ. The 3.9 s and the scope timing are measured on the live demo.</p>
@@ -401,7 +401,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
   <div class="grid3" style="text-align:left">
     <div class="card"><div class="ico">J</div><h4>Jira issue panel</h4><p>Scope, gate, victims and who to call on every bug.</p></div>
     <div class="card"><div class="ico">R</div><h4>Rovo agent</h4><p>"Who else hit this bug?" answered from the graph, never invented.</p></div>
-    <div class="card"><div class="ico">M</div><h4>MCP for coding agents</h4><p>Claude Code and Cursor ask for scope first and gate before they finish.</p></div>
+    <div class="card"><div class="ico">M</div><h4>MCP for coding agents</h4><p>Coding agents such as Claude Code ask for scope first and gate before they finish.</p></div>
     <div class="card"><div class="ico">B</div><h4>Bitbucket merge check</h4><p>The same gate on every pull request: ALLOW passes, HOLD and BLOCK fail with the reason.</p></div>
   </div>
 </div></section>
@@ -411,7 +411,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
   <h2>Built to pass your security review.</h2>
   <p class="sub2">ShakeFix runs entirely on Atlassian Forge. Your data stays in your Atlassian cloud.</p>
   <div class="trust" style="text-align:left">
-    <div class="card"><b>No outbound calls</b>Nothing leaves Atlassian's platform.</div>
+    <div class="card"><b>No outbound calls</b>ShakeFix makes no calls out of Atlassian's platform; its one web trigger only receives reports and serves the public receipt page.</div>
     <div class="card"><b>No AI decides</b>Every verdict is a Cypher query you can read.</div>
     <div class="card"><b>No source code</b>CI uploads a map of names and routes only.</div>
     <div class="card"><b>No names stored</b>Account ids only, reported to Atlassian weekly.</div>

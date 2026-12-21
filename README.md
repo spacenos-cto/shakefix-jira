@@ -83,7 +83,7 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 | `@forge/kvs` | Last gate and victim list per issue |
 | Jira REST (`asUser`) | Issue properties (the shake), comments, linked notice task; the panel and the tools act with the caller's permissions |
 
-**The engine.** [Relate](https://github.com/relatedb/relate) (embedded openCypher graph engine, Apache-2.0) is compiled to WebAssembly and shipped inside the function. Per issue, ShakeFix opens a throwaway graph of the app's code (screens → files → components → functions → tests, built once per release with the TypeScript compiler), runs the named Cypher statements in [`data-src/shakefix.cypher`](data-src/shakefix.cypher), and closes it. Scope + gate: ~150–350 ms. The victim hunt loads the session layer (4,000 sessions, 41,611 steps) and joins code to runtime in **one** Cypher statement.
+**The engine.** [Relate](https://github.com/relatedb/relate) (embedded openCypher graph engine, Apache-2.0) is compiled to WebAssembly and shipped inside the function. Per issue, ShakeFix opens a throwaway graph of the app's code (screens → files → components → functions → tests, built once per release with the TypeScript compiler), runs the named Cypher statements in [`data-src/shakefix.cypher`](data-src/shakefix.cypher), and closes it. Scope about 0.25–0.35 s, each gate check about 50–150 ms (local, run to run). The victim hunt loads the session layer (4,000 sessions, 41,611 steps) and joins code to runtime in **one** Cypher statement.
 
 **Not a demo path.** Any unified diff can be gated, any issue can carry a shake, and the tools work from Rovo chat, Rovo Studio agents or an external MCP client. `npm run proof` runs the exact service code the app runs.
 
