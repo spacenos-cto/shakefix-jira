@@ -9,7 +9,7 @@ https://developer.atlassian.com/console/install/42bbe25d-58a7-4834-8068-7ad06b15
 No credentials needed. Requirements: any Atlassian Cloud site with Jira. Rovo must be enabled for the Rovo agent and the MCP tools; Teamwork Graph for the "Who to call" context. Everything else works without them. The app makes no outbound calls, needs no API keys and has no paid features for sites up to 10 users (the judges' link has every feature).
 
 1. Install from the installation link on your Jira site.
-2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs**. The 90-day card then shows 3 bugs and 3,212 people never told you (simulated sessions; if it still shows 0, click **Scan again**).
+2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs**. The 90-day card then shows 3 bugs and up to 3,212 people never told you (a screen-level upper bound; simulated sessions; if it still shows 0, click **Scan again**).
 3. Open the top bug (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix**. Tabs: Fix it safely · Who it hurt · Case file · Who to call · Proof.
 4. **Fix it safely**: pick R04, R03, R02, then R01 → **Check this patch**. You see BLOCK (the agent rewrote its own CLAUDE.md with 2 hidden characters), BLOCK (an extra edit to the Vaccines screen), HOLD (no regression test), then ALLOW.
 5. Open **Who it hurt** right after R01 and keep it open (a progress bar counts 3,000 sessions, about 30 s): 554 patients, 21 an hour, and Before → after (554 → 0).
@@ -57,9 +57,9 @@ Primary: **Best app with Atlassian MCP**. (If the form allows more than one, als
 
 ## 8. Best Marketplace published app URL
 
-https://ecosystem.atlassian.net/browse/ECOHELP-196863
+https://marketplace.atlassian.com/apps/1264161343
 
-Listing page (public since 21 Dec 2026): https://marketplace.atlassian.com/apps/1264161343 (Marketplace app 1264161343, submitted for listing on 13 Dec 2026).
+(Public listing since 21 Dec 2026, Marketplace app 1264161343. Review ticket from the 13 Dec submission: https://ecosystem.atlassian.net/browse/ECOHELP-196863)
 
 ## 9. Experience building with Forge
 
@@ -71,7 +71,7 @@ Listing page (public since 21 Dec 2026): https://marketplace.atlassian.com/apps/
 
 ## 10. AI tools used
 
-Claude Code (Anthropic) helped write and test the code and the docs, under our direction. ElevenLabs generated the video voiceover from our own script, in our own cloned voice. The design, the labels on every test patch (written before the gate ran), the proof and every number in this entry are checked by `npm run proof` and `npm run smoke`, which anyone can run. The app itself calls no AI model: every verdict is a Cypher query run inside the Forge function.
+Claude Code (Anthropic) helped write and test the code and the docs, under our direction. ElevenLabs generated the video voiceover from our own script, in our own cloned voice. The design, the labels on the test patches (the 12 shop patches written before the gate ran), the proof and every number in this entry are checked by `npm run proof` and `npm run smoke`, which anyone can run. The app itself calls no AI model: every verdict is a Cypher query run inside the Forge function.
 
 ## 11. How much did this hackathon help you develop new skills?
 
@@ -83,7 +83,7 @@ Very likely. ShakeFix is submitted to the Atlassian Marketplace as a paid app, s
 
 ## 13. Describe your contribution (solo)
 
-I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wrong warfarin dose), the Forge app and its 10 module types, the code-graph engine and every Cypher rule, the two demo apps and their bugs, the 19 hand-labelled test patches (labelled before the gate ran), the proof and smoke tests, the Bitbucket merge check, the MCP run with Claude Code, the backtest on 24 real AI-agent pull requests, the Marketplace listing, the website and the video. Claude Code helped write and test code under my direction; ElevenLabs voiced the video in my own cloned voice.
+I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wrong warfarin dose), the Forge app and its 10 module types, the code-graph engine and every Cypher rule, the two demo apps and their bugs, the 19 hand-labelled test patches (the 12 shop patches were labelled before the gate ran), the proof and smoke tests, the Bitbucket merge check, the MCP run with Claude Code, the backtest on 24 real AI-agent pull requests, the Marketplace listing, the website and the video. Claude Code helped write and test code under my direction; ElevenLabs voiced the video in my own cloned voice.
 
 ## 14. Elevator pitch / tagline (≤ 200 characters)
 
