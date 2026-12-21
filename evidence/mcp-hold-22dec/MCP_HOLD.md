@@ -19,7 +19,7 @@
 
 **The same MCP answer also carried:**
 1. **Exposure:** "This patch changes what 2,001 people a day see, on 4 screens. The report came from /cart (1,737 a day); the other 3 screens nobody asked about."
-2. **Backtest:** "Reaches 0 of the 1,450 people the bug hurt: it does not change CartItem, the code that showed them the wrong value."
+2. **Reach check:** "Reaches 0 of the 1,450 people the bug hurt: it does not change CartItem, the code that showed them the wrong value." This means the patch leaves the broken function alone. P03 changes the shared price component instead, which also changes what those shoppers see, so the bug is masked rather than fixed (PROOF.md §2).
 3. **Next step:** "Stop and ask a person to review the HOLD rows; do not merge on your own." The review needs 2 sign-offs, and it had 0.
 
 **Limits**

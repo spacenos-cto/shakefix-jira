@@ -1,6 +1,6 @@
 # MISSES: what did not work, what is simulated, what is unverified
 
-Published on purpose. Every number in this repository comes from `npm run proof` or `npm run smoke`; these are the limits around them.
+Published on purpose. Most numbers in this repository come from `npm run proof` or `npm run smoke` (the log-search baselines come from the stored original run, the agent backtest from its own script, and Forge timings from the live site); these are the limits around them.
 
 ## What the data is
 

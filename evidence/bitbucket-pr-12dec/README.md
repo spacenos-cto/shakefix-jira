@@ -14,6 +14,6 @@ App log (`forge logs`, development):
 2026-12-12T03:46:06Z  PR 1 KAN-1: BLOCK in 865 ms
 ```
 
-The same diffs give the same verdicts offline (`shakefix-bitbucket/test/check.mjs` uses the same gate code).
+The same diffs give the same verdicts offline (`bitbucket/test/check.mjs` uses the same gate code).
 
 **Limit:** on Bitbucket's free plan the check is "recommended": it shows Passed or Did not pass on the PR but cannot stop the merge. Making it required (so BLOCK stops the merge) needs Bitbucket Premium. Nothing in the app changes; it is one tick box.

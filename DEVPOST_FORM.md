@@ -71,7 +71,7 @@ https://ecosystem.atlassian.net/browse/ECOHELP-196863
 
 ## 10. AI tools used
 
-Claude Code (Anthropic) helped write and test the code and the docs, under our direction. ElevenLabs generated the video voiceover from our own script, in our own cloned voice. The design, the labels on the test patches (the 12 shop patches written before the gate ran), the proof and the numbers in this entry are checked by `npm run proof` and `npm run smoke` (the 90-day screen-level count of 3,212 comes from the app's own scan), which anyone can run. The app itself calls no AI model: every verdict is a Cypher query run inside the Forge function.
+Claude Code (Anthropic) helped write and test the code and the docs, under our direction. ElevenLabs generated the video voiceover from our own script, in our own cloned voice. The design, the labels on the test patches (the 12 cart patches written before the gate ran), the proof and the numbers in this entry are checked by `npm run proof` and `npm run smoke` (the 90-day screen-level count of 3,212 comes from the app's own scan), which anyone can run. The app itself calls no AI model: every verdict is a Cypher query run inside the Forge function.
 
 ## 11. How much did this hackathon help you develop new skills?
 
@@ -83,7 +83,7 @@ Very likely. ShakeFix is submitted to the Atlassian Marketplace as a paid app, s
 
 ## 13. Describe your contribution (solo)
 
-I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wrong warfarin dose), the Forge app and its 10 module types, the code-graph engine and every Cypher rule, the two demo apps and their bugs, the 19 hand-labelled test patches (the 12 shop patches were labelled before the gate ran), the proof and smoke tests, the Bitbucket merge check, the MCP run with Claude Code, the backtest on 24 real AI-agent pull requests, the Marketplace submission, the website and the video.
+I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wrong warfarin dose), the Forge app and its 10 module types, the code-graph engine and every Cypher rule, the two demo apps and their bugs, the 19 hand-labelled test patches (the 12 cart patches were labelled before the gate ran), the proof and smoke tests, the Bitbucket merge check, the MCP run with Claude Code, the backtest on 24 real AI-agent pull requests, the Marketplace submission, the website and the video.
 
 ## 14. Elevator pitch / tagline (≤ 200 characters)
 

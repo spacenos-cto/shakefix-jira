@@ -104,13 +104,13 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 | Harmful patches shipped: no gate vs ShakeFix | **4 → 0** | PROOF.md §2 |
 | Silent victims found / true count | **1,450 / 1,450**, 0 false alarms | PROOF.md §4 |
 | Log search / same-as-reporter | 805 false alarms / 25.5% recall | PROOF.md §4 |
-| Same agent, same ticket: alone vs with gate | **HOLD** (no test, unasked change) vs **ALLOW** | PROOF.md §3b |
+| Same agent, same ticket: alone vs with gate | **HOLD** (no regression test) vs **ALLOW** | PROOF.md §3b |
 | 10 real human fixes from the shop's history | ALLOW 3 · HOLD 1 · **BLOCK 6** (a miss: real fixes reach wide) | PROOF.md §3 |
 | The clock: people per hour while the bad build was live | cart **54.7/h**, patient portal **20.9/h**, live order page **38.5/h** | [PROOF.md §7](PROOF.md) |
 | Hold-out projection from a quarter / half of the window | worst error **9%** (flat simulated load; real traffic will be worse) | PROOF.md §7 |
 | Exposure of a patch: cart-only fix vs shared price component | **1,737** a day on 1 screen vs **2,001** a day on 4 screens | PROOF.md §7 |
 
-App under test: [OpenTelemetry Astronomy Shop](https://github.com/open-telemetry/opentelemetry-demo) 3.1.0 (Apache-2.0), two injected bugs (the cart line and the order page). **Sessions are simulated** from the shop's own load-generator model. Everything that did not work is in [MISSES.md](MISSES.md); every claim has a link in [CLAIMS.md](CLAIMS.md).
+Apps under test: the Foo Medical patient portal (one injected dose bug; 554 of 554 patients found, PROOF.md §6) and the [OpenTelemetry Astronomy Shop](https://github.com/open-telemetry/opentelemetry-demo) 3.1.0 (Apache-2.0), with two injected bugs (the cart line and the order page). The table below is the shop. **Sessions are simulated** from the shop's own load-generator model. Everything that did not work is in [MISSES.md](MISSES.md); every claim has a link in [CLAIMS.md](CLAIMS.md).
 
 ## Best app with Atlassian MCP
 
