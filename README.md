@@ -67,7 +67,7 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 
 | Forge module | Used for |
 |---|---|
-| `jira:issuePanel` (UI Kit, native render) | The four-tab panel (`src/frontend/index.jsx`) |
+| `jira:issuePanel` (UI Kit, native render) | The five-tab panel (`src/frontend/index.jsx`) |
 | `function` + `@forge/resolver` | Panel backend (`src/index.js`) |
 | `action` ×6 | `get-fix-scope`, `check-patch`, `find-silent-victims`, `draft-customer-notice`, `read-case-file`, `record-to-case-file` |
 | `rovo:agent` | The ShakeFix agent (prompt in `resources/agent/prompt.txt`): explains, never decides; drafts customer notices for a person to review (`draft-customer-notice`) |
@@ -81,7 +81,7 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 
 **The engine.** [Relate](https://github.com/relatedb/relate) (embedded openCypher graph engine, Apache-2.0) is compiled to WebAssembly and shipped inside the function. Per issue, ShakeFix opens a throwaway graph of the app's code (screens → files → components → functions → tests, built once per release with the TypeScript compiler), runs the named Cypher statements in [`data-src/shakefix.cypher`](data-src/shakefix.cypher), and closes it. Scope + gate: ~150–350 ms. The victim hunt loads the session layer (4,000 sessions, 41,611 steps) and joins code to runtime in **one** Cypher statement.
 
-**Not a demo path.** Any unified diff can be gated, any issue can carry a shake, and the three tools work from Rovo chat, Rovo Studio agents or an external MCP client. `npm run proof` runs the exact service code the app runs.
+**Not a demo path.** Any unified diff can be gated, any issue can carry a shake, and the tools work from Rovo chat, Rovo Studio agents or an external MCP client. `npm run proof` runs the exact service code the app runs.
 
 ## What is new (Innovation)
 
@@ -112,7 +112,7 @@ App under test: [OpenTelemetry Astronomy Shop](https://github.com/open-telemetry
 
 The gate exists *for* AI coding agents, so the MCP server is the product's front door, not an add-on.
 
-1. `rovo:mcp` module `shakefix-mcp` exposes `get-fix-scope`, `check-patch`, `find-silent-victims` (same actions the Rovo agent uses).
+1. `rovo:mcp` module `shakefix-mcp` exposes five tools: `get-fix-scope`, `check-patch`, `find-silent-victims`, `read-case-file`, `record-to-case-file` (the same actions the Rovo agent uses).
 2. Open-source skill file for third-party agents: [`skills/shakefix/SKILL.md`](skills/shakefix/SKILL.md) ("ask scope first, gate before you finish, never edit a guard test, HOLD means stop").
 3. Connect: `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>` after the site admin turns on the tools (DEPLOY.md §3).
 4. **Verified with a real agent (10 Dec):** Claude Code, connected through Atlassian's OAuth consent, called `get-fix-scope` for KAN-1, fixed `CartItem.tsx`, wrote a new regression test, left the HOLD file alone, and got **ALLOW** from `check-patch` (16 turns, 62 s). Transcript and diff: [evidence/mcp-run-10dec](evidence/mcp-run-10dec/MCP_RUN.md).
@@ -142,7 +142,7 @@ Use the installation link on the Devpost page → install on your Jira site → 
 
 ## Where it came from
 
-ShakeFix started as an entry to GitLab's hackathon (Nov 2026), was taken to the Relate graph database, and was **rebuilt as a Forge app in December 2026** (new manifest, issue panel, Rovo agent, MCP server, chunked victim hunt, web trigger). The engine core and the measured data are reused; the Jira product is new.
+ShakeFix started as an entry to GitLab's hackathon (Nov 2026), was taken to the Relate graph database, and was **rebuilt as a Forge app in December 2026**, after the Codegeist submission period opened on 27 Oct, as the rules allow for existing projects (new manifest, issue panel, Rovo agent, MCP server, chunked victim hunt, web trigger). The engine core and the measured data are reused; the Jira product is new.
 
 ## Licence
 

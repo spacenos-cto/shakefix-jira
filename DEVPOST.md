@@ -1,3 +1,5 @@
+**ShakeFix for Jira: before an AI fix merges, it proves the fix only touches the broken screen, and it finds every customer who hit the bug and never reported it.**
+
 # DEVPOST draft: ShakeFix for Jira
 
 **Category:** Apps for Software Teams
@@ -56,7 +58,7 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 8. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
 9. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
 
-**Safety for the AI-coding era (new, 13 Dec):**
+**Safety for the AI-coding era:**
 
 - **The agent can't rewrite its own rules.** A patch that edits `CLAUDE.md`, `AGENTS.md`, `.cursorrules` or an MCP config is BLOCKED, and so is one that hides invisible or text-reversing characters a reviewer can't see (sample patch R04).
 - **Fix collision.** Two AI agents fix two different bugs, and both edit the shared `ProductPrice` component. Each fix passes its own gate; together they collide. ShakeFix sees the overlap in the graph and puts both on HOLD: merge one, then gate the other again.
@@ -65,7 +67,7 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 - **Review weight = people hurt.** How many people must sign off a fix depends on how many the bug hurt: a critical bug, or 100+ people, needs **2 different people**; otherwise 1 (the threshold is an Autopilot policy). The same person twice is refused, a BLOCK can't be signed off, and a new patch starts over. When enough people sign, the case file records "ship it", resting on the gate and the count, so it falls if either changes. Coding agents see it in the MCP answer, and the Bitbucket merge check holds an ALLOW until the pull request has that many approvals.
 - **Before → after the fix.** "554 hurt on the bad build → 0 after build b3": after the fix, 308 patients opened the medication list and 191 had doses the old code would have shown wrong; the fix showed all 191 the right dose. Counted by replaying the old code on what each post-fix session showed, and checked against a recount without the graph (shop: 417 of 459).
 
-**Who did your bugs hurt? (new, 20 Dec)**
+**Who did your bugs hurt?**
 
 - **Your Jira, last 90 days.** Open ShakeFix Triage and it scans every recent issue it can place on a screen (a ShakeFix report, or a page path written in the issue) and counts the distinct people who opened that screen while the bug was live and never reported it. With the 3 demo bugs loaded: **3,212 people never told you** (simulated sessions; people counted once across bugs; an upper count at the screen level until a fix is gated).
 - **Bugs nobody filed.** On a team's own sessions: a screen where far more visits suddenly stop right after a release (a rise of 10+ points, 50+ sessions on each release, z ≥ 3) and no Jira issue is about that screen → **Open a bug for it**. The demo apps have nothing planted, so it honestly reports "No unexplained drop-off: 20 screen-and-release pairs checked".
@@ -74,7 +76,7 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 - **Bring your own data.** Upload sessions straight from **PostHog, OpenTelemetry (OTLP/JSON) or Sentry** exports (`node cli/sessions.mjs --from posthog --file events.json`); only ids, screens and builds are kept, emails are refused. **Sentry crash counts:** any Jira issue that names a Sentry issue shows "Sentry: N people hit this crash" (Sentry's own count; ids never leave your machine).
 - **Only one person knows this.** Who to call flags code on the fix path whose owner has no backup on their Atlassian team (Teamwork Graph), before that person is on holiday.
 
-**For leads and the whole team (new since the first build):**
+**For leads and the whole team:**
 
 - **Shake to report.** A two-line widget for your web app: users shake, press Ctrl+Shift+K or tap "Report a problem"; the Jira issue arrives with the screen, the component, the build and an optional screenshot.
 - **Blast radius map and risk radar.** A live map from the screen the user saw, through every file a fix reaches, to every other screen; and a 6-axis risk score with a lifecycle per bug ("56 · MEDIUM RISK").

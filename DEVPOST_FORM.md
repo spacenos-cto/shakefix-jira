@@ -54,7 +54,7 @@ Primary: **Best app with Atlassian MCP**. (If the form allows more than one, als
 
 https://ecosystem.atlassian.net/browse/ECOHELP-196863
 
-(Marketplace app 1264161343, submitted for listing on 13 Dec 2026; listing page https://marketplace.atlassian.com/apps/1264161343 goes public on approval.)
+Listing page (public since 21 Dec 2026): https://marketplace.atlassian.com/apps/1264161343 (Marketplace app 1264161343, submitted for listing on 13 Dec 2026).
 
 ## 9. Experience building with Forge
 
