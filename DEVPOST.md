@@ -22,17 +22,17 @@ A friend's patient portal showed her 3 mg of warfarin, not 2.5. ShakeFix finds e
 
 | Step | Do this | You should see |
 |---|---|---|
-| 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
+| 1 | Open any Jira issue → **View app actions** (the apps button next to the title) → **ShakeFix** → third card, **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
 | 2 | **Fix it safely** tab → **What a fix may touch** | 2 files a fix may touch: the medication list and its dose component |
 | 3 | **Fix it safely** → pick R04, R03, R02, then R01 → **Check this patch** | **BLOCK** (the agent rewrote its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (a drive-by edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW** |
-| 4 | **Who it hurt** (about 30 s after R01) | **554** patients saw a wrong dose (77 saw warfarin "3 mg", 60 saw levothyroxine "0 mg"), 0 false alarms, all 3,000 sessions accounted for |
+| 4 | Open **Who it hurt** right after R01 (a progress bar counts 3,000 sessions, about 30 s; keep the tab open) | **554** patients saw a wrong dose, 0 missed; turn on **Show the evidence** for the breakdown (155 levothyroxine and 108 warfarin sessions) and all 3,000 sessions accounted for |
 | 5 | **Create a task to tell 554 patients** | A linked Jira task with a draft notice for a clinician to review ("keep taking your prescribed dose"; never sent by the app) |
 | 5b | **Read back and close** (type 554 and the prescribed dose) | A wrong number is refused; the right one closes the task with a comment naming who read it back |
 | 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (depends on your site) |
 | 7 | Second issue → **Attach demo bug: cart** → P07, P03, P01 | The same engine on a shop: **BLOCK → HOLD → ALLOW**, **1,450** silent customers |
-| 8 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
+| 8 | Settings ⚙ → Apps → **ShakeFix settings** (Jira admin) → step 1, *Connect your repo* | Your own app: one CI step uploads its code map; then report bugs on your own screens |
 
-Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and Bitbucket steps are under "Testing instructions" below.
+Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP (site admin): `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb`. Bitbucket needs your own workspace; our live run is in `evidence/bitbucket-pr-12dec`.
 
 Two real open-source apps, three bugs, 19 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (32 checks, no login).
 
@@ -144,7 +144,7 @@ ShakeFix is submitted as a paid Marketplace app (Marketplace app 1264161343, rev
 
 The gate exists for AI coding agents, so the MCP server is the front door. The `rovo:mcp` module `shakefix-mcp` exposes five tools: `get-fix-scope`, `check-patch`, `find-silent-victims`, `read-case-file` and `record-to-case-file`. Each runs with the caller's Jira permissions and refuses bad issue keys and input that isn't a diff.
 
-The open-source `skills/shakefix/SKILL.md` gives any third-party agent the rules: ask for scope first, gate before you finish, never edit a guard test, HOLD means stop. We ran it for real on 10 Dec. Claude Code connected to `https://mcp.atlassian.com/forge/<appId>` through Atlassian's OAuth consent screen and was told only "Fix Jira bug KAN-1". It called `get-fix-scope`, fixed `CartItem.tsx`, wrote a new regression test, left the HOLD file (`ProductPrice.tsx`) alone, and sent its diff to `check-patch`. The result was **ALLOW: "You may open the pull request."** The full transcript is in the repository (`evidence/mcp-run-10dec`).
+The open-source `skills/shakefix/SKILL.md` gives any third-party agent the rules: ask for scope first, gate before you finish, never edit a guard test, HOLD means stop. We ran it for real on 10 Dec. Claude Code connected to `https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb` through Atlassian's OAuth consent screen and was told only "Fix Jira bug KAN-1". It called `get-fix-scope`, fixed `CartItem.tsx`, wrote a new regression test, left the HOLD file (`ProductPrice.tsx`) alone, and sent its diff to `check-patch`. The result was **ALLOW: "You may open the pull request."** The full transcript is in the repository (`evidence/mcp-run-10dec`).
 
 ## Best Agents (bonus write-up)
 
@@ -166,7 +166,7 @@ It is a Forge app (manifest with 11 module types: Jira issue panel, project page
 4. **Fix it safely**: pick R03 (BLOCK), R02 (HOLD), R01 (ALLOW).
 5. **Who it hurt**: about 30 s → 554 patients → **Create a task**. Back on **ShakeFix Triage**, the row now shows the notice task. Click **Map** on the shop bug to see the blast radius map: the shared ProductPrice file (HOLD) and the 3 other screens it draws. Click **Ask** on any row: Rovo chat opens with the ShakeFix agent and the right question. In the patient-portal issue, under Silent victims, **Win them back** lists the patients who have not returned since the fix (simulated activity) and drafts the message. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
 6. Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
-7. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>`.
+7. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb`.
 
 ## No outbound calls, no LLM calls
 

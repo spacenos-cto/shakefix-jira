@@ -114,7 +114,7 @@ The gate exists *for* AI coding agents, so the MCP server is the product's front
 
 1. `rovo:mcp` module `shakefix-mcp` exposes five tools: `get-fix-scope`, `check-patch`, `find-silent-victims`, `read-case-file`, `record-to-case-file` (the same actions the Rovo agent uses).
 2. Open-source skill file for third-party agents: [`skills/shakefix/SKILL.md`](skills/shakefix/SKILL.md) ("ask scope first, gate before you finish, never edit a guard test, HOLD means stop").
-3. Connect: `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>` after the site admin turns on the tools (DEPLOY.md §3).
+3. Connect: `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb` after the site admin turns on the tools (DEPLOY.md §3).
 4. **Verified with a real agent (10 Dec):** Claude Code, connected through Atlassian's OAuth consent, called `get-fix-scope` for KAN-1, fixed `CartItem.tsx`, wrote a new regression test, left the HOLD file alone, and got **ALLOW** from `check-patch` (16 turns, 62 s). Transcript and diff: [evidence/mcp-run-10dec](evidence/mcp-run-10dec/MCP_RUN.md).
 5. Tools act with the calling user's Jira permissions; bad issue keys and non-diff input are refused (smoke checks 14 and 16).
 

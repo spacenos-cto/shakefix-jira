@@ -10,20 +10,30 @@
 
 | Step | Do this | You should see |
 |---|---|---|
-| 1 | Open any Jira issue → **ShakeFix** panel → **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
+| 1 | Open any Jira issue → **View app actions** (the apps button next to the title) → **ShakeFix** → third card, **Attach demo bug: patient portal dose** | "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." on a real open-source patient portal (medplum/foomedical) |
 | 2 | **Fix it safely** tab → **What a fix may touch** | 2 files a fix may touch: the medication list and its dose component |
 | 3 | **Fix it safely** → pick R04, R03, R02, then R01 → **Check this patch** | **BLOCK** (the agent rewrote its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (a drive-by edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW** |
-| 4 | **Who it hurt** (about 30 s after R01) | **554** patients saw a wrong dose (77 saw warfarin "3 mg", 60 saw levothyroxine "0 mg"), 0 false alarms, all 3,000 sessions accounted for |
+| 4 | Open **Who it hurt** right after R01 (a progress bar counts 3,000 sessions, about 30 s; keep the tab open) | **554** patients saw a wrong dose, 0 missed; turn on **Show the evidence** for the breakdown (155 levothyroxine and 108 warfarin sessions) and all 3,000 sessions accounted for |
 | 5 | **Create a task to tell 554 patients** | A linked Jira task with a draft notice for a clinician to review ("keep taking your prescribed dose"; never sent by the app) |
 | 5b | **Read back and close** (type 554 and the prescribed dose) | A wrong number is refused; the right one closes the task with a comment naming who read it back |
 | 6 | **Who to call** tab | The owner of each file and screen; from Teamwork Graph, their team, open work, and the bug's linked work and fix pull requests (depends on your site) |
 | 7 | Second issue → **Attach demo bug: cart** → P07, P03, P01 | The same engine on a shop: **BLOCK → HOLD → ALLOW**, **1,450** silent customers |
 | 8 | Project sidebar → **ShakeFix Triage** | **Your Jira, last 90 days**: how many people opened each broken screen and never told you (demo sessions simulated; our own demo project, with 9 bugs, shows 3,212); below it **Bugs nobody filed** (none planted in the demo) |
-| 9 | Back on the dose bug → **Fix it safely** → paste a patch that edits only `Medications.tsx` | **Backtest: reaches 0 of 554**; with R01 it reaches all 554 |
+| 9 | Back on the dose bug → **Fix it safely** → paste the patch below, which edits only `src/pages/health-record/Medications.tsx` | **Backtest: reaches 0 of 554**; with R01 it reaches all 554 |
 | 10 | **Who it hurt** → **Publish a harm receipt** → **Open the receipt** | A public signed page: 1 reported · 554 reached · 0 after the fix · 554 told; it checks its own signature |
-| 11 | Apps → **ShakeFix settings** → **Connect your repo** | Your own app: one CI step uploads its code map; then report bugs on your own screens |
+| 11 | Settings ⚙ → Apps → **ShakeFix settings** (Jira admin) → step 1, *Connect your repo* | Your own app: one CI step uploads its code map; then report bugs on your own screens |
 
-Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and Bitbucket steps are under "Testing instructions" below.
+Step 9 patch (paste it as is):
+
+```
+--- a/src/pages/health-record/Medications.tsx
++++ b/src/pages/health-record/Medications.tsx
+@@ -1,1 +1,1 @@
+-// medication list
++// medication list (dose shown as prescribed)
+```
+
+Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP (site admin): `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb`. Bitbucket needs your own workspace; our live run is in `evidence/bitbucket-pr-12dec`.
 
 Two real open-source apps, three bugs, 19 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (32 checks, no login).
 
