@@ -36,7 +36,7 @@ Two things go wrong next, on every team:
 1. **The fix.** An AI coding agent "fixes" it. Asked to make prices right "everywhere", it edits the shared price formatter, the regression test passes, and the product page, the home page and the order page now show wrong prices for 7 of 10 products. In our measured run, **4 of 12 plausible patches pass their test and would ship harm** with no gate.
 2. **The silence.** That shopper was one of **1,451** who saw a wrong cart line while the bad build was live. 1,450 never said a word. Today a team can tell only the one who complained. Log search flags everyone who touched the cart API: **805 false alarms**. Matching "same screen, same product as the reporter" misses **74%**.
 
-Who it is for: software teams shipping a customer-facing web or mobile app, whose bugs come in through Jira (or Jira Service Management) and are increasingly fixed by AI agents.
+Who it is for: software teams shipping a customer-facing web app (Next.js or React Router with TypeScript today), whose bugs come in through Jira (or Jira Service Management) and are increasingly fixed by AI agents.
 
 ## What it does (Design)
 

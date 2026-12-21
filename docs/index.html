@@ -198,7 +198,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 <header class="hero"><div class="wrap">
   <span class="eyebrow"><b>New</b> · For Jira teams shipping AI-written fixes</span>
   <h1>Stop AI fixes from <span class="mark">breaking other screens.</span></h1>
-  <p class="lead">One patient reported a wrong dose. <b>554 saw it and said nothing.</b> The AI fix passed its test and would have broken 3 other screens. ShakeFix catches both, inside Jira.</p>
+  <p class="lead">One patient reported a wrong dose. <b>554 saw it and said nothing.</b> And in our shop demo, a sample patch that passed its test would have changed 3 other screens. ShakeFix catches both, inside Jira.</p>
   <div class="ctas">
     <a class="btn primary" href="https://github.com/spacenos-cto/shakefix-jira#readme">Get ShakeFix for Jira (listing in review) →</a>
     <a class="btn ghost" href="https://youtu.be/cJnNe79ZiKo">▶ Watch it live in Jira (3 min)</a>
@@ -242,13 +242,13 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
 <section id="why"><div class="wrap center">
   <div class="kicker">Why ShakeFix</div>
-  <h2>Four things no other bug tool does.</h2>
+  <h2>Four things we found in no other bug tool.</h2>
   <p class="sub2">Bug reporters capture the problem. Code review tools read the diff. ShakeFix connects the two through your code graph.</p>
   <div class="usp">
     <div class="card"><div class="ico">1</div><b class="big">Starts from the user's screen</b><p>Every decision begins at the page the user actually saw, not at the diff.</p></div>
-    <div class="card"><div class="ico">2</div><b class="big">Finds the people who stayed silent</b><p>Most people who hit a bug never report it. ShakeFix counts every one of them.</p></div>
+    <div class="card"><div class="ico">2</div><b class="big">Finds the people who stayed silent</b><p>Most people who hit a bug never report it. ShakeFix counts who opened the broken screen, and the replay confirms who saw the wrong value.</p></div>
     <div class="card"><div class="ico">3</div><b class="big">No AI makes the call</b><p>Every verdict is a graph query you can read. Same input, same answer, every time.</p></div>
-    <div class="card"><div class="ico">4</div><b class="big">Never leaves Atlassian</b><p>Runs on Forge with no outbound calls. No source code is uploaded, ever.</p></div>
+    <div class="card"><div class="ico">4</div><b class="big">No outbound calls</b><p>Runs on Forge and calls nothing outside Atlassian. Only a map of file and screen names is uploaded, never source code.</p></div>
   </div>
 </div></section>
 
@@ -266,7 +266,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
 <section id="how" class="dark"><div class="wrap center">
   <div class="kicker">How it works</div>
-  <h2>Three steps. Under a second. Zero AI guessing.</h2>
+  <h2>Three steps. Seconds, not hours. Zero AI guessing.</h2>
   <p class="sub2">One path through your code graph answers both questions: what may this fix touch, and who else saw the bug?</p>
   <div class="flow" style="text-align:left">
     <div class="node"><div class="n">01 · REPORT</div><h3>A shake becomes a Jira bug</h3><p>The user shakes or taps "Report a problem". Jira gets the screen, the component, the build and a screenshot.</p></div>
@@ -352,7 +352,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><span class="tag">LEAD</span><h4>Release pipeline</h4><p>Shows where open bugs are stuck, and names the one thing to clear first.</p><div class="ex"><b>Example:</b> <b>Clear this first:</b> create notice tasks, because 290 people are waiting.</div></div>
     <div class="card"><span class="tag">LEAD</span><h4>ShakeFix Autopilot</h4><p>Policies, deadlines for telling people (SLA), locked guardrails and an audit log of every action.</p><div class="ex"><b>Example:</b> Critical bugs must have a notice within <b>24 hours</b>. Autopilot shows what's on track or late.</div></div>
     <div class="card"><span class="tag">LEAD</span><h4>Dashboard gadget and weekly report</h4><p>Release risk on any Jira dashboard, and a report filed every week.</p><div class="ex"><b>Example:</b> Every week, filed in Jira: <b>“290 people not yet told · 1 fix waiting on a person.”</b></div></div>
-    <div class="card"><span class="tag">AI</span><h4>Rovo agent and Ask ShakeFix</h4><p>Ask questions in plain words, answered from the graph, never invented.</p><div class="ex"><b>Example:</b> “<b>Who else hit this bug?</b>” → “554 patients on build b2; a notice task is drafted.”</div></div>
+    <div class="card"><span class="tag">AI</span><h4>Rovo agent and Ask ShakeFix</h4><p>Ask questions in plain words, answered from the graph, never invented.</p><div class="ex"><b>Example question:</b> “<b>Who else hit this bug?</b>” The agent repeats the count the tool returns (554 patients in the demo) and can draft a notice task.</div></div>
     <div class="card"><span class="tag">AI</span><h4>MCP tools for coding agents</h4><p>Coding agents such as Claude Code ask for the scope first and gate their own patch before finishing (recorded runs: ALLOW and HOLD).</p><div class="ex"><b>Example:</b> The agent is told “Fix KAN-1”, edits only the allowed files and gets <b>ALLOW</b> before opening the PR.</div></div>
     <div class="card"><span class="tag">SETUP</span><h4>Connect your app in one CI step</h4><p>Scans your Next.js or React TypeScript app and uploads only a map of names and routes.</p><div class="ex"><b>Example:</b> Add one step to GitHub Actions. <b>No source code</b> leaves your CI.</div></div>
     <div class="card"><span class="tag">TRUST</span><h4>Privacy built in</h4><p>Stores Atlassian account ids only, reports them to Atlassian weekly, and erases closed accounts.</p><div class="ex"><b>Example:</b> Uploads that look like emails are refused: <b>internal ids only</b>.</div></div>
@@ -378,7 +378,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><b>~30 s</b><span>on Forge to search 3,000 simulated sessions for the dose bug</span></div>
     <div class="card"><b>3</b><span>other screens a “passing” AI fix would have changed, caught as HOLD (demo)</span></div>
   </div>
-  <p class="fine" style="margin-top:16px">Time without ShakeFix is our estimate for a mid-size team; your numbers will differ. The 3.9 s and the scope timing are measured on the live demo.</p>
+  <p class="fine" style="margin-top:16px">Time without ShakeFix is our estimate for a mid-size team; your numbers will differ. The ~30 s search and the scope timing are measured on the demo app.</p>
 </div></section>
 
 
@@ -425,10 +425,10 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
   <div class="price">
     <div class="plan"><h3>Up to 10 users</h3><div class="amt">$0 <small>forever</small></div>
       <ul><li><b>Everything</b>, no limits</li><li>Fix scope, the gate and the blast radius map</li><li>Silent victims, notices and win back</li><li>ShakeFix Triage, Autopilot, gadget and weekly report</li><li>Rovo agent, MCP tools and the shake widget</li></ul>
-      <a class="btn ghost" href="https://github.com/spacenos-cto/shakefix-jira#readme">Install free</a></div>
+      <a class="btn ghost" href="https://github.com/spacenos-cto/shakefix-jira#readme">Install guide (listing in review)</a></div>
     <div class="plan pro"><h3>11 users and more</h3><div class="amt">$1.94 <small>per user / month</small></div>
       <ul><li><b>The same app</b>, every feature</li><li>Free 30-day trial</li><li>Price per user drops as you grow</li><li>Billed with your Atlassian subscription</li><li>Support Monday to Friday, 10:00 to 18:00 IST</li></ul>
-      <a class="btn primary" href="https://github.com/spacenos-cto/shakefix-jira#readme">Start a free trial</a></div>
+      <a class="btn primary" href="https://github.com/spacenos-cto/shakefix-jira#readme">Install guide (listing in review)</a></div>
   </div>
   <p class="fine" style="margin-top:18px">Price per user drops with team size, down to $0.54 at 100,000 users.</p>
 </div></section>

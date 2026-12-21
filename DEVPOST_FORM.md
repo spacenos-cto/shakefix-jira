@@ -11,7 +11,7 @@ No credentials needed. Requirements: any Atlassian Cloud site with Jira. Rovo mu
 1. Install from the installation link on your Jira site.
 2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs**. The 90-day card then shows 3 bugs and up to 3,212 people who saw a bug but never reported it (a screen-level upper bound; simulated sessions; if it still shows 0, click **Scan again**).
 3. Open the top bug (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix**. Tabs: Fix it safely · Who it hurt · Case file · Who to call · Proof.
-4. **Fix it safely**: pick R04, R03, R02, then R01 → **Check this patch**. You see BLOCK (the agent rewrote its own CLAUDE.md with 2 hidden characters), BLOCK (an extra edit to the Vaccines screen), HOLD (no regression test), then ALLOW.
+4. **Fix it safely**: pick R04, R03, R02, then R01 → **Check this patch**. You see BLOCK (a sample patch where the agent rewrites its own CLAUDE.md with 2 hidden characters), BLOCK (an extra edit to the Vaccines screen), HOLD (no regression test), then ALLOW.
 5. Open **Who it hurt** right after R01 and keep it open (a progress bar counts 3,000 sessions, about 30 s): 554 patients, the clock (20.9 an hour) and Before → after (554 → 0). Turn on **Show the evidence**: every one of the 3,000 sessions accounted for.
 6. **Create a task to tell 554 patients** → **Read back and close**: type a wrong count first (refused), then 554 and 2.5 mg. The task closes with a comment naming you.
 7. Scroll up in **Who it hurt** to *Harm receipt* → **Publish a harm receipt** (or **Update the receipt**) → **Open the receipt**: a public signed page showing 554 told.
@@ -19,7 +19,7 @@ No credentials needed. Requirements: any Atlassian Cloud site with Jira. Rovo mu
 Optional:
 - Shop: open the cart bug → P07, P03, P01 → BLOCK, HOLD, ALLOW, and 1,450 customers. Fix collision: gate P03 on the cart bug, then Q02 on the order-page bug; both go to HOLD and name each other.
 - Triage: **Map** draws a bug's blast radius; **Ask** (on Rovo sites) opens Rovo chat with the ShakeFix agent.
-- Backtest: in **Fix it safely**, clear the sample-patch picker (×), paste the 5-line patch from the About page ("Backtest") and check it; it reaches 0 of 554. Pick R01 again afterwards.
+- Backtest: in **Fix it safely**, clear the sample-patch picker (×), paste the 5-line patch from the About page ("Reach check") and check it; it reaches 0 of 554. Pick R01 again afterwards.
 - Rovo chat → **ShakeFix** agent → "Who else hit KAN-1?" (use the key of the bug you loaded)
 - MCP: a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira, then runs `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb`.
 - Settings (Jira admin): Settings ⚙ → Apps → **ShakeFix settings** shows the setup checklist (connect your repo, the shake widget, code owners, the weekly report).

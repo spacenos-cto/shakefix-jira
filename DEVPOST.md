@@ -2,7 +2,7 @@
 
 > This is the exact "About the project" text on Devpost. The testing steps and other form answers are in [DEVPOST_FORM.md](DEVPOST_FORM.md).
 
-**ShakeFix for Jira helps software teams fix bugs safely when an AI writes the fix.** One user reports a bug, and the fix itself tells ShakeFix who else saw it: everyone the bug hurt who never said a word. The same code path holds any AI fix that edits screens nobody asked about until a person checks it.
+**ShakeFix for Jira helps software teams fix bugs safely when an AI writes the fix.** When an AI agent writes a bug fix, ShakeFix uses that fix to find every user who silently hit the bug. It also holds for human review any fix that changes other screens nobody asked about.
 
 **Words used here.** A *shake* is a bug report sent from the screen the user is on. The gate answers **ALLOW** (ship), **HOLD** (a person checks) or **BLOCK** (stop).
 
@@ -23,7 +23,7 @@ Sample patches are labelled R (patient portal), P and Q (shop).
    **You should see:** Triage card: 3 bugs and up to 3,212 people (an upper bound: everyone who opened a broken screen; if it shows 0, click **Scan again**). The bug says: "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." Five tabs, starting with **Fix it safely**
 2. **Fix it safely** → pick R04, R03, R02, then R01 → **Check this patch**.
 
-   **You should see:** **BLOCK** (the agent rewrote its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (an extra edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW**. Above it, *What a fix may touch*: 2 files
+   **You should see:** **BLOCK** (a sample patch where the agent rewrites its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (an extra edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW**. Above it, *What a fix may touch*: 2 files
 3. Open **Who it hurt** right after R01 (a progress bar counts 3,000 sessions, about 30 s; keep the tab open).
 
    **You should see:** **554** patients saw a wrong dose, 0 missed; the clock (20.9 an hour) and **Before → after** (554 → 0). Turn on **Show the evidence**: every one of the 3,000 sessions accounted for, and a chart of wrong doses by medication, led by levothyroxine and warfarin
@@ -114,7 +114,7 @@ It works in four places: the Jira issue panel, the **ShakeFix Rovo agent**, a **
 
 - **Silent victims found, portal demo (true 554):** today 1 reported; with ShakeFix **554, 0 false alarms**.
 - **Labelled patches judged right, shop demo:** today 3 / 12 (the regression test alone); with ShakeFix **12 / 12**.
-- **Harmful patches that would ship, shop demo:** today 4; with ShakeFix **0**.
+- **Harmful patches that would ship, shop demo:** today 4; with ShakeFix **0** (a plain folder rule also ships 0, but wrongly stops 2 good fixes: 10 / 12).
 - **Silent victims found, shop demo (true 1,450):** today 1 reported · log search 2,255 with 805 false alarms; with ShakeFix **1,450, 0 false alarms**.
 - **What an hour's delay costs, portal demo:** today unknown; with ShakeFix **20.9 patients an hour** (554 in 26.5 h); projection hold-out error ≤ 9%.
 - **People a day who see what the patch changes (shop):** today not shown; with ShakeFix cart fix **1,737** on 1 screen · shared-component patch **2,001** on 4 screens.
