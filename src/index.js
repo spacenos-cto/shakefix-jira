@@ -703,8 +703,7 @@ async function triageFor(jql, as = "user") {
     return { gate, victims, clock: victims?.clock ?? null };
   });
 }
-// Free vs paid (Marketplace licensing). Free: fix scope, the gate, the blast radius map, Rovo/MCP tools, Bitbucket check.
-// Paid: silent victims, notices, win back, ShakeFix Triage, the dashboard gadget and the weekly report.
+// Marketplace licensing: one plan. Every feature is free for up to 10 users; above that the site needs a subscription.
 // Forge only sends a license object for a paid production listing; installs without one (the judges' install link,
 // development, free listings) get every feature.
 export const PAID_FEATURE = "PAID_FEATURE";

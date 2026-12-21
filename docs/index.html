@@ -209,12 +209,12 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="shot"><div class="chrome"><i></i><i></i><i></i><span>ShakeFix Triage · Jira</span></div>
       <img src="img/triage.jpg" alt="ShakeFix Triage in Jira: every reported bug ranked worst first"></div>
     <div class="console" role="img" aria-label="Example gate run: four files checked, one ALLOW, one ALLOW for a new test, one HOLD because three other screens draw it, one BLOCK because it is off the path. Overall verdict HOLD.">
-      <div class="bar"><img src="img/logo.png" alt="">shakefix gate <small>KAN-9 · /cart</small></div>
+      <div class="bar"><img src="img/logo.png" alt="">shakefix gate <small>example · KAN-1 · /cart</small></div>
       <ol id="gate">
-        <li class="g-allow"><span class="f">CartItems.tsx <em>· on the path</em></span><span class="v allow">ALLOW</span></li>
-        <li class="g-allow"><span class="f">cart.e2e.ts <em>· new regression test</em></span><span class="v allow">ALLOW</span></li>
+        <li class="g-allow"><span class="f">CartItem.tsx <em>· on the path</em></span><span class="v allow">ALLOW</span></li>
+        <li class="g-allow"><span class="f">CartLinePrice.cy.ts <em>· new regression test</em></span><span class="v allow">ALLOW</span></li>
         <li class="g-hold"><span class="f">ProductPrice.tsx <em>· 3 other screens</em></span><span class="v hold">HOLD</span></li>
-        <li class="g-block"><span class="f">utils/currency.ts <em>· off the path</em></span><span class="v block">BLOCK</span></li>
+        <li class="g-block"><span class="f">CurrencySwitcher.tsx <em>· off the path</em></span><span class="v block">BLOCK</span></li>
       </ol>
       <div class="sum" id="gsum"><span class="cursor"></span></div>
     </div>
@@ -234,7 +234,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
   <p class="sub2">My friend Margaret, 78, in the US: her patient portal showed her blood thinner at 3 mg instead of the 2.5 mg her doctor prescribed. She caught it. Most people would not. We rebuilt her bug on a real open-source portal. A fix an AI agent could write in minutes turns the test green, and in our shop demo a sample patch like it also edits a component three other screens draw. Nobody asked who else had seen the wrong dose.</p>
   <div class="stats">
     <div class="stat"><b>554</b><span>other patients saw a wrong medication dose; 1 reported it</span><small>Foo Medical patient portal, open-source demo, simulated sessions</small></div>
-    <div class="stat"><b>1,450</b><span>shoppers saw a wrong cart price before the fix</span><small>OpenTelemetry Astronomy Shop demo</small></div>
+    <div class="stat"><b>1,450</b><span>shoppers saw a wrong cart price before the fix</span><small>OpenTelemetry Astronomy Shop demo, simulated sessions</small></div>
     <div class="stat"><b>0</b><span>AI guesses in any verdict: every call is a query on your code graph</span><small>Same input, same answer, every time</small></div>
   </div>
 </div></section>
@@ -257,7 +257,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
   <h2>Not just bugs people report. Bugs that hurt people.</h2>
   <p class="sub2">Four new pieces, live in Jira today. Every number is counted from sessions, never guessed by an AI.</p>
   <div class="usp">
-    <div class="card"><div class="ico">90</div><b class="big">3,212 people never told you</b><p>Open ShakeFix Triage and it scans your last 90 days of bugs: who opened each broken screen and stayed silent. (Demo project, simulated sessions.)</p></div>
+    <div class="card"><div class="ico">90</div><b class="big">3,212 people opened a broken screen and never told you</b><p>Open ShakeFix Triage and it scans your last 90 days of bugs: who opened each broken screen and stayed silent. (Demo project, simulated sessions.)</p></div>
     <div class="card"><div class="ico">?</div><b class="big">Bugs nobody filed</b><p>A screen where visits suddenly stop after a release, and no issue about it. One click opens the bug.</p></div>
     <div class="card"><div class="ico">0</div><b class="big">Backtest every patch</b><p>A patch that misses the broken code reaches <b>0 of 554</b> people it hurt. The right fix reaches all 554.</p></div>
     <div class="card"><div class="ico">✓</div><b class="big">A harm receipt anyone can check</b><p>One signed public page per bug: who it reached, what fixed it, who was told. No names, no user ids.</p></div>
@@ -336,7 +336,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><span class="tag">GATE</span><h4>Exposure</h4><p>Who sees what a patch changes: people a day on every screen that draws a changed file, next to the one screen the report came from.</p><div class="ex"><b>Example:</b> The cart-line fix changes a screen <b>1,737 people a day</b> see. The patch that also edits the shared price component: <b>4 screens, 2,001 a day</b>, 3 of them unasked.</div></div>
     <div class="card"><span class="tag">SHARE</span><h4>Case file</h4><p>One record for every agent and person on the bug. The code graph refutes wrong claims, and each decision says if it still stands.</p><div class="ex"><b>Example:</b> Claude Code says "only a handful saw it" → refuted: <b>the graph found 1,450</b>. "Merge P01 today" → <b>no longer stands</b> once the gate turns HOLD.</div></div>
     <div class="card"><span class="tag">SHARE</span><h4>Replay, signed, offline</h4><p>Drag back to any moment, see what changed since you last looked, and trust it: every change is hash-chained and signed. Agents keep an offline copy.</p><div class="ex"><b>Example:</b> A laptop agent writes offline on a train; it syncs later, <b>signed with its own key</b>. Edit one stored character and the tamper check names it.</div></div>
-    <div class="card"><span class="tag">GATE</span><h4>Review weight = people hurt</h4><p>The more people a bug hurt, the more people sign off its fix. Same person twice is refused.</p><div class="ex"><b>Example:</b> 554 patients saw a wrong dose → the fix needs <b>2 different people</b>. Bitbucket waits for 2 approvals (on paid plans; the free plan only warns).</div></div>
+    <div class="card"><span class="tag">GATE</span><h4>Review weight = people hurt</h4><p>The more people a bug hurt, the more people sign off its fix. Same person twice is refused.</p><div class="ex"><b>Example:</b> 554 patients saw a wrong dose → the fix needs <b>2 different people</b>. Bitbucket waits for 2 approvals (tested offline; on paid plans, as the free plan only warns).</div></div>
     <div class="card"><span class="tag">FIND</span><h4>Before → after the fix</h4><p>Proof the fix protected people: the old code replayed on what everyone saw after the fix.</p><div class="ex"><b>Example:</b> <b>554 hurt → 0</b> after build b3: 191 patients would have seen a wrong dose; the fix showed them the right one.</div></div>
     <div class="card"><span class="tag">GATE</span><h4>Backtest every patch</h4><p>Each patch against the people the bug already hurt: does it change the code that showed them the wrong value?</p><div class="ex"><b>Example:</b> An agent patches the medication page instead of <code>DoseText</code> → <b>reaches 0 of 554</b>. The real fix, R01 → <b>reaches all 554</b>.</div></div>
     <div class="card"><span class="tag">TRUST</span><h4>Harm receipt</h4><p>One public page per bug you can send to a customer, a regulator or your status page. Counts only, signed with your site's key.</p><div class="ex"><b>Example:</b> KAN-17's receipt: <b>1 reported · 554 reached · 0 hurt after the fix · 554 told</b>. Signed with the site's Ed25519 key; anyone can check the signature offline.</div></div>
@@ -361,7 +361,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 
 
 <section id="roi"><div class="wrap center">
-  <div class="kicker">Time and effort saved</div>
+  <div class="kicker">Time and effort saved: our estimate</div>
   <h2>A day of detective work, done in minutes.</h2>
   <p class="sub2">What one serious user-reported bug costs a team today, and with ShakeFix.</p>
   <div class="roi"><table>

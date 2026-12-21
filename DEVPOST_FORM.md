@@ -9,7 +9,7 @@ https://developer.atlassian.com/console/install/42bbe25d-58a7-4834-8068-7ad06b15
 No credentials needed. Requirements: any Atlassian Cloud site with Jira. Rovo must be enabled for the Rovo agent and the MCP tools; Teamwork Graph for the "Who to call" context. Everything else works without them. The app makes no outbound calls, needs no API keys and is free, with every feature, for sites up to 10 users (the judges' link has every feature).
 
 1. Install from the installation link on your Jira site.
-2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs**. The 90-day card then shows 3 bugs and up to 3,212 people who saw a bug but never reported it (a screen-level upper bound; simulated sessions; if it still shows 0, click **Scan again**).
+2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs**. The 90-day card then shows 3 bugs and up to 3,212 people who opened a broken screen and never reported it (a screen-level upper bound; simulated sessions; if it still shows 0, click **Scan again**).
 3. Open the top bug (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix**. Tabs: Fix it safely · Who it hurt · Case file · Who to call · Proof.
 4. **Fix it safely**: pick R04, R03, R02, then R01 → **Check this patch**. You see BLOCK (a sample patch where the agent rewrites its own CLAUDE.md with 2 hidden characters), BLOCK (an extra edit to the Vaccines screen), HOLD (no regression test), then ALLOW.
 5. Open **Who it hurt** right after R01 and keep it open (a progress bar counts 3,000 sessions, about 30 s): 554 patients, the clock (20.9 an hour) and Before → after (554 → 0). Turn on **Show the evidence**: every one of the 3,000 sessions accounted for.
@@ -59,7 +59,7 @@ Primary: **Best app with Atlassian MCP**. (If the form allows more than one, als
 
 https://ecosystem.atlassian.net/browse/ECOHELP-196863
 
-(Submitted for listing on 13 Dec 2026, Marketplace app 1264161343, still in review. Its listing page will be https://marketplace.atlassian.com/apps/1264161343 once approved.)
+(Submitted for listing on 13 Dec 2026, Marketplace app 1264161343, still in review. The ticket is visible only to our partner account. Its listing page will be https://marketplace.atlassian.com/apps/1264161343 once approved.)
 
 ## 9. Experience building with Forge
 
