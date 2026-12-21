@@ -104,7 +104,7 @@ const scope3 = svc.fixScope(pay3);
 check("Bug 3 (patient portal) scope: the medication list and the dose component only", scope3.scope.length === 2 && scope3.scope.some(s => s.file.endsWith("DoseText.tsx")),
   scope3.scope.map(s => s.file.split("/").pop()).join(", "));
 const gate3 = D.patches.filter(p => bug3.patchIds.includes(p.id)).map(p => { const r = svc.checkPatch(pay3, p.diff); return { id: p.id, title: p.title, expect: p.expect, verdict: r.verdict, ms: r.ms, fixedSymbols: r.fixedSymbols, files: r.files }; });
-check("Bug 3 gate matches its 3 hand labels (ALLOW, HOLD, BLOCK)", gate3.every(r => r.verdict === r.expect), gate3.map(r => `${r.id} ${r.verdict}`).join(", "));
+check("Bug 3 gate matches its 4 hand labels (ALLOW, HOLD, BLOCK, BLOCK)", gate3.every(r => r.verdict === r.expect), gate3.map(r => `${r.id} ${r.verdict}`).join(", "));
 const rxBuild = Object.fromEntries(rxPack.builds.map(b => [b.id, b.deployedAt]));
 const rxMed = Object.fromEntries(rxPack.catalog.map(m => [m.id, m]));
 const rxFrom = rxBuild[bug3.introducedIn], rxTo = rxBuild[bug3.fixedIn];

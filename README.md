@@ -89,7 +89,7 @@ In **Rovo chat**, the **ShakeFix** agent answers "What may a fix for SHOP-1 touc
 
 ## What is new (Innovation)
 
-1. **Silent victims from a single report.** Bug tools count reports. ShakeFix uses the *fix* to find everyone the bug hurt: the function the patch changes → every screen that draws it → every session on the build that carried it → confirmed by replaying the fix. We found no other entry or tool that closes this loop inside Jira.
+1. **Silent victims from a single report.** Bug tools count reports. ShakeFix uses the *fix* to find everyone the bug hurt: the function the patch changes → every screen that draws it → every session on the build that carried it → confirmed by replaying the fix. We found no other tool that closes this loop inside Jira.
 2. **A scope gate keyed to what the user saw.** Not "which files are linked", but "which files are on the render path from the screen the user saw to the thing they pointed at". It lets an AI agent fix fast and still keeps it inside the lines.
 3. **Agents ask Jira for permission.** Through `rovo:mcp`, a coding agent calls `get-fix-scope` before editing and `check-patch` before finishing. Jira becomes the referee for AI-written code.
 4. **The clock: priority as a rate, not a label.** Because ShakeFix counts the people a bug hurt and knows how long the bad build was live, it can say what waiting costs: "38.5 customers an hour are still seeing this bug; a week's wait is 6,475 more", plus how many more by the end of the issue's sprint. Triage ranks live bugs by that rate. The same traffic, pointed at a patch, says how many people a day see the screens it changes. Both are counted from sessions; nothing is estimated by a model, and the hold-out test is published.
@@ -119,7 +119,7 @@ The gate exists *for* AI coding agents, so the MCP server is the product's front
 1. `rovo:mcp` module `shakefix-mcp` exposes five tools: `get-fix-scope`, `check-patch`, `find-silent-victims`, `read-case-file`, `record-to-case-file` (the same actions the Rovo agent uses).
 2. Open-source skill file for third-party agents: [`skills/shakefix/SKILL.md`](skills/shakefix/SKILL.md) ("ask scope first, gate before you finish, never edit a guard test, HOLD means stop").
 3. Connect: `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb` after the site admin turns on the tools (DEPLOY.md §3).
-4. **Verified with a real agent (10 Dec):** Claude Code, connected through Atlassian's OAuth consent, called `get-fix-scope` for KAN-1, fixed `CartItem.tsx`, wrote a new regression test, left the HOLD file alone, and got **ALLOW** from `check-patch` (16 turns, 62 s). Transcript and diff: [evidence/mcp-run-10dec](evidence/mcp-run-10dec/MCP_RUN.md).
+4. **Verified with a real agent (10 Dec):** Claude Code, connected through Atlassian's OAuth consent, called `get-fix-scope` for KAN-1, fixed `CartItem.tsx`, wrote a new regression test (written, not run), left the HOLD file alone, and got **ALLOW** from `check-patch` (16 turns, 62 s). Transcript and diff: [evidence/mcp-run-10dec](evidence/mcp-run-10dec/MCP_RUN.md).
 5. Tools act with the calling user's Jira permissions; bad issue keys and non-diff input are refused (smoke checks 14 and 16).
 
 ## Install for judges
