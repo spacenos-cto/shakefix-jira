@@ -15,7 +15,7 @@ Rerun everything: `npm install`, then `npm run proof` (writes PROOF.md + results
 | 9 | The Forge handlers work end to end (intake → panel → gate → chunked hunt → notice task → Rovo/MCP tools) | `npm run smoke` (65 checks) · [test/smoke.js](test/smoke.js); also run on spacenos-cto.atlassian.net on 10 Dec (KAN-1, KAN-2) | Real handlers, in-memory Jira/KVS |
 | 10 | Panel and tools act with the caller's Jira permissions | smoke check 17 | Only the web trigger uses the app identity |
 | 11 | Victim list fits Forge storage (~135 KB) | smoke check 7 | Packed rows, fake KVS enforces 240 KiB |
-| 12 | Scope + gate in ~150–350 ms locally (0.2 s warm / 2.7 s cold on Forge); victim hunt 19.3 s of graph work on Forge, in chunks | PROOF.md (ms columns), the panel's victims tab | MISSES.md 9–10 |
+| 12 | Scope about 330 ms and each gate check 66–154 ms locally (0.2 s warm / 2.7 s cold on Forge); victim hunt 19.3 s of graph work on Forge, in chunks | PROOF.md (ms columns), the panel's victims tab | MISSES.md 9–10 |
 | 14 | A real coding agent asks Jira for permission through MCP and gets ALLOW | [evidence/mcp-run-10dec/MCP_RUN.md](evidence/mcp-run-10dec/MCP_RUN.md) · `agent-stream.jsonl` | Claude Code 2.1.278, headless, 10 Dec, KAN-1 on spacenos-cto |
 | 13 | Chunked hunt = full hunt | PROOF.md check "Chunked hunt" | 4 × 1,000 sessions → the same 1,450 sessions |
 | 15 | The same gate runs on a real Bitbucket pull request: BLOCK with a drive-by edit, ALLOW without it | [evidence/bitbucket-pr-12dec/README.md](evidence/bitbucket-pr-12dec/README.md) (screenshots, diffs, app log) | Free plan: the check warns, it cannot stop the merge (MISSES 15) |

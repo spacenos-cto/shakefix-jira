@@ -1,4 +1,4 @@
-**ShakeFix for Jira helps software teams fix bugs safely when an AI writes the fix.** One user reports a bug. ShakeFix finds everyone else it hurt who never said a word, and it holds the AI fix that would hurt more people for a person to check.
+**ShakeFix for Jira helps software teams fix bugs safely when an AI writes the fix.** One user reports a bug. ShakeFix finds everyone else it hurt who never said a word, and it holds any AI fix that edits screens nobody asked about until a person checks it.
 
 **Words used here.** A *shake* is a bug report sent from the screen the user is on. The gate answers **ALLOW** (ship), **HOLD** (a person checks) or **BLOCK** (stop).
 
@@ -14,13 +14,16 @@ In our demo, 1 patient reported a wrong warfarin dose. ShakeFix found 554 others
 
 Sample patches are labelled R (patient portal), P and Q (shop).
 
-| Step | Do this | You should see |
-|---|---|---|
-| 1 | Project sidebar → **ShakeFix Triage** → **Load the 3 demo bugs**. Open the top one (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix** | Triage card: 3 bugs, up to 3,212 people (0? click **Scan again**). The bug says: "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." Five tabs, starting with **Fix it safely** |
-| 2 | **Fix it safely** → pick R04, R03, R02, then R01 → **Check this patch** | **BLOCK** (the agent rewrote its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (an extra edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW**. Above it, *What a fix may touch*: 2 files |
-| 3 | Open **Who it hurt** right after R01 (a progress bar counts 3,000 sessions, about 30 s; keep the tab open) | **554** patients saw a wrong dose, 0 missed; the clock (20.9 an hour) and **Before → after** (554 → 0). Turn on **Show the evidence**: every one of the 3,000 sessions accounted for, and a chart of wrong doses by medication, led by levothyroxine and warfarin |
-| 4 | **Create a task to tell 554 patients** → **Read back and close** (type a wrong count first, then 554 and 2.5 mg) | A linked Jira task with a draft notice for a person to review (never sent by the app). The wrong number is refused; the right one closes the task with a comment naming you |
-| 5 | Scroll up in **Who it hurt** to *Harm receipt* → **Publish a harm receipt** (or **Update the receipt**) → **Open the receipt** | A public signed page: 1 reported · 554 reached · 0 after the fix · 554 told. It checks its own signature |
+1. Project sidebar → **ShakeFix Triage** → **Load the 3 demo bugs**. Open the top one (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix**.
+   **You should see:** Triage card: 3 bugs and up to 3,212 people (an upper bound: everyone who opened a broken screen; if it shows 0, click **Scan again**). The bug says: "My medication list says warfarin 3 mg. My doctor prescribed 2.5 mg." Five tabs, starting with **Fix it safely**
+2. **Fix it safely** → pick R04, R03, R02, then R01 → **Check this patch**.
+   **You should see:** **BLOCK** (the agent rewrote its own CLAUDE.md, with 2 hidden characters) → **BLOCK** (an extra edit to the Vaccines screen) → **HOLD** (right fix, no regression test) → **ALLOW**. Above it, *What a fix may touch*: 2 files
+3. Open **Who it hurt** right after R01 (a progress bar counts 3,000 sessions, about 30 s; keep the tab open).
+   **You should see:** **554** patients saw a wrong dose, 0 missed; the clock (20.9 an hour) and **Before → after** (554 → 0). Turn on **Show the evidence**: every one of the 3,000 sessions accounted for, and a chart of wrong doses by medication, led by levothyroxine and warfarin
+4. **Create a task to tell 554 patients** → **Read back and close** (type a wrong count first, then 554 and 2.5 mg).
+   **You should see:** A linked Jira task with a draft notice for a person to review (never sent by the app). The wrong number is refused; the right one closes the task with a comment naming you
+5. Scroll up in **Who it hurt** to *Harm receipt* → **Publish a harm receipt** (or **Update the receipt**) → **Open the receipt**.
+   **You should see:** A public signed page: 1 reported · 554 reached · 0 after the fix · 554 told. It checks its own signature
 
 **Optional, each on its own:**
 
@@ -42,7 +45,7 @@ Sample patches are labelled R (patient portal), P and Q (shop).
 +// medication list (dose shown as prescribed)
 ```
 
-**Bonus prize proof, one click each:** MCP: [ALLOW run](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/mcp-run-10dec/MCP_RUN.md), [HOLD call](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/mcp-hold-22dec/MCP_HOLD.md) and [SKILL.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/skills/shakefix/SKILL.md) · Agents: [manifest.yml](https://github.com/spacenos-cto/shakefix-jira/blob/main/manifest.yml) and [the agent in Rovo chat](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/feature-tour-13dec/4-ask-shakefix.jpg) · Teamwork Graph: [live screenshot](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/twg-live-20dec/who-to-call-kan1.png) and [src/twg.js](https://github.com/spacenos-cto/shakefix-jira/blob/main/src/twg.js) · Marketplace: [the listing](https://marketplace.atlassian.com/apps/1264161343).
+**Bonus prize proof, one click each:** MCP: [ALLOW run](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/mcp-run-10dec/MCP_RUN.md), [HOLD call](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/mcp-hold-22dec/MCP_HOLD.md) and [SKILL.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/skills/shakefix/SKILL.md) · Agents: [manifest.yml](https://github.com/spacenos-cto/shakefix-jira/blob/main/manifest.yml) and [the agent in Rovo chat](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/feature-tour-13dec/4-ask-shakefix.jpg) · Teamwork Graph: [live screenshot](https://github.com/spacenos-cto/shakefix-jira/blob/main/evidence/twg-live-20dec/who-to-call-kan1.png) and [src/twg.js](https://github.com/spacenos-cto/shakefix-jira/blob/main/src/twg.js) · Marketplace: [review ticket ECOHELP-196863](https://ecosystem.atlassian.net/browse/ECOHELP-196863) (in review).
 
 **Check every claim:**
 
@@ -76,42 +79,38 @@ Software teams whose customer-facing app takes bug reports through Jira, and who
 
 ### How it's different
 
-| Tool | What it tells you | What it misses |
-|---|---|---|
-| Sentry, analytics | Crashes and page views | People who saw a wrong value and did not crash |
-| CODEOWNERS, code review | Who owns a file | Which screens and people a patch reaches |
-| AI code review | Comments on the diff | Whether the diff matches the screen the user reported |
-| Status pages | That something broke | A per-bug count anyone can check |
-| **ShakeFix** | **The fix → screens → sessions → a replay of what each person saw** | Sessions must come from your app (simulated in the demo) |
+- **Sentry and analytics** show crashes and page views. They miss people who saw a wrong value and did not crash.
+- **CODEOWNERS and code review** show who owns a file. They miss which screens and people a patch reaches.
+- **AI code review** comments on the diff. It misses whether the diff matches the screen the user reported.
+- **Status pages** say that something broke. They miss a per-bug count anyone can check.
+- **ShakeFix** follows the fix → screens → sessions → a replay of what each person saw. Limit: sessions must come from your app (simulated in the demo).
 
 ### Also in the box
 
 - **Case file:** one shared record per bug. People and AI agents write claims and decisions to it. ShakeFix checks each claim against the code graph, says which decision no longer stands when a new patch changes the gate's answer, and signs every change so edits are caught. (The idea of a shared context record for a team's agents is credited to Vine Context, a Relate hackathon winner.)
 - **Who to call:** each file's owner, plus their team, backups and open work from Teamwork Graph. It also flags code whose owner has no backup ("only one person knows this").
 - **ShakeFix Triage:** every reported bug ranked worst first by a fixed rule (a wrong dose outranks a wrong price), with the 90-day count and a blast radius map.
-- **Plus:** fix collision, before → after counts, bugs nobody filed (on your own sessions), PostHog / OpenTelemetry / Sentry imports, a shake-to-report widget, Autopilot policies, Win them back (simulated return activity in the demo), a dashboard gadget and a weekly report. The README covers each one.
+- **More in the README:** fix collision, before → after counts, bugs nobody filed, session imports, a shake-to-report widget, Autopilot and a weekly report.
 
 It works in four places: the Jira issue panel, the **ShakeFix Rovo agent**, a **`rovo:mcp` server** that Claude Code or Cursor call before they edit and before they finish, and a **Bitbucket merge check**. On a real PR, the merge check gave BLOCK for an extra edit and ALLOW once it was removed. On Bitbucket's free plan it can only warn.
 
 ## How we built it
 
 - **Forge modules:** `jira:issuePanel`, `jira:projectPage` (Triage), `jira:globalPage` (Autopilot), `jira:dashboardGadget`, `jira:adminPage` (UI Kit, plus three Frames: the map, the radar and the case-file replay), 6 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), `scheduledTrigger` (weekly report), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
-- **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Scope plus gate take about 150–350 ms locally (0.2 s warm, 2.7 s cold on Forge). The victim hunt loads up to 4,000 sessions (3,000 portal, 4,000 shop) and joins code to runtime in one statement, off the UI path.
+- **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Locally, the scope takes about 330 ms and each gate check 66–154 ms (on Forge: 0.2 s warm, 2.7 s cold). The victim hunt loads up to 4,000 sessions (3,000 portal, 4,000 shop) and joins code to runtime in one statement, off the UI path.
 - **What is new for Codegeist:** ShakeFix began as our GitLab hackathon entry (Nov 2026). The graph engine core and the measured demo data are reused. The Forge app itself (manifest, issue panel, Triage, Autopilot, Rovo agent, MCP server, chunked victim hunt, case file, Bitbucket check, Marketplace build) was built for Codegeist in December 2026.
 - **Apps under test (both real open source):** the Foo Medical patient portal (medplum/foomedical, Apache-2.0) with a dose-rounding bug in a `DoseText` component, and the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0) with a one-token price bug. Their 3,000 and 4,000 sessions are simulated from each app's own load model.
 - **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 32 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 65 checks.
 
 ## Results (measured on simulated sessions; the agent rows are single runs)
 
-| | No gate / today | ShakeFix |
-|---|---|---|
-| Silent victims found, portal demo (true 554) | 1 reported | **554, 0 false alarms** |
-| Labelled patches judged right, shop demo | 3 / 12 (the regression test alone) | **12 / 12** |
-| Harmful patches that would ship, shop demo | 4 | **0** |
-| Silent victims found, shop demo (true 1,450) | 1 reported · log search 2,255 with 805 false alarms | **1,450, 0 false alarms** |
-| What an hour's delay costs, portal demo | unknown | **20.9 patients an hour** (554 in 26.5 h); projection hold-out error ≤ 9% |
-| People a day who see what the patch changes (shop) | not shown | cart fix **1,737** on 1 screen · shared-component patch **2,001** on 4 screens |
-| Same coding agent, same ticket (1 run each, 8 Dec, earlier ShakeFix command line) | alone: the gate says **HOLD** (no test, unasked change) | with ShakeFix's scope, rules and gate: **ALLOW** |
+- **Silent victims found, portal demo (true 554):** today 1 reported; with ShakeFix **554, 0 false alarms**.
+- **Labelled patches judged right, shop demo:** today 3 / 12 (the regression test alone); with ShakeFix **12 / 12**.
+- **Harmful patches that would ship, shop demo:** today 4; with ShakeFix **0**.
+- **Silent victims found, shop demo (true 1,450):** today 1 reported · log search 2,255 with 805 false alarms; with ShakeFix **1,450, 0 false alarms**.
+- **What an hour's delay costs, portal demo:** today unknown; with ShakeFix **20.9 patients an hour** (554 in 26.5 h); projection hold-out error ≤ 9%.
+- **People a day who see what the patch changes (shop):** today not shown; with ShakeFix cart fix **1,737** on 1 screen · shared-component patch **2,001** on 4 screens.
+- **Same coding agent, same ticket (1 run each, 8 Dec, earlier ShakeFix command line):** the agent alone gets **HOLD** from the gate (no test, unasked change); with ShakeFix's scope, rules and gate it gets **ALLOW**.
 
 ## Challenges we ran into
 
@@ -153,7 +152,7 @@ A code owner list answers "whose file is this?". Teamwork Graph answers the ques
 
 ## Best Marketplace published app
 
-ShakeFix is submitted as a paid Marketplace app (Marketplace app 1264161343, review ticket ECOHELP-196863; the listing has been public since 21 Dec 2026: https://marketplace.atlassian.com/apps/1264161343), built as a separate Forge app from the same code with Marketplace licensing on (that copy's manifest is kept outside this repository; the licence check is `requireLicence` in `src/index.js`).
+ShakeFix was submitted for listing as a paid Marketplace app on 13 Dec 2026 (Marketplace app 1264161343, review ticket [ECOHELP-196863](https://ecosystem.atlassian.net/browse/ECOHELP-196863)); it is still in review, so the listing page is not public yet. It is a separate Forge app built from the same code with Marketplace licensing on (that copy's manifest is kept outside this repository; the licence check is `requireLicence` in `src/index.js`).
 
 - **One plan: every feature is free for up to 10 users**, then 20% of Jira's price ($1.94 per user per month for 1–100 users). No feature locks; a larger site without a subscription sees one clear message. The judges' install link has every feature.
 - **Listing:** hero image, 3 highlights, 3 extra images, privacy statement and terms in the repository (`marketplace/`).
@@ -161,4 +160,4 @@ ShakeFix is submitted as a paid Marketplace app (Marketplace app 1264161343, rev
 
 ## No outbound calls, no LLM calls
 
-No outbound calls and no LLM calls: every verdict is a Cypher query inside the Forge function, and the Rovo agent only explains. The only inbound endpoint is one web trigger: shake reports, CI and session uploads, case-file sync, and the public harm receipt page.
+No outbound calls, and ShakeFix itself calls no LLM: every verdict is a Cypher query inside the Forge function. Atlassian's Rovo agent only explains the tool's answers. The only inbound endpoint is one web trigger: shake reports, CI and session uploads, case-file sync, and the public harm receipt page.

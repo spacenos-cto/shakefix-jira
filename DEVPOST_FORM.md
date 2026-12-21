@@ -37,7 +37,7 @@ ari:cloud:ecosystem::app/42bbe25d-58a7-4834-8068-7ad06b15bbcb
 ShakeFix is built entirely on Atlassian Forge (manifest with 10 module types, UI Kit, Forge KVS, web trigger, scheduled trigger, Forge functions) and integrates with four Atlassian products and capabilities:
 
 - **Jira**: the issue panel (fix scope, the gate, silent victims, who to call), a project page (ShakeFix Triage), a global page (ShakeFix Autopilot), a dashboard gadget and an admin settings page. It reads issues and issue properties and creates linked notice, win-back and weekly-report tasks, all as the signed-in user.
-- **Rovo**: a `rovo:agent` (ShakeFix) with six reusable `rovo:action` tools (get-fix-scope, check-patch, find-silent-victims, draft-customer-notice, read-case-file, record-to-case-file), and a `rovo:mcp` server (five of them) so third-party coding agents such as Claude Code call the same tools before they edit and before they finish.
+- **Rovo**: a `rovo:agent` (ShakeFix) with six reusable `action` tools (Rovo actions) (get-fix-scope, check-patch, find-silent-victims, draft-customer-notice, read-case-file, record-to-case-file), and a `rovo:mcp` server (five of them) so third-party coding agents such as Claude Code call the same tools before they edit and before they finish.
 - **Teamwork Graph**: six read-only `read:graph:*` scopes with curated queries for "Who to call": the owner's team, backups, current workload, the bug's linked work and its fix pull requests.
 - **Bitbucket**: a companion Forge app runs the same gate as a merge check on every pull request (ALLOW passes; HOLD and BLOCK fail with the reason and the code path; on Bitbucket's free plan a failed check only warns and cannot stop the merge).
 
@@ -57,9 +57,9 @@ Primary: **Best app with Atlassian MCP**. (If the form allows more than one, als
 
 ## 8. Best Marketplace published app URL
 
-https://marketplace.atlassian.com/apps/1264161343
+https://ecosystem.atlassian.net/browse/ECOHELP-196863
 
-(Public listing since 21 Dec 2026, Marketplace app 1264161343. Review ticket from the 13 Dec submission: https://ecosystem.atlassian.net/browse/ECOHELP-196863)
+(Submitted for listing on 13 Dec 2026, Marketplace app 1264161343, still in review. Its listing page will be https://marketplace.atlassian.com/apps/1264161343 once approved.)
 
 ## 9. Experience building with Forge
 
