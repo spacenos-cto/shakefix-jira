@@ -1,4 +1,4 @@
-**▶ Watch it running live in Jira (2:42):** NEW_VIDEO_LINK · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
+**▶ Watch it running live in Jira (2:57):** https://youtu.be/cJnNe79ZiKo · **Website:** https://spacenos-cto.github.io/shakefix-jira/ · **Code (Apache-2.0):** https://github.com/spacenos-cto/shakefix-jira
 
 ## Judges: start here (2 minutes)
 
