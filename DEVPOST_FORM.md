@@ -29,12 +29,12 @@ ari:cloud:ecosystem::app/42bbe25d-58a7-4834-8068-7ad06b15bbcb
 
 ## 4. How the project meets the main technology requirement
 
-ShakeFix is built entirely on Atlassian Forge (manifest with 11 module types, UI Kit, Forge KVS, web trigger, scheduled trigger, Forge functions) and integrates with four Atlassian products and capabilities:
+ShakeFix is built entirely on Atlassian Forge (manifest with 10 module types, UI Kit, Forge KVS, web trigger, scheduled trigger, Forge functions) and integrates with four Atlassian products and capabilities:
 
 - **Jira**: the issue panel (fix scope, the gate, silent victims, who to call), a project page (ShakeFix Triage), a global page (ShakeFix Autopilot), a dashboard gadget and an admin settings page. It reads issues and issue properties and creates linked notice, win-back and weekly-report tasks, all as the signed-in user.
 - **Rovo**: a `rovo:agent` (ShakeFix) with six reusable `rovo:action` tools (get-fix-scope, check-patch, find-silent-victims, draft-customer-notice, read-case-file, record-to-case-file), and a `rovo:mcp` server (five of them) so third-party coding agents such as Claude Code call the same tools before they edit and before they finish.
 - **Teamwork Graph**: six read-only `read:graph:*` scopes with curated queries for "Who to call": the owner's team, backups, current workload, the bug's linked work and its fix pull requests.
-- **Bitbucket**: a companion Forge app runs the same gate as a merge check on every pull request (ALLOW passes; HOLD and BLOCK fail with the reason and the code path).
+- **Bitbucket**: a companion Forge app runs the same gate as a merge check on every pull request (ALLOW passes; HOLD and BLOCK fail with the reason and the code path; on Bitbucket's free plan a failed check only warns and cannot stop the merge).
 
 The decisions run inside the Forge function: an embedded graph database (Relate, WebAssembly) answers Cypher queries on a code graph of the app. No outbound calls, no language-model calls.
 
@@ -78,7 +78,7 @@ Very likely. ShakeFix is submitted to the Atlassian Marketplace as a paid app, s
 
 ## 13. Describe your contribution (solo)
 
-I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wrong warfarin dose), the Forge app and its 11 module types, the code-graph engine and every Cypher rule, the two demo apps and their bugs, the 19 hand-labelled test patches (labelled before the gate ran), the proof and smoke tests, the Bitbucket merge check, the MCP run with Claude Code, the backtest on 24 real AI-agent pull requests, the Marketplace listing, the website and the video. Claude Code helped write and test code under my direction; ElevenLabs voiced the video in my own cloned voice.
+I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wrong warfarin dose), the Forge app and its 10 module types, the code-graph engine and every Cypher rule, the two demo apps and their bugs, the 19 hand-labelled test patches (labelled before the gate ran), the proof and smoke tests, the Bitbucket merge check, the MCP run with Claude Code, the backtest on 24 real AI-agent pull requests, the Marketplace listing, the website and the video. Claude Code helped write and test code under my direction; ElevenLabs voiced the video in my own cloned voice.
 
 ## 14. Elevator pitch / tagline (≤ 200 characters)
 

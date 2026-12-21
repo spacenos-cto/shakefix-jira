@@ -12,7 +12,7 @@ Rerun everything: `npm install`, then `npm run proof` (writes PROOF.md + results
 | 6 | Agent alone → HOLD, agent + gate → ALLOW | PROOF.md §3b · [evidence/agent-run-8dec](evidence/agent-run-8dec/AGENT_RUN.md) | Two real Claude coding-agent runs on the same ticket, 8 Dec 2026; diffs gated by this app's code |
 | 7 | 10 real human fixes: ALLOW 3 · HOLD 1 · BLOCK 6 | PROOF.md §3 | Files from the shop's real git history; screen labelled by hand from each commit subject |
 | 8 | Same answers as the original Relate run | PROOF.md checks "identical to the original Relate run" | Scope, 12 verdicts, backtest, 1,573 candidates |
-| 9 | The Forge handlers work end to end (intake → panel → gate → chunked hunt → notice task → Rovo/MCP tools) | `npm run smoke` (30 checks) · [test/smoke.js](test/smoke.js); also run on spacenos-cto.atlassian.net on 10 Dec (KAN-1, KAN-2) | Real handlers, in-memory Jira/KVS |
+| 9 | The Forge handlers work end to end (intake → panel → gate → chunked hunt → notice task → Rovo/MCP tools) | `npm run smoke` (65 checks) · [test/smoke.js](test/smoke.js); also run on spacenos-cto.atlassian.net on 10 Dec (KAN-1, KAN-2) | Real handlers, in-memory Jira/KVS |
 | 10 | Panel and tools act with the caller's Jira permissions | smoke check 17 | Only the web trigger uses the app identity |
 | 11 | Victim list fits Forge storage (~135 KB) | smoke check 7 | Packed rows, fake KVS enforces 240 KiB |
 | 12 | Scope + gate in ~150–350 ms locally (0.2 s warm / 2.7 s cold on Forge); victim hunt 19.3 s of graph work on Forge, in chunks | PROOF.md (ms columns), the panel's victims tab | MISSES.md 9–10 |

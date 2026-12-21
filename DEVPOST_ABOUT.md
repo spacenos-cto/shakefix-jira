@@ -27,7 +27,7 @@ Optional: Rovo chat → **ShakeFix** agent → "Who else hit this bug?". MCP and
 
 Two real open-source apps, three bugs, 19 hand-labelled patches, three true counts computed without the graph: `npm run proof` checks every number above (32 checks, no login).
 
-**Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, bugs, patches and code graphs are real; Margaret is a real friend and her wrong dose really happened; the 3,000 patient and 4,000 shopper sessions in the demo are simulated from each app's own load model. Connect your own app (settings → Connect your repo) to run it on real sessions.
+**Every claim with its proof link:** [CLAIMS.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/CLAIMS.md) · what the gate gets wrong: [MISSES.md](https://github.com/spacenos-cto/shakefix-jira/blob/main/MISSES.md) · **data note:** the apps, patches and code graphs are real; the three bugs are injected by us (the dose bug rebuilds Margaret's); Margaret is a real friend and her wrong dose really happened; the 3,000 patient and 4,000 shopper sessions in the demo are simulated from each app's own load model. Connect your own app (settings → Connect your repo) to run it on real sessions.
 
 ## Inspiration
 
@@ -46,7 +46,7 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 5. **Fix scope.** The only files a fix may change: the render path from the screen the user saw to the component they pointed at. Each file shows which other screens draw it (ALLOW or HOLD if edited). Also listed: the guard tests a fix may not touch.
 6. **Patch gate.** Paste any `git diff` and get ALLOW, HOLD or BLOCK for each file and function, with the reason and the code path behind a BLOCK. HOLD always needs a person.
 7. **Who to call, with Teamwork Graph context.** Each file in scope and each other screen gets its owner (from ShakeFix settings). Teamwork Graph then adds what a code owner list can't: the owner's **team**, **backups** from that team, **how much open work they carry right now**, and the bug's **linked work and fix pull requests**. All read as the signed-in user, with curated queries.
-8. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"); the notice task covers the rest.
+8. **Who already wrote in.** Support requests that already mention a victim are linked ("3 of 1,450 already wrote in"; in the demo these 3 requests are simulated); the notice task covers the rest.
 9. **A person confirms.** "I checked this: record the evidence" posts scope, gate, window and counts as a comment naming who confirmed. The Rovo agent can draft the customer notice; it is never sent by the app.
 
 **Safety for the AI-coding era:**
@@ -61,7 +61,7 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 
 **Who did your bugs hurt?**
 
-- **Your Jira, last 90 days.** Open ShakeFix Triage and it scans every recent issue it can place on a screen (a ShakeFix report, or a page path written in the issue) and counts the distinct people who opened that screen while the bug was live and never reported it. With the 3 demo bugs loaded: **3,212 people never told you** (simulated sessions; people counted once across bugs; an upper count at the screen level until a fix is gated).
+- **Your Jira, last 90 days.** Open ShakeFix Triage and it scans every recent issue it can place on a screen (a ShakeFix report, or a page path written in the issue) and counts the distinct people who opened that screen while the bug was live and never reported it. On our own demo project (9 bugs): **3,212 people never told you** (simulated sessions; people counted once across bugs; an upper count at the screen level until a fix is gated).
 - **Bugs nobody filed.** On a team's own sessions: a screen where far more visits suddenly stop right after a release (a rise of 10+ points, 50+ sessions on each release, z ≥ 3) and no Jira issue is about that screen → **Open a bug for it**. The demo apps have nothing planted, so it honestly reports "No unexplained drop-off: 20 screen-and-release pairs checked".
 - **Backtest every patch.** Each patch is checked against the people the bug already hurt: does it change the code that showed them the wrong value? An agent's patch to the medication page instead of `DoseText` → **reaches 0 of 554**; the real fix R01 → **reaches all 554**.
 - **Harm receipt.** One public page per bug a team can send to a customer, a regulator or its status page: how long it was live, how many people it reached, what fixed it, how many signed it off, who was told and read back. Counts only (no names, no user ids), signed with the site's Ed25519 key; the page checks its own signature in the browser, and `node cli/receipt.mjs <url>` checks it offline. A person publishes it and can withdraw it.
@@ -79,16 +79,16 @@ ShakeFix for Jira turns one shaken bug report into three answers: who else was h
 
 Two demo apps, both real open source: the OpenTelemetry Astronomy Shop (1,450 shoppers saw a wrong price) and the Foo Medical patient portal (554 patients saw a wrong warfarin dose; one reported it).
 
-It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**, a **`rovo:mcp` server** that Claude Code or Cursor call before they edit and before they finish, and a **Bitbucket merge check** (a second small Forge app) that runs the same gate on every pull request (live on a real PR: BLOCK with a drive-by edit, ALLOW once it was removed).
+It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**, a **`rovo:mcp` server** that Claude Code or Cursor call before they edit and before they finish, and a **Bitbucket merge check** (a second small Forge app) that runs the same gate on every pull request (live on a real PR: BLOCK with a drive-by edit, ALLOW once it was removed; on Bitbucket's free plan the check warns and cannot stop the merge).
 
 ## How we built it
 
 - **Forge modules:** `jira:issuePanel`, `jira:projectPage` (Triage), `jira:globalPage` (Autopilot), `jira:dashboardGadget`, `jira:adminPage` (UI Kit, plus three Frames: the map, the radar and the case-file replay), 6 × `action`, `rovo:agent`, `rovo:mcp`, `webtrigger` (shake intake), `scheduledTrigger` (weekly report), a resumable chunked victim hunt (progress in `@forge/kvs`), and Jira REST called as the user.
 - **Engine:** Relate, an embedded openCypher graph database compiled to WebAssembly, runs inside the Forge function. Each issue gets a throwaway graph of the app's code: screens → files → components → functions → tests. Named Cypher statements decide the scope, the gate and the victims. Scope plus gate take about 150–350 ms. The victim hunt loads 4,000 sessions and joins code to runtime in one statement, off the UI path.
 - **Apps under test (both real open source):** the Foo Medical patient portal (medplum/foomedical, Apache-2.0) with a dose-rounding bug in a `DoseText` component, and the OpenTelemetry Astronomy Shop 3.1.0 (Apache-2.0) with a one-token price bug. Their 3,000 and 4,000 sessions are simulated from each app's own load model.
-- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 32 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 58 checks.
+- **Proof:** `npm run proof` runs the exact service code the app runs, with no login, and passes 32 checks. `npm run smoke` drives the real Forge handlers end to end against an in-memory Jira and passes 65 checks.
 
-## Results (measured)
+## Results (measured on simulated sessions; the agent rows are single runs)
 
 | | No gate / today | ShakeFix |
 |---|---|---|
@@ -110,7 +110,7 @@ It is available in four places: a Jira issue panel, the **ShakeFix Rovo agent**,
 
 - A coding agent asks Jira for permission before it ships.
 - 1,450 of 1,450 silent victims found with zero false alarms, and a task to tell them in one click.
-- Every number reruns in about 15 seconds.
+- Every number reruns in about 20 seconds.
 
 ## What we learned
 
@@ -140,12 +140,12 @@ A code owner list answers "whose file is this?". Teamwork Graph answers the ques
 
 ## Best Marketplace published app
 
-ShakeFix is submitted as a paid Marketplace app (Marketplace app 1264161343, review ticket ECOHELP-196863), built as a separate Forge app from the same code with Marketplace licensing on.
+ShakeFix is submitted as a paid Marketplace app (Marketplace app 1264161343, review ticket ECOHELP-196863; the listing has been public since 21 Dec 2026: https://marketplace.atlassian.com/apps/1264161343), built as a separate Forge app from the same code with Marketplace licensing on.
 
 - **One plan: every feature is free for up to 10 users**, then 20% of Jira's price ($1.94 per user per month for 1–100 users). No feature locks; a larger site without a subscription sees one clear message. The judges' install link has every feature.
 - **Listing:** hero image, 3 highlights, 3 extra images, privacy statement and terms in the repository (`marketplace/`).
 - **Privacy:** ShakeFix stores Atlassian account ids only, never names or emails, and reports them to Atlassian's personal data reporting API every week; closed accounts are erased (`src/privacy.js`, covered by the smoke test).
-- **Runs on Atlassian:** no outbound calls and no language-model calls.
+- **No outbound calls:** and no language-model calls (not in the Runs on Atlassian program; see below).
 
 ## No outbound calls, no LLM calls
 

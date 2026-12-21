@@ -23,7 +23,7 @@ npm install
 npm run proof
 ```
 
-(32 checks across both apps and all 3 bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (58 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
+(32 checks across both apps and all 3 bugs, ~20 s, no Atlassian login → [PROOF.md](PROOF.md)) · `npm run smoke` drives the real Forge handlers against an in-memory Jira (65 checks) · [DEPLOY.md](DEPLOY.md) installs it on your site.
 
 ---
 
