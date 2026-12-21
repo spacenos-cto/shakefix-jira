@@ -2,7 +2,7 @@
 
 > This is the exact "About the project" text on Devpost. The testing steps and other form answers are in [DEVPOST_FORM.md](DEVPOST_FORM.md).
 
-**ShakeFix for Jira helps software teams fix bugs safely when an AI writes the fix.** Once a fix is written (often by an AI agent), ShakeFix uses that fix to find every user who silently hit the bug. It also holds for human review any fix that changes other screens nobody asked about.
+**ShakeFix for Jira helps software teams fix bugs safely when an AI writes the fix.** Once a fix is written (often by an AI agent), ShakeFix uses that fix to find the users who silently hit the bug. It also holds for human review any fix that changes other screens nobody asked about.
 
 **Words used here.** A *shake* is a bug report sent from the screen the user is on. The gate answers **ALLOW** (ship), **HOLD** (a person checks) or **BLOCK** (stop).
 
@@ -113,7 +113,7 @@ It works in four places: the Jira issue panel, the **ShakeFix Rovo agent**, a **
 ## Results (measured on simulated sessions; the agent rows are single runs)
 
 - **Silent victims found, portal demo (true 554):** today 1 reported; with ShakeFix **554, 0 false alarms**.
-- **Labelled patches judged right, shop demo:** today 3 / 12 (the regression test alone); with ShakeFix **12 / 12**.
+- **Labelled patches judged right, shop cart:** today 3 / 12 (the regression test alone); with ShakeFix **12 / 12** (order page 3 / 3, portal 4 / 4).
 - **Harmful patches that would ship, shop demo:** today 4; with ShakeFix **0** (a plain folder rule also ships 0, but wrongly stops 2 good fixes: 10 / 12).
 - **Silent victims found, shop demo (true 1,450):** today 1 reported · log search 2,255 with 805 false alarms; with ShakeFix **1,450, 0 false alarms**.
 - **What an hour's delay costs, portal demo:** today unknown; with ShakeFix **20.9 patients an hour** (554 in 26.5 h); projection hold-out error ≤ 9%.
@@ -160,7 +160,7 @@ A code owner list answers "whose file is this?". Teamwork Graph answers the ques
 
 ## Best Marketplace published app
 
-ShakeFix was submitted for listing as a paid Marketplace app on 13 Dec 2026 (Marketplace app 1264161343, review ticket ECOHELP-196863, visible only to our partner account); it is still in review, so the listing page (https://marketplace.atlassian.com/apps/1264161343) is not public yet. It is a separate Forge app built from the same code with Marketplace licensing on (that copy's manifest is kept outside this repository; the licence check is `requireLicence` in `src/index.js`).
+ShakeFix was submitted for listing as a paid Marketplace app on 13 Dec 2026 (Marketplace app 1264161343, review ticket ECOHELP-196863, visible only to our partner account); it is still in review, so the listing page (https://marketplace.atlassian.com/apps/1264161343) is not public yet. It is a separate Forge app built from the same code, identical apart from Marketplace licensing (a paid listing needs its own app) (that copy's manifest is kept outside this repository; the licence check is `requireLicence` in `src/index.js`).
 
 - **One plan: every feature is free for up to 10 users**, then 20% of Jira's price ($1.94 per user per month for 1–100 users). No feature locks; a larger site without a subscription sees one clear message. The judges' install link has every feature.
 - **Listing:** hero image, 3 highlights, 3 extra images, privacy statement and terms in the repository (`marketplace/`).

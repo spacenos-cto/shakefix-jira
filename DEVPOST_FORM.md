@@ -71,7 +71,7 @@ https://ecosystem.atlassian.net/browse/ECOHELP-196863
 
 ## 10. AI tools used
 
-Claude Code (Anthropic) helped write and test the code and the docs, under our direction. ElevenLabs generated the video voiceover from our own script, in our own cloned voice. The design, the labels on the test patches (the 12 cart patches written before the gate ran), the proof and the numbers in this entry are checked by `npm run proof` and `npm run smoke` (the 90-day screen-level count of 3,212 comes from the app's own scan), which anyone can run. The app itself calls no AI model: every verdict is a Cypher query run inside the Forge function.
+Claude Code (Anthropic) helped write and test the code and the docs, under our direction. ElevenLabs generated the video voiceover from our own script, in our own cloned voice. The design and the patch labels are ours (the 12 cart patches were labelled before the gate ran). The numbers in this entry are checked by `npm run proof` and `npm run smoke`, which anyone can run; the 90-day screen-level count of 3,212 comes from the app's own scan. The app itself calls no AI model: every verdict is a Cypher query run inside the Forge function.
 
 ## 11. How much did this hackathon help you develop new skills?
 

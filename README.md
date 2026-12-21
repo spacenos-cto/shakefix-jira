@@ -120,7 +120,8 @@ The gate exists *for* AI coding agents, so the MCP server is the product's front
 2. Open-source skill file for third-party agents: [`skills/shakefix/SKILL.md`](skills/shakefix/SKILL.md) ("ask scope first, gate before you finish, never edit a guard test, HOLD means stop").
 3. Connect: `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb` after the site admin turns on the tools (DEPLOY.md §3).
 4. **Verified with a real agent (10 Dec):** Claude Code, connected through Atlassian's OAuth consent, called `get-fix-scope` for KAN-1, fixed `CartItem.tsx`, wrote a new regression test (written, not run), left the HOLD file alone, and got **ALLOW** from `check-patch` (16 turns, 62 s). Transcript and diff: [evidence/mcp-run-10dec](evidence/mcp-run-10dec/MCP_RUN.md).
-5. Tools act with the calling user's Jira permissions; bad issue keys and non-diff input are refused (smoke checks 14 and 16).
+5. **A HOLD over MCP (22 Dec):** the same tool, sent the hand-labelled patch P03, answered **HOLD** ("on the path, but also drawn on /product/[productId], /cart/checkout/[orderId], /"), with the exposure (2,001 people a day on 4 screens) and "Stop and ask a person to review the HOLD rows; do not merge on your own." See [evidence/mcp-hold-22dec/MCP_HOLD.md](evidence/mcp-hold-22dec/MCP_HOLD.md).
+6. Tools act with the calling user's Jira permissions; bad issue keys and non-diff input are refused (smoke checks 14 and 16).
 
 ## Install for judges
 

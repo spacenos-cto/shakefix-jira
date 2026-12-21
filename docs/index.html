@@ -159,7 +159,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
 .feature .num{display:inline-block;font:700 12px Inter,sans-serif;letter-spacing:.12em;color:var(--blue);margin-bottom:10px}
 .card{transition:transform .2s,box-shadow .2s,border-color .2s}.card:hover{transform:translateY(-3px);box-shadow:0 18px 36px -20px rgba(9,30,66,.35);border-color:#C7D1DB}
 .ico{background:linear-gradient(135deg,#E9F2FF,#DCFFF1);color:var(--navy)}
-.plan.pro{position:relative}.plan.pro:before{content:"Most teams";position:absolute;top:-12px;right:24px;font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:linear-gradient(90deg,var(--blue),#1868DB);padding:4px 10px;border-radius:999px}
+.plan.pro{position:relative}.plan.pro:before{content:"Full feature set";position:absolute;top:-12px;right:24px;font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:linear-gradient(90deg,var(--blue),#1868DB);padding:4px 10px;border-radius:999px}
 .final{position:relative;overflow:hidden}.final:after{content:"";position:absolute;inset:auto -10% -60% -10%;height:120%;background:radial-gradient(closest-side,rgba(61,220,151,.18),transparent);animation:breathe2 8s ease-in-out infinite;pointer-events:none}
 @keyframes breathe2{50%{transform:scale(1.08)}}
 .final>*{position:relative;z-index:1}
@@ -208,7 +208,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="back" aria-hidden="true"><div class="chrome"><i></i><i></i><i></i><span>Blast radius</span></div><img src="img/map.jpg" alt=""></div>
     <div class="shot"><div class="chrome"><i></i><i></i><i></i><span>ShakeFix Triage · Jira</span></div>
       <img src="img/triage.jpg" alt="ShakeFix Triage in Jira: every reported bug ranked worst first"></div>
-    <div class="console" role="img" aria-label="Example gate run: four files checked, one ALLOW, one ALLOW for a new test, one HOLD because three other screens draw it, one BLOCK because it is off the path. Overall verdict HOLD.">
+    <div class="console" role="img" aria-label="Example gate run: four files checked, one ALLOW, one ALLOW for a new test, one HOLD because three other screens draw it, one BLOCK because it is off the path. Overall verdict BLOCK.">
       <div class="bar"><img src="img/logo.png" alt="">shakefix gate <small>example · KAN-1 · /cart</small></div>
       <ol id="gate">
         <li class="g-allow"><span class="f">CartItem.tsx <em>· on the path</em></span><span class="v allow">ALLOW</span></li>
@@ -345,7 +345,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
     <div class="card"><span class="tag">SETUP</span><h4>PostHog, OpenTelemetry, Sentry</h4><p>Upload sessions straight from the analytics you already have. Only ids, screens and builds are kept.</p><div class="ex"><b>Example:</b> <code>node cli/sessions.mjs --from posthog --file events.json</code>. Emails are refused.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Notice task</h4><p>Drafts the message to affected users as a Jira task for a person to review. Never sent by the app.</p><div class="ex"><b>Example:</b> KAN-8: <b>Tell 554 patients</b> their dose display was wrong between build b2 and b3.</div></div>
     <div class="card"><span class="tag">TELL</span><h4>Read-back close</h4><p>The notice task closes only when a person types back the count and the right value, like a lab reading back a critical result.</p><div class="ex"><b>Example:</b> "545, 3 mg" is refused. "<b>554, 2.5 mg</b>" closes the task, with who confirmed it.</div></div>
-    <div class="card"><span class="tag">TELL</span><h4>Win them back</h4><p>Lists users who left or uninstalled after hitting the bug, so you can invite them back.</p><div class="ex"><b>Example:</b> <b>74 users</b> haven't returned since the bug and <b>16 uninstalled</b> (simulated return activity in the demo): one task to email them the fix.</div></div>
+    <div class="card"><span class="tag">TELL</span><h4>Win them back</h4><p>Lists users who left or uninstalled after hitting the bug, so you can invite them back.</p><div class="ex"><b>Example:</b> <b>74 users</b> haven't returned since the bug and <b>16 closed their account</b> (simulated return activity in the demo): one task to email them the fix.</div></div>
     <div class="card"><span class="tag">WHO</span><h4>Who to call</h4><p>Code owners plus their team, backups and current workload, from Atlassian's Teamwork Graph.</p><div class="ex"><b>Example:</b> For a HOLD on <code>ProductPrice.tsx</code>: its <b>owner, their team, any backups</b> and how much open work each has.</div></div>
     <div class="card"><span class="tag">WHO</span><h4>Only one person knows this</h4><p>Flags code on the fix path whose owner has no backup on their Atlassian team.</p><div class="ex"><b>Example:</b> <code>CartItem.tsx</code>: only one reviewer, nobody else on Storefront Web. Name a backup before they're on holiday.</div></div>
     <div class="card"><span class="tag">LEAD</span><h4>ShakeFix Triage</h4><p>Every reported bug in a project, ranked worst first by a fixed rule, with charts.</p><div class="ex"><b>Example:</b> A wrong <b>medication dose outranks</b> a wrong price, which outranks a typo.</div></div>
@@ -478,7 +478,7 @@ nav{transition:box-shadow .2s}nav.scrolled{box-shadow:0 6px 24px -12px rgba(9,30
   nums.forEach(n => co.observe(n));
   // the gate console: verdicts land one file at a time, then the overall verdict, then it loops
   const rows = [...document.querySelectorAll("#gate li")], sum = document.getElementById("gsum");
-  const done = '<span class="pill hold">HOLD</span> <span>Overall: <b>a person approves</b> before merge.</span>';
+  const done = '<span class="pill block">BLOCK</span> <span>Overall: <b>stop</b>. One file is off the path; drop it, then a person approves the HOLD.</span>';
   if (reduce) { rows.forEach(r => r.classList.add("on")); sum.innerHTML = done; return; }
   const run = () => {
     rows.forEach(r => r.classList.remove("on")); sum.innerHTML = '<span class="cursor"></span>&nbsp;checking 4 files against the code graph…';
