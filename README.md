@@ -1,8 +1,8 @@
 # ShakeFix for Jira
 
-**Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.**
+**Before an AI fix merges, ShakeFix checks it only touches the broken screen, and lists the customers who silently hit the bug.**
 
-Proven on two real open-source apps with three injected bugs:
+Tested on two real open-source apps with three injected bugs:
 
 - **A patient portal** ([medplum/foomedical](https://github.com/medplum/foomedical), Apache-2.0): the medication list rounds the dose, so warfarin 2.5 mg shows as "3 mg" and levothyroxine 0.125 mg as "0 mg". **554 of 554** patients who saw a wrong dose found.
 - **A shop** (OpenTelemetry Astronomy Shop): a cart line rounded up (**1,450 of 1,450**) and an order confirmation that drops the cents (**290 of 290**).
@@ -13,7 +13,7 @@ Proven on two real open-source apps with three injected bugs:
 
 A Forge app for Jira: an issue panel, a Rovo agent, and a `rovo:mcp` server that coding agents call before they push. Every verdict is a Cypher query on a code graph (Relate, running inside the Forge function). The AI proposes, the graph decides, a person approves anything on HOLD.
 
-Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP**
+Category: **Apps for Software Teams** · Bonus: **Best app with Atlassian MCP** (main), also entered for Best Agents, Best apps with Teamwork Graph integration and Best Marketplace published app
 
 ```powershell
 npm install

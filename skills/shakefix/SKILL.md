@@ -8,7 +8,7 @@ description: Use when fixing a Jira bug that has a ShakeFix shake attached (a bu
 Connect the ShakeFix gate MCP server first (Atlassian Rovo MCP, Forge app "ShakeFix for Jira"):
 
 ```
-claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/<appId>
+claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb
 ```
 
 The server has five tools: the three below, and two for the shared case file. The verdicts come from a code graph and Cypher queries, not from a model.

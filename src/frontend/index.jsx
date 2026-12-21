@@ -21,7 +21,7 @@ function Problem({ error }) {
 }
 
 // ---------- no shake yet ----------
-const PROMISE = "Before an AI fix merges, ShakeFix proves it only touches the broken screen, and lists every customer who silently hit the bug.";
+const PROMISE = "Before an AI fix merges, ShakeFix checks it only touches the broken screen, and lists the customers who silently hit the bug.";
 
 // Report a bug against the project's own code map (uploaded from CI): the screen the user saw and the component.
 function ManualReport({ map, onDone }) {
@@ -210,7 +210,7 @@ function AskButton({ state, stage, appearance = "primary" }) {
 function nextStep(state, stage) {
   const g = state.gate, v = state.victims;
   const who = state.bug?.id === "pharmacy" ? "patients" : "customers";
-  if (!g) return { tone: "brand", icon: "search", title: "Check the proposed fix against the scope", body: `Paste the diff or pick a sample patch in the Gate tab. Only the ${state.scope.scope.length} files on the path may change.` };
+  if (!g) return { tone: "brand", icon: "search", title: "Check the proposed fix against the scope", body: `Paste the diff or pick a sample patch in the Fix it safely tab. Only the ${state.scope.scope.length} files on the path may change.` };
   if (g.verdict === "BLOCK") return { tone: "danger", icon: "cross-circle", title: "Do not ship this fix", body: "It edits files off the path from the screen the user saw. Remove the BLOCK rows and check again." };
   if (g.verdict === "HOLD") return { tone: "warning", icon: "warning", title: "A person must approve this fix", body: "It edits a file other screens also draw. See Who to call for the owners; HOLD is never treated as approved." };
   if (v?.status === "running") return { tone: "discovery", icon: "refresh", title: "Finding everyone who saw the bug", body: `Searched ${fmt(v.searched)} of ${fmt(v.total)} sessions so far.` };

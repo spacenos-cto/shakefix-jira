@@ -9,15 +9,20 @@ https://developer.atlassian.com/console/install/42bbe25d-58a7-4834-8068-7ad06b15
 No credentials needed. Requirements: any Atlassian Cloud site with Jira. Rovo must be enabled for the Rovo agent and the MCP tools; Teamwork Graph for the "Who to call" context. Everything else works without them. The app makes no outbound calls, needs no API keys and has no paid features for sites up to 10 users (the judges' link has every feature).
 
 1. Install from the installation link on your Jira site.
-2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs** (one click: the patient-portal dose bug and two shop bugs, each with its shake). The queue ranks them worst first. At the top, **Your Jira, last 90 days** counts the people who opened each broken screen and never reported it (demo sessions are simulated), and shows 3 bugs, 3,212 people (if it still shows 0, click **Scan again**). **Bugs nobody filed** checks every screen and release for sudden drop-offs once you upload your own sessions; on the demo it explains how to connect them.
-3. Open the top one (the medication list). On a new issue Jira shows app panels after one click: **View app actions** (the apps button next to the title) → **ShakeFix**. Tabs: **Fix it safely · Who it hurt · Case file · Who to call · Proof**. Under Fix it safely, **What a fix may touch**: 2 files.
-4. **Fix it safely**: pick R04 (BLOCK: the agent also rewrote its own CLAUDE.md, hiding 2 invisible characters), R03 (BLOCK: a drive-by edit to another screen), R02 (HOLD: no regression test), then R01 (ALLOW). Once Who it hurt has run, each verdict shows a **Backtest** (R01 reaches all 554; a pasted patch that edits only `src/pages/health-record/Medications.tsx` reaches 0 of 554; a one-line patch: `--- a/src/pages/health-record/Medications.tsx` / `+++ b/src/pages/health-record/Medications.tsx` / `@@ -1,1 +1,1 @@` / `-// medication list` / `+// medication list (dose shown as prescribed)`, each on its own line) and the **review weight** (2 different people sign off).
-5. **Who it hurt** (open it right after R01 and keep it open; a progress bar counts 3,000 sessions, about 30 s) → 554 patients, the clock (20.9 an hour) and **Before → after** (554 → 0) → **Create a task**. Then **Read back and close**: type a wrong count first (refused), then 554 and 2.5 mg; the notice task closes with a comment naming you. Then **Publish a harm receipt** → **Open the receipt**: a public signed page showing 554 told. Back on **ShakeFix Triage**, the row now shows the notice task. Click **Map** on the shop bug to see the blast radius map: the shared ProductPrice file (HOLD) and the 3 other screens it draws. Click **Ask** on any row: Rovo chat opens with the ShakeFix agent and the right question. In the patient-portal issue, at the bottom of **Who it hurt**, **Win them back** lists the patients who have not returned since the fix (simulated activity) and drafts the message. Optional: add the **ShakeFix: who still needs telling** gadget to any Jira dashboard.
-6. **Fix collision** (optional): on the cart bug gate P03, then on the order-page bug gate Q02. Both edit the shared ProductPrice component, so both go to HOLD and each names the other.
-7. Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
-8. MCP (optional): a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira. Then run `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb`.
+2. In any project's sidebar open **ShakeFix Triage** → **Load the 3 demo bugs**. The 90-day card then shows 3 bugs and 3,212 people never told you (simulated sessions; if it still shows 0, click **Scan again**).
+3. Open the top bug (the medication list) → **View app actions** (the apps button next to the title) → **ShakeFix**. Tabs: Fix it safely · Who it hurt · Case file · Who to call · Proof.
+4. **Fix it safely**: pick R04, R03, R02, then R01 → **Check this patch**. You see BLOCK (the agent rewrote its own CLAUDE.md with 2 hidden characters), BLOCK (an extra edit to the Vaccines screen), HOLD (no regression test), then ALLOW.
+5. Open **Who it hurt** right after R01 and keep it open (a progress bar counts 3,000 sessions, about 30 s): 554 patients, 21 an hour, and Before → after (554 → 0).
+6. **Create a task to tell 554 patients** → **Read back and close**: type a wrong count first (refused), then 554 and 2.5 mg. The task closes with a comment naming you.
+7. **Publish a harm receipt** → **Open the receipt**: a public signed page showing 554 told.
 
-9. Settings (optional, Jira admin): Settings ⚙ → Apps → **ShakeFix settings** shows the setup checklist: connect your own repo (one CI step uploads only a map of names and routes), the shake widget for your web app, code owners, and the weekly report.
+Optional:
+- Shop: open the cart bug → P07, P03, P01 → BLOCK, HOLD, ALLOW, and 1,450 customers. Fix collision: gate P03 on the cart bug, then Q02 on the order-page bug; both go to HOLD and name each other.
+- Triage: **Map** draws a bug's blast radius; **Ask** opens Rovo chat with the ShakeFix agent.
+- Backtest: paste the 5-line patch from the About page (step "Backtest"); it reaches 0 of 554.
+- Rovo chat → **ShakeFix** agent → "Who else hit <issue key>?"
+- MCP: a site admin turns on the tools under Atlassian Administration → Apps → Sites → Connected apps → ShakeFix for Jira, then runs `claude mcp add --transport http shakefix https://mcp.atlassian.com/forge/42bbe25d-58a7-4834-8068-7ad06b15bbcb`.
+- Settings (Jira admin): Settings ⚙ → Apps → **ShakeFix settings** shows the setup checklist (connect your repo, the shake widget, code owners, the weekly report).
 
 If anything does not appear: on a new issue, Jira shows app panels only after one click on "View app actions" (the apps button next to the issue title) → ShakeFix.
 
@@ -82,5 +87,5 @@ I built ShakeFix for Jira alone: the idea (it began with my friend Margaret's wr
 
 ## 14. Elevator pitch / tagline (≤ 200 characters)
 
-A friend's patient portal showed her 3 mg of warfarin, not 2.5. ShakeFix finds everyone else who saw a bug (554 in our demo) and stops AI fixes from breaking more.
+A friend's patient portal showed her 3 mg of warfarin, not 2.5 mg. ShakeFix for Jira finds everyone else a bug hurt (554 in our demo) and stops AI fixes from breaking more.
 
